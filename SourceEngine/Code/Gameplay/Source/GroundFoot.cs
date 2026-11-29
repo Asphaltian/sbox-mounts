@@ -44,6 +44,28 @@ internal sealed class GroundFoot( string bone )
 		} );
 	}
 
+	SceneTraceResult TraceGround( SkinnedModelRenderer renderer, Sandbox.Npcs.BaseNpc npc, Vector3 center, float height, float radius )
+	{
+		var bounds = new BBox( new( -radius, -radius, 0 ), new Vector3( radius, radius, radius * 2 ) );
+		var span = Vector3.Up * height;
+		SceneTraceResult Trace( BBox box, Vector3 start, Vector3 end ) => npc.Scene.Trace.Box( box, start, end )
+			.IgnoreGameObjectHierarchy( npc.GameObject ).WithoutTags( "npc", "player", "playercontroller", "trigger" ).Run();
+		var hit = Trace( bounds, center + span, center - span );
+		if ( hit.StartedSolid )
+		{
+			var hip = renderer.SceneModel.GetBoneWorldTransform( _hip ).Position;
+			var knee = renderer.SceneModel.GetBoneWorldTransform( _knee ).Position;
+			var foot = renderer.SceneModel.GetBoneWorldTransform( _foot ).Position;
+			var minReach = MathF.Abs( hip.Distance( knee ) - knee.Distance( foot ) ) * 1.01f;
+			var closest = hip + (foot - hip).Normal * minReach;
+			var thin = new BBox( bounds.Mins, bounds.Maxs.WithZ( 1 ) );
+			hit = Trace( thin, center - (center - closest).Normal * height, center );
+			if ( !hit.StartedSolid )
+				hit = Trace( thin, hit.EndPosition, hit.EndPosition - span );
+		}
+		return hit;
+	}
+
 	public float? Update( SkinnedModelRenderer renderer, Sandbox.Npcs.BaseNpc npc, Transform origin, float unlatch )
 	{
 		var parameters = renderer.Animation.Parameters;
@@ -89,10 +111,7 @@ internal sealed class GroundFoot( string bone )
 			heading = Rotation.Slerp( heading, anchor.Rotation, latch );
 		}
 
-		var bounds = new BBox( new( -radius, -radius, 0 ), new Vector3( radius, radius, radius * 2 ) );
-		var span = Vector3.Up * height;
-		var hit = npc.Scene.Trace.Box( bounds, center + span, center - span ).IgnoreGameObjectHierarchy( npc.GameObject )
-			.WithoutTags( "npc", "player", "playercontroller", "trigger" ).Run();
+		var hit = TraceGround( renderer, npc, center, height, radius );
 		if ( !hit.Hit || hit.StartedSolid || hit.Normal.z <= 0 ) return Release();
 
 		var contact = hit.EndPosition;
