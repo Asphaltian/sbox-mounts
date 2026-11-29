@@ -8,7 +8,7 @@ public static class People
 	{
 		yield return new( "hl2", EntityKind.Npc, "alyx", "Alyx", "models/alyx.mdl", "Idle_subtle" )
 		{
-			RequiredPrefabs = ["entities/weapons/pistol.prefab"],
+			RequiredPrefabs = ["entities/weapons/alyxgun.prefab"],
 			Build = p =>
 			{
 				var npc = p.Npc<CombatNpc>();
@@ -22,7 +22,7 @@ public static class People
 				npc.EyeHeight = 57.6f;
 				p.Root.AddComponent<CompanionAnimator>();
 				p.Box( 26, 72 );
-				npc.Weapon = p.Equip( "pistol" );
+				npc.Weapon = p.Equip( "alyxgun" );
 			}
 		};
 
@@ -104,7 +104,7 @@ public static class People
 
 		yield return new( "hl2", EntityKind.Npc, "grigori", "Father Grigori", "models/monk.mdl", "Idle01" )
 		{
-			RequiredPrefabs = ["entities/weapons/shotgun.prefab"],
+			RequiredPrefabs = ["entities/weapons/annabelle.prefab"],
 			Build = p =>
 			{
 				var npc = p.Npc<CombatNpc>();
@@ -117,7 +117,7 @@ public static class People
 				npc.EyeHeight = 57.6f;
 				p.Root.AddComponent<NpcAnimator>();
 				p.Box( 26, 72 );
-				npc.Weapon = p.Equip( "shotgun" );
+				npc.Weapon = p.Equip( "annabelle" );
 			}
 		};
 
@@ -159,7 +159,6 @@ public static class People
 
 		yield return new( "hl2", EntityKind.Npc, "odessa", "Odessa Cubbage", "models/odessa.mdl", "idle_subtle" )
 		{
-			RequiredPrefabs = ["entities/weapons/smg.prefab"],
 			Build = p =>
 			{
 				var npc = p.Npc<CombatNpc>();
@@ -172,7 +171,6 @@ public static class People
 				npc.EyeHeight = 57.6f;
 				p.Root.AddComponent<NpcAnimator>();
 				p.Box( 26, 72 );
-				npc.Weapon = p.Equip( "smg" );
 			}
 		};
 

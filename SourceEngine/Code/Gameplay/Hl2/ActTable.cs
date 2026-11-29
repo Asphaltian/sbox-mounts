@@ -36,6 +36,12 @@ public static class ActTable
 		["weapon_shotgun"] = Shotgun,
 		["weapon_crossbow"] = Shotgun,
 		["weapon_pistol"] = Pistol,
+		["weapon_alyxgun"] = Pistol with { RelaxedIdle = "ACT_IDLE_PISTOL", Activities = Pistol.Activities with { Walk = "ACT_WALK", Run = "ACT_RUN" } },
+		["weapon_annabelle"] = Shotgun with
+		{
+			Activities = Shotgun.Activities with { AngryIdle = "ACT_IDLE_ANGRY_SMG1", Reload = "ACT_RELOAD_SMG1", WalkAim = "ACT_WALK_AIM_RIFLE", RunAim = "ACT_RUN_AIM_RIFLE" },
+			GestureReload = "ACT_GESTURE_RELOAD_SMG1"
+		},
 		// weapon_357 has no NPC acttable in HL2; it is held like the pistol.
 		["weapon_357"] = Pistol,
 		// weapon_stunstick translates only ACT_IDLE_ANGRY and ACT_MELEE_ATTACK1; the rest stay the unarmed base activities.
@@ -117,9 +123,7 @@ public static class ActTable
 		&& row.Activities.All.Append( row.GestureReload ).Except( Base.Activities.All ).Any( x => x is not null && sequences.FindActivity( x ) is not null );
 
 	/// <summary>
-	/// The model's clips for a weapon's translated activities, with the gesture reload on every stance. A model without one takes the SMG's
-	/// before the unarmed base activity, and without an armed aiming idle holds its armed attack, so the gun still comes up to aim
-	/// (the mounted monk has neither shoot_shotgun nor Idle_SMG1_Aim clips).
+	/// Resolves the weapon's activities against the NPC model, falling back to SMG and base activities.
 	/// </summary>
 	public static NpcWeaponLayers Resolve( ModelSequences sequences, string weaponClass )
 		=> Resolve( sequences, Rows.GetValueOrDefault( weaponClass ?? "" ) ?? Smg1 );
