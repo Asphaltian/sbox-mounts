@@ -157,7 +157,7 @@ public sealed class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Co
 	string _queuedAction;
 	GameObject _actionTarget;
 	GameObject _heldManhack;
-	TimeSince _lastFlinch = 10;
+	TimeUntil _nextFullFlinch;
 	TimeSince _lastAttack = 10;
 	TimeSince _lastHeal = 1000;
 	TimeSince _lastPatientCheck;
@@ -869,6 +869,7 @@ public sealed class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Co
 
 	protected override void OnDamaged( Component.IDamageable.DamageEvent damage )
 	{
+		var wasFlinching = Sequences?.Get( Action )?.Activity?.Contains( "FLINCH", StringComparison.Ordinal ) == true;
 		base.OnDamaged( damage );
 		INpcPart.Hurt( this, damage );
 
@@ -878,27 +879,33 @@ public sealed class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Co
 			CallOut( VoiceLine.Cover, damage.Instigator );
 		else if ( Health >= 1 )
 			NpcVoice.Say( this, Voice, VoiceLine.Pain );
-		if ( Health < 1 || _lastFlinch < 2 )
+		if ( Health < 1 || damage.AcceptedDamage <= 0 || _queuedAction is not null || wasFlinching )
 			return;
 
 		var region = HitRegion( damage.DamageInfo );
-		var gesture = heavy ? null : GestureClip( region.Gesture ) ?? GestureClip( "ACT_GESTURE_SMALL_FLINCH" );
-		if ( gesture is not null )
+		if ( heavy && _nextFullFlinch <= 0 )
 		{
-			_lastFlinch = 0;
-			Gesture = gesture;
-			GestureSerial++;
-			return;
+			var clip = Clip( region.FullBody ) ?? Clip( "ACT_BIG_FLINCH" ) ?? Clip( "ACT_SMALL_FLINCH" );
+			if ( clip is not null )
+			{
+				EndCurrentSchedule();
+				_queuedAction = clip;
+				_actionTarget = damage.Instigator;
+				_nextFullFlinch = Game.Random.Float( 3, 5 );
+				return;
+			}
 		}
 
-		if ( !heavy ) return;
-		var clip = Clip( region.FullBody ) ?? Clip( "ACT_BIG_FLINCH" ) ?? Clip( "ACT_SMALL_FLINCH" );
-		if ( clip is null )
-			return;
+		var gesture = GestureClip( region.Gesture );
+		if ( gesture is null && _nextFullFlinch <= 0 )
+			gesture = GestureClip( "ACT_GESTURE_BIG_FLINCH" );
+		gesture ??= GestureClip( "ACT_GESTURE_SMALL_FLINCH" );
+		if ( gesture is null ) return;
 
-		_lastFlinch = 0;
-		_queuedAction = clip;
-		_actionTarget = damage.Instigator;
+		Gesture = gesture;
+		GestureSerial++;
+		var duration = Renderer.Model.AnimationClips()[gesture].Duration;
+		_nextFullFlinch = duration + Game.Random.Float( 0.5f, 1 );
 	}
 
 	static (string Gesture, string FullBody) HitRegion( DamageInfo damage )
