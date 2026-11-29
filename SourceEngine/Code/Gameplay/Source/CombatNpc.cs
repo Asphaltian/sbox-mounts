@@ -881,9 +881,8 @@ public sealed class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Co
 		if ( Health < 1 || _lastFlinch < 2 )
 			return;
 
-		// Source layers a flinch gesture for ordinary hits and plays a full-body flinch for heavy ones.
-		var gesture = heavy ? null : damage.DamageInfo.Tags.Contains( DamageTags.Headshot ) ? GestureClip( "ACT_GESTURE_FLINCH_HEAD" ) : null;
-		gesture ??= heavy ? null : GestureClip( "ACT_GESTURE_SMALL_FLINCH" ) ?? GestureClip( "ACT_GESTURE_FLINCH_STOMACH" );
+		var region = HitRegion( damage.DamageInfo );
+		var gesture = heavy ? null : GestureClip( region.Gesture ) ?? GestureClip( "ACT_GESTURE_SMALL_FLINCH" );
 		if ( gesture is not null )
 		{
 			_lastFlinch = 0;
@@ -892,14 +891,27 @@ public sealed class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Co
 			return;
 		}
 
-		var clip = damage.DamageInfo.Tags.Contains( DamageTags.Headshot ) ? Clip( "ACT_FLINCH_HEAD" ) : null;
-		clip ??= Clip( heavy ? "ACT_BIG_FLINCH" : "ACT_SMALL_FLINCH" ) ?? Clip( "ACT_FLINCH_STOMACH" );
+		if ( !heavy ) return;
+		var clip = Clip( region.FullBody ) ?? Clip( "ACT_BIG_FLINCH" ) ?? Clip( "ACT_SMALL_FLINCH" );
 		if ( clip is null )
 			return;
 
 		_lastFlinch = 0;
 		_queuedAction = clip;
 		_actionTarget = damage.Instigator;
+	}
+
+	static (string Gesture, string FullBody) HitRegion( DamageInfo damage )
+	{
+		bool Hit( string tag ) => damage.Hitbox?.Tags.Contains( tag ) == true || damage.Tags.Contains( tag );
+		if ( Hit( "head" ) || damage.Tags.Contains( DamageTags.Headshot ) ) return ("ACT_GESTURE_FLINCH_HEAD", "ACT_FLINCH_HEAD");
+		if ( Hit( "chest" ) ) return ("ACT_GESTURE_FLINCH_CHEST", "ACT_FLINCH_CHEST");
+		if ( Hit( "stomach" ) ) return ("ACT_GESTURE_FLINCH_STOMACH", "ACT_FLINCH_STOMACH");
+		if ( Hit( "left_arm" ) ) return ("ACT_GESTURE_FLINCH_LEFTARM", "ACT_FLINCH_LEFTARM");
+		if ( Hit( "right_arm" ) ) return ("ACT_GESTURE_FLINCH_RIGHTARM", "ACT_FLINCH_RIGHTARM");
+		if ( Hit( "left_leg" ) ) return ("ACT_GESTURE_FLINCH_LEFTLEG", "ACT_FLINCH_LEFTLEG");
+		if ( Hit( "right_leg" ) ) return ("ACT_GESTURE_FLINCH_RIGHTLEG", "ACT_FLINCH_RIGHTLEG");
+		return default;
 	}
 
 	internal void HearBugbaitImpact()
