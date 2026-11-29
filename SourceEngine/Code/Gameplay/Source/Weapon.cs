@@ -86,7 +86,7 @@ public abstract class Weapon : BaseCombatWeapon
 		return prefab;
 	}
 
-	public override bool CanReload() => (!HasOwner || !IsDeploying) && base.CanReload();
+	public override bool CanReload() => (!HasOwner || !IsDeploying) && Holder is not CombatNpc { InFullFlinch: true } && base.CanReload();
 
 	internal virtual string BrassForEvent( SourceModelSequenceData.Event e ) => null;
 	internal virtual string SelectAttackClip( WeaponClips clips ) => null;

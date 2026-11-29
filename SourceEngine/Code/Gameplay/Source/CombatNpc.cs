@@ -155,6 +155,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 	Func<SourceModelSequenceData.Event, bool> _actionRelease;
 	TimeUntil? _bugbaitReaction;
 	string _queuedAction;
+	internal bool InFullFlinch => Sequences?.Get( _queuedAction ?? (ActiveSchedule as ActionSchedule)?.Clip )?.Activity?.Contains( "FLINCH", StringComparison.Ordinal ) == true;
 	GameObject _actionTarget;
 	GameObject _heldManhack;
 	TimeUntil _nextFlinch;
@@ -921,7 +922,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 			CallOut( VoiceLine.Cover, instigator );
 		else
 			NpcVoice.Say( this, Voice, VoiceLine.Pain );
-		if ( !NpcFlinch.FromCharacter( instigator ) || _queuedAction is not null || Sequences?.Get( Action )?.Activity?.Contains( "FLINCH", StringComparison.Ordinal ) == true )
+		if ( !NpcFlinch.FromCharacter( instigator ) || _queuedAction is not null || InFullFlinch )
 			return;
 
 		var interrupts = DamageInterruptsSchedule( heavy && _nextFlinch <= 0 );
