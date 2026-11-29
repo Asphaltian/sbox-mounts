@@ -31,7 +31,6 @@ public sealed class Unburrow : CreatureBehaviour
 		{
 			Digging = true;
 			_started = 0;
-			PlaySound();
 		}
 
 		if ( _started < Duration( _clip, 0 ) )
@@ -42,16 +41,45 @@ public sealed class Unburrow : CreatureBehaviour
 		return false;
 	}
 
-	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void PlaySound()
-	{
-		if ( Sounds.Sound( Sound, MountContent.Of( GameObject ) ) is { } sound )
-			Sandbox.Sound.Play( sound, WorldPosition );
-	}
 }
 
 public sealed class AntlionNpc : CreatureNpc
 {
+	TimeUntil _nextAcknowledgement;
+
+	protected override void OnCommandReceived()
+	{
+		if ( _nextAcknowledgement > 0 ) return;
+		_nextAcknowledgement = 1;
+		PlayCreatureSound( "NPC_Antlion.Distracted" );
+	}
+
+	bool _wings;
+	SoundHandle _wingSound;
+
+	internal void SetWings( bool open )
+	{
+		if ( open == _wings ) return;
+		_wings = open;
+		Renderer?.SetBodyGroup( 1, open ? 1 : 0 );
+		if ( open )
+		{
+			if ( !Application.IsHeadless && Sounds.Sound( "NPC_Antlion.WingsOpen", MountContent.Of( GameObject ) ) is { } sound )
+				_wingSound = GameObject.PlaySound( sound );
+		}
+		else
+		{
+			_wingSound?.Stop();
+			_wingSound = null;
+		}
+	}
+
+	protected override void OnDisabled()
+	{
+		SetWings( false );
+		base.OnDisabled();
+	}
+
 	private protected override bool IsFullFlinch( string activity ) => activity == "ACT_ANTLION_FLIP";
 
 	protected override void OnDamaging( Component.IDamageable.DamageEvent hit )
@@ -73,7 +101,7 @@ public sealed class AntlionNpc : CreatureNpc
 	}
 }
 
-public sealed class AntlionGuardNpc : CreatureNpc
+public sealed partial class AntlionGuardNpc : CreatureNpc
 {
 	private protected override bool IsFullFlinch( string activity ) =>
 		activity?.StartsWith( "ACT_ANTLIONGUARD_PHYSHIT_", StringComparison.Ordinal ) == true;
@@ -167,8 +195,7 @@ public sealed class AntlionJump : CreatureBehaviour
 	GameObject _target;
 	bool _airHit;
 	Leap.Flight _flight;
-	bool _wings;
-	SoundHandle _wingSound;
+	Phase _observedPhase;
 	IReadOnlyDictionary<string, float> _skill = new Dictionary<string, float>();
 
 	public override IEnumerable<(string Name, bool Loop)> AnimationChoices => [(_windUp, false), (_glide, true), (_land, false)];
@@ -329,20 +356,11 @@ public sealed class AntlionJump : CreatureBehaviour
 		return true;
 	}
 
-	/// <summary>SetWings: the wings bodygroup and their buzz follow the synced phase on every client.</summary>
 	protected override void OnUpdate()
 	{
-		var open = State == Phase.Air;
-		if ( open == _wings )
-			return;
-
-		_wings = open;
-		Npc.Renderer?.SetBodyGroup( 1, open ? 1 : 0 );
-		_wingSound?.Stop( 0.1f );
-		_wingSound = null;
-		if ( open && !Application.IsDedicatedServer && Sounds.Sound( "NPC_Antlion.WingsOpen", MountContent.Of( GameObject ) ) is { } sound )
-			_wingSound = GameObject.PlaySound( sound );
+		if ( _observedPhase == State ) return;
+		_observedPhase = State;
+		if ( Npc is AntlionNpc antlion && State is Phase.Air or Phase.Land )
+			antlion.SetWings( State == Phase.Air );
 	}
-
-	protected override void OnDestroy() => _wingSound?.Stop();
 }

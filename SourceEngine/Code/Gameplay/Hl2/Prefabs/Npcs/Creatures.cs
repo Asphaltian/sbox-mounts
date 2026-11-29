@@ -195,7 +195,6 @@ public static class Creatures
 				npc.EyeHeight = 50;
 				var npcRangedEffects = p.Root.AddComponent<NpcRangedEffects>();
 				npcRangedEffects.MuzzleAttachment = "leftclaw";
-				npcRangedEffects.FireSound = "NPC_Vortigaunt.Shoot";
 				npcRangedEffects.MuzzleParticle = "vortigaunt_hand_glow";
 				npcRangedEffects.Beam = true;
 				npcRangedEffects.TracerColor = new( 0.7f, 1, 0.4f, 1 );
@@ -205,7 +204,6 @@ public static class Creatures
 				npcRangedEffects.DamageTag = "shock";
 				npcRangedEffects.ChargeParticle = "vortigaunt_hand_glow";
 				npcRangedEffects.ChargeAttachments = "leftclaw,rightclaw";
-				npcRangedEffects.ChargeSound = "NPC_Vortigaunt.ZapPowerup";
 				p.Box( 26, 72 );
 			}
 		};
@@ -226,6 +224,7 @@ public static class Creatures
 				npc.Passive = true;
 				npc.Locomotion = CreatureNpc.Locomotions.Flying;
 				npc.Voice = $"NPC_{title}";
+				if ( name is "crow" or "seagull" ) npc.PainSound = $"{npc.Voice}.Pain";
 				npc.EyeHeight = 14.4f;
 				p.Root.AddComponent<Bird>();
 				p.BoxAt( Vector3.Zero, new( 15, 15, 18 ) );

@@ -278,6 +278,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		_squadGoal = fightGoal;
 		_squadTarget = fightTarget;
 		_command = null;
+		if ( leader.IsValid() || fightGoal.HasValue || fightTarget.IsValid() ) OnCommandReceived();
 	}
 
 	public void CommandTo( Vector3 point, GameObject thrower )
@@ -295,7 +296,10 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		_lastBugbaitExpiration = expiration;
 		_command = point;
 		_sinceCommand = 0;
+		OnCommandReceived();
 	}
+
+	protected virtual void OnCommandReceived() { }
 
 	string PickMelee() => _meleeChoices.Length > 0 ? Game.Random.FromArray( _meleeChoices ) : _melee;
 
@@ -764,21 +768,24 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		if ( attacker.IsValid() && !Passive && GetDisposition( attacker ) != Disposition.Friendly )
 			SetRelationship( attacker, Disposition.Hostile, priority: 10 );
 		if ( Health >= 1 && damage.AcceptedDamage > 0 )
-		{
-			if ( PainSound is null )
-				NpcVoice.Say( this, Voice, VoiceLine.Pain );
-			else if ( _nextPainSound <= 0 )
-			{
-				_nextPainSound = PainSoundInterval.GetValue();
-				PlayCreatureSound( PainSound );
-			}
-		}
+			PlayPainSound();
 		if ( !Ambient || !attacker.IsValid() || attacker == GameObject )
 			return;
 
 		_scaredOf = attacker;
 		_sinceScared = 0;
 		EndCurrentSchedule();
+	}
+
+	protected virtual void PlayPainSound()
+	{
+		if ( PainSound is null )
+			NpcVoice.Say( this, Voice, VoiceLine.Pain );
+		else if ( _nextPainSound <= 0 )
+		{
+			_nextPainSound = PainSoundInterval.GetValue();
+			PlayCreatureSound( PainSound );
+		}
 	}
 
 	/// <summary>Passive walkers step away from whoever hurt them or anything they fear, make way, follow, wander a little and otherwise watch who is around.</summary>

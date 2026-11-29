@@ -43,7 +43,7 @@ public static class Zombies
 			RequiredPrefabs = ["entities/npcs/fast_headcrab.prefab"],
 			Build = p =>
 			{
-				var npc = p.Npc<CreatureNpc>();
+				var npc = p.Npc<FastZombie>();
 				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation();
 				p.Skill( "sk_zombie_health" );

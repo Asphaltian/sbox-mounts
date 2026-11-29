@@ -7,8 +7,7 @@ namespace Source1;
 public enum VoiceLine { Alert, AlertNpc, Pain, Death, Kill, Reload, Cover, Grenade, Idle, Greet, Fear, Follow, Unfollow, Announce, Assault, Kick, BatonOn, BatonOff }
 
 /// <summary>
-/// What a mounted NPC says in a situation. HL2's soldiers and metrocops speak sentence groups (!NAME) as their m_Sentences.Speak
-/// calls do, and player allies speak response concepts (TLK_*) chosen by the talker rules, as CAI_PlayerAlly does. Other classes
+/// HL2 soldiers and metrocops use sentence groups (!NAME). Player allies use response concepts (TLK_*) chosen by the talker rules. Other classes
 /// emit the sound scripts their NPC code names ({0} is the class's prefix, such as NPC_Strider, numbered variants included);
 /// Counter-Strike's bots speak their chatter, or call on the radio where it has none. A line the mount lacks stays silent.
 /// </summary>
@@ -75,7 +74,7 @@ public static class NpcVoice
 		["npc_citizen"] = new( PlayerAlly ) { [VoiceLine.Death] = ["NPC_Citizen.Die"] },
 		["npc_alyx"] = PlayerAlly,
 		["npc_barney"] = PlayerAlly,
-		["npc_monk"] = PlayerAlly,
+		["npc_monk"] = new( PlayerAlly ) { [VoiceLine.Death] = ["TLK_DEATH"] },
 		["npc_vortigaunt"] = PlayerAlly,
 	};
 
@@ -129,7 +128,7 @@ public static class NpcVoice
 		[VoiceLine.Idle] = (500, 20),
 	};
 
-	/// <summary>The sound script each class's CAI_SentenceBase::Init reads its sentence volume, pitch and sound level from.</summary>
+	/// <summary>The sound script that sets each class's sentence volume, pitch and sound level.</summary>
 	static readonly Dictionary<string, string> SentenceParameters = new()
 	{
 		["npc_combine_s"] = "NPC_Combine.SentenceParameters",
@@ -335,7 +334,7 @@ public static class NpcVoice
 		return Sandbox.Mounting.Directory.Get( mount )?.GetByPath( wave ) is not null ? new Utterance( response.Wave, [wave], [1], [1], null ) : null;
 	}
 
-	/// <summary>The criteria the sandbox can answer, named as CAI_BaseNPC and the player ally fill them in.</summary>
+	/// <summary>The response-rule criteria available for this speaker and its surroundings.</summary>
 	static Dictionary<string, string> Facts( BaseNpc npc, string npcClass, GameObject lookAt )
 	{
 		var combat = npc.Senses.IsValid() && npc.Senses.FindBestTarget().IsValid();
