@@ -198,7 +198,9 @@ public static class People
 
 				npc.Friendly = true;
 				npc.Medic = medic;
-				npc.PatrolRadius = 2048;
+				// Unarmed citizens potter about; rebels hold where they're put
+				if ( weapon is null ) npc.IdleBehaviour = CombatNpc.IdleBehaviours.Patrol;
+				else npc.PatrolRadius = 2048;
 				npc.SearchTimeout = 20;
 				npc.EyeHeight = 57.6f;
 				p.Root.AddComponent<CompanionAnimator>();
