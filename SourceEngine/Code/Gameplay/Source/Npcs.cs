@@ -115,6 +115,6 @@ public static class Npcs
 		}
 
 		if ( victim.GetComponent<BaseNpc>() is { } npc && npc.IsValid() && npc.Health > 0 )
-			npc.Launch( velocity );
+			npc.Launch( BaseNpc.GetVelocity( victim ) + velocity );
 	}
 }

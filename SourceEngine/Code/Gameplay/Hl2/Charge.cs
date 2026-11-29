@@ -444,7 +444,7 @@ public sealed class Charge : CreatureBehaviour, Component.IDamageable.IEvents
 		var scatter = new Vector3( Game.Random.Float( -32, 32 ), Game.Random.Float( -32, 32 ), Game.Random.Float( -32, 32 ) );
 		Strike( victim, player ? _skill.Get( DamageSetting, 20 ) : NonPlayerDamage, DamageTags.Melee, centre + scatter, player ? default : away * HitForce );
 		if ( player )
-			ThrowPlayer( victim, away.WithZ( 0 ).Normal * 250 + Vector3.Up * 128 + shove );
+			ThrowPlayer( victim, away.WithZ( 0 ) * 250 + Vector3.Up * 128 + shove );
 		else if ( Smashes )
 			Npcs.Knockback( victim, shove );
 		Enter( Phase.Stop, _stop );
