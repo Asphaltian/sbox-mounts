@@ -117,6 +117,11 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<Hunter>();
+				npc.PlayerShoveByEvent = new()
+				{
+					["AE_HUNTER_MELEE_ATTACK_LEFT"] = new( 600, -100 ),
+					["AE_HUNTER_MELEE_ATTACK_RIGHT"] = new( 600, 100 )
+				};
 				p.Navigation( height: 110, radius: 32.5f );
 				p.Skill( "sk_hunter_health", config: "skill_episodic.cfg" );
 

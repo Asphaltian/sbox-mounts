@@ -5,6 +5,13 @@ public static class Zombies
 {
 	static void ClawSkill( EntityPrefab p, string health, string config = null )
 	{
+		p.Root.GetComponent<CreatureNpc>( true ).PlayerShoveByEvent = new()
+		{
+			["AE_ZOMBIE_ATTACK_RIGHT"] = new( 200, 100 ),
+			["AE_ZOMBIE_ATTACK_LEFT"] = new( 200, -100 ),
+			["AE_ZOMBIE_ATTACK_BOTH"] = new( 200, 0 ),
+			["AE_ZOMBIE_POISON_SPIT"] = new( 200, 0 )
+		};
 		var skill = p.Skill( health, damage: "sk_zombie_dmg_one_slash", config: config );
 		skill.AttackEventSettings = new() { ["AE_ZOMBIE_ATTACK_BOTH"] = "sk_zombie_dmg_both_slash" };
 	}
@@ -44,6 +51,11 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<FastZombie>();
+				npc.PlayerShoveByEvent = new()
+				{
+					["AE_ZOMBIE_ATTACK_RIGHT"] = new( 0, -50 ),
+					["AE_ZOMBIE_ATTACK_LEFT"] = new( 0, 50 )
+				};
 				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation();
 				p.Skill( "sk_zombie_health" );

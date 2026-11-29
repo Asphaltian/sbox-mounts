@@ -83,6 +83,13 @@ public sealed class AntlionBugbaitRun : CreatureBehaviour
 
 public class AntlionNpc : CreatureNpc
 {
+	private protected override Vector3 PlayerShove( GameObject target, string hitEvent )
+	{
+		if ( hitEvent is not ("AE_ANTLION_MELEE_HIT1" or "AE_ANTLION_MELEE_HIT2" or "AE_ANTLION_MELEE_POUNCE") ) return default;
+		var facing = Rotation.LookAt( target.WorldPosition - WorldPosition );
+		return facing.Forward * (hitEvent == "AE_ANTLION_MELEE_HIT2" ? 350 : 250) - facing.Right;
+	}
+
 	TimeUntil _nextAcknowledgement;
 
 	protected override void OnCommandReceived()
@@ -294,7 +301,7 @@ public sealed class AntlionGuard : Component, Component.IDamageable.IEvents
 {
 	void IDamageable.IEvents.OnDamaged( IDamageable.DamageEvent e )
 	{
-		if ( e.DamageInfo.Attacker != GameObject || !e.DamageInfo.Tags.Contains( "melee" ) || GetComponent<Charge>() is { Charging: true } )
+		if ( !Npcs.IsPlayer( e.Victim ) || e.DamageInfo.Attacker != GameObject || !e.DamageInfo.Tags.Contains( "melee" ) || GetComponent<Charge>() is { Charging: true } )
 			return;
 
 		Npcs.Knockback( e.Victim, WorldRotation.Forward * 400 + Vector3.Up * 150 );
@@ -416,7 +423,12 @@ public sealed class AntlionJump : CreatureBehaviour
 		Enter( Phase.Land );
 		PlaySound( "NPC_Antlion.Land" );
 		if ( Npcs.IsPlayer( _target ) && _target.GetBounds().ClosestPoint( WorldPosition ).Distance( WorldPosition ) <= MeleeRange )
+		{
+			var facing = Rotation.LookAt( _target.WorldPosition - WorldPosition );
 			npc.Damage( _target, WorldPosition, Npcs.CapturePoint( _target ), "melee" );
+			if ( Npcs.HealthOf( _target ) is { Health: > 0 } )
+				CreatureNpc.KnockbackPlayer( _target, facing.Forward * 250 - facing.Right );
+		}
 	}
 
 	bool ShouldJump( GameObject target )

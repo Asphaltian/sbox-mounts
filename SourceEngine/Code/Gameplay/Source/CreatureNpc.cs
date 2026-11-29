@@ -113,6 +113,15 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 	[Property] public float MeleeRange { get; set; } = 90;
 	[Property] public float AttackDamage { get; set; } = 15;
 	internal Dictionary<string, float> DamageByEvent { get; set; }
+	/// <summary>Player velocity added on a melee animation event, in forward and right units per second.</summary>
+	[Property] public Dictionary<string, Vector2> PlayerShoveByEvent { get; set; }
+
+	private protected virtual Vector3 PlayerShove( GameObject target, string hitEvent )
+	{
+		if ( hitEvent is null || PlayerShoveByEvent?.TryGetValue( hitEvent, out var shove ) != true ) return default;
+		return WorldRotation.Forward * shove.x + WorldRotation.Right * shove.y;
+	}
+
 	internal float? EventDamage( string name ) => name is not null && DamageByEvent?.TryGetValue( name, out var damage ) == true ? damage : null;
 	internal float? PlayerAttackDamage { get; set; }
 	[Property] public float AttackInterval { get; set; } = 1.2f;
@@ -672,6 +681,11 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		if ( blocked ) return;
 
 		Damage( target, start, tr.EndPosition, presentation?.DamageTag ?? (_rangedStrike ? "bullet" : "melee"), EventDamage( hitEvent ) );
+		if ( !_rangedStrike && Npcs.IsPlayer( target ) && Npcs.HealthOf( target ) is { Health: > 0 } )
+		{
+			var shove = PlayerShove( target, hitEvent );
+			if ( shove != Vector3.Zero ) KnockbackPlayer( target, shove );
+		}
 	}
 
 	void StrikeSound( bool hit )
