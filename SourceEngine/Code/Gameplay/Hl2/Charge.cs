@@ -23,8 +23,6 @@ public sealed class Charge : CreatureBehaviour, Component.IDamageable.IEvents
 	const float CarryOnChance = 0.3f;
 	const float HitCooldown = 2;
 	const float HitForce = 75 * 700;
-	/// <summary>Push impulse per unit of strength: a 15 kg prop beside a crash leaves at about 500 units a second, 100 kg barely moves.</summary>
-	const float PushScale = 16;
 	/// <summary>The most speed a push adds to a prop, units a second.</summary>
 	const float MaxPushSpeed = 600;
 	/// <summary>A skid slower than this, units a second, is spent: it just stops against what it meets.</summary>
@@ -459,7 +457,7 @@ public sealed class Charge : CreatureBehaviour, Component.IDamageable.IEvents
 	{
 		Npc.Damage( victim, Centre, position, tag, amount );
 		if ( !force.IsNearlyZero() && victim.IsValid() && !IsCharacter( victim ) )
-			Push( victim, force );
+			PropDamage.ApplyImpulseAt( victim, position, force );
 	}
 
 	/// <summary>The crash lands its impact at once and holds it until the animation ends; in the wind-up it gives up the charge instead.</summary>
@@ -509,17 +507,17 @@ public sealed class Charge : CreatureBehaviour, Component.IDamageable.IEvents
 		ImpactPush( end, 200, 500 );
 	}
 
-	/// <summary>Shoves loose physics objects near a point away from its own origin, harder the closer they are, down to half at the edge.</summary>
-	void ImpactPush( Vector3 centre, float radius, float strength )
+	/// <summary>Finds props near the collision and applies the Guard's explosive impulse from its own origin.</summary>
+	internal void ImpactPush( Vector3 centre, float radius, float strength )
 	{
 		var bodies = Scene.FindInPhysics( new Sphere( centre, radius ) ).Select( x => x.GetComponentInParent<Rigidbody>() )
 			.Where( x => x.IsValid() && x.MotionEnabled && !x.Tags.Has( "ragdoll" ) && !IsCharacter( Entity( x.GameObject ) ) ).Distinct().ToArray();
 		foreach ( var body in bodies )
 		{
-			var mass = body.PhysicsBody.MassCenter;
-			var falloff = 1 - 0.5f * MathF.Min( centre.Distance( mass ) / radius, 1 );
-			var impulse = MathF.Max( 1, strength - WorldPosition.Distance( mass ) / 2.5f ) * PushScale * falloff * Game.Random.Float( 0.85f, 1.15f );
-			Push( body.GameObject, (mass - WorldPosition).Normal * impulse );
+			var offset = body.GameObject.GetBounds().Center - WorldPosition;
+			if ( offset.Length > radius ) continue;
+			var damage = MathF.Max( 1, strength - offset.Length / 2.5f );
+			PropDamage.ApplyImpulseAt( body.GameObject, WorldPosition, offset.Normal * Projectile.ExplosiveImpulse( damage ) );
 		}
 	}
 

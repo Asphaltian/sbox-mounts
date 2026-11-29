@@ -7,6 +7,24 @@ public sealed class PropDamage : Component
 	Prop _prop;
 	PropFire _fire;
 
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	internal static void ApplyImpulseAt( GameObject target, Vector3 origin, Vector3 impulse )
+	{
+		if ( target.IsValid() && target.GetComponent<Rigidbody>() is { IsProxy: false, MotionEnabled: true } body )
+			body.ApplyImpulseAt( origin, impulse );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	internal static void ApplyHit( GameObject target, GameObject attacker, GameObject weapon, Vector3 origin, Vector3 position, Vector3 impulse, float damage, string[] tags )
+	{
+		if ( !target.IsValid() || target.IsProxy ) return;
+		if ( impulse != Vector3.Zero && target.GetComponent<Rigidbody>() is { MotionEnabled: true } body )
+			body.ApplyImpulseAt( origin, impulse );
+		var hit = new DamageInfo( damage, attacker, weapon ) { Origin = origin, Position = position };
+		foreach ( var tag in tags ) hit.Tags.Add( tag );
+		target.GetComponentInParent<Component.IDamageable>()?.OnDamage( hit );
+	}
+
 	internal static void Attach( Prop prop )
 	{
 		if ( prop.Model?.GetData<PropDamageModifiers>() is not null )

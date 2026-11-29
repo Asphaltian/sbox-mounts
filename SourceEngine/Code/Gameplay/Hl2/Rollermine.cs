@@ -233,7 +233,7 @@ public sealed class Rollermine : BaseNpc, Component.ICollisionListener
 		foreach ( var collider in GetComponentsInChildren<Collider>() )
 			collider.Enabled = false;
 
-		new Explosion
+		var blast = new Explosion
 		{
 			Source = GameObject,
 			Attacker = GameObject,
@@ -242,7 +242,9 @@ public sealed class Rollermine : BaseNpc, Component.ICollisionListener
 			Radius = BlastRadius,
 			Damage = BlastDamage,
 			Prefab = MountContent.Prefab( MountContent.Of( GameObject ), "explosion" )
-		}.Spawn();
+		};
+		if ( SourceWaterMap.IsUnderwater( Scene, WorldPosition ) ) blast.Spawn( applyDamage: false );
+		else blast.Detonate( DamageTags.Explosion );
 		GameObject.Destroy();
 	}
 

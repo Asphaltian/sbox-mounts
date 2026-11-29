@@ -8,6 +8,9 @@ namespace Source1;
 [Alias( "Source1.SourceMeleeWeapon", "SourceMeleeWeapon" )]
 public class MeleeWeapon : Weapon
 {
+	internal virtual float NpcMeleeForceScale => 1;
+	internal virtual void OnNpcMeleeHit( CombatNpc wielder, SceneTraceResult hit ) { }
+
 	/// <summary>Cooldown after a hit connects.</summary>
 	[Property] public float SwingDelay { get; set; } = 0.5f;
 

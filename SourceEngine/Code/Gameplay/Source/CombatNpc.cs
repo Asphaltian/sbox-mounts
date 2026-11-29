@@ -768,7 +768,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 	}
 
 	/// <summary>weapon_stunstick's EVENT_WEAPON_MELEE_HIT: a hull swept 32 units from the shoot position, toward the enemy when it is ahead.</summary>
-	bool MeleeHit( SourceModelSequenceData.Event e, BaseCombatWeapon weapon, GameObject enemy )
+	bool MeleeHit( SourceModelSequenceData.Event e, MeleeWeapon weapon, GameObject enemy )
 	{
 		if ( e is not null && e.Id != EventWeaponMeleeHit )
 			return false;
@@ -780,37 +780,34 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 		var direction = WorldRotation.Forward;
 		if ( enemy.IsValid() )
 		{
-			var delta = (enemy.WorldPosition + Vector3.Up * EyeHeight * 0.5f - start).Normal;
+			var delta = (Body( enemy ).Center - start).Normal;
 			if ( delta.WithZ( 0 ).Normal.Dot( direction ) > 0.8f )
 				direction = delta;
 		}
 
 		var hull = new BBox( new Vector3( -16, -16, -40 ), new Vector3( 16, 16, 16 ) );
-		var tr = Scene.Trace.Box( hull, start, start + direction * MeleeReach ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
-		var victim = tr.GameObject?.GetComponentInParent<Component.IDamageable>();
-		if ( victim is null )
+		var end = start + direction * MeleeReach;
+		var sweep = Scene.Trace.Box( hull, start, end ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" );
+		var amount = WeaponSetup.Of( weapon )?.Data?.NpcDamage ?? _skill.Get( "sk_npc_dmg_stunstick", 40 );
+		var hit = Npcs.TraceMelee( this, weapon.GameObject, sweep, end, Body( GameObject ).Center, amount, weapon.NpcMeleeForceScale );
+		var victim = hit.Prop is null || hit.Character.IsValid() ? hit.Contact.GameObject : null;
+		var damageable = victim.IsValid() ? victim.GetComponentInParent<Component.IDamageable>() : null;
+		if ( damageable is null && hit.Prop is null )
 		{
 			PlayWeaponSound( weapon, "melee_miss" );
 			return true;
 		}
 
-		var damage = new DamageInfo
+		if ( damageable is not null )
 		{
-			Damage = WeaponSetup.Of( weapon )?.Data?.NpcDamage ?? _skill.Get( "sk_npc_dmg_stunstick", 40 ),
-			Attacker = GameObject,
-			Weapon = weapon.GameObject,
-			Origin = start,
-			Position = tr.HitPosition
-		};
-		damage.Tags.Add( "melee" );
-		victim.OnDamage( damage );
+			var damage = new DamageInfo( amount, GameObject, weapon.GameObject ) { Origin = start, Position = hit.Position };
+			damage.Tags.Add( "melee" );
+			damageable.OnDamage( damage );
+		}
 		PlayWeaponSound( weapon, "melee_hit" );
-		StunstickImpact( tr.HitPosition, tr.Normal );
+		weapon.OnNpcMeleeHit( this, hit.Contact );
 		return true;
 	}
-
-	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void StunstickImpact( Vector3 position, Vector3 normal ) => WeaponEffects.StunstickImpact( position, normal, MountContent.Of( GameObject ) );
 
 	/// <summary>npc_metropolice: the manhack appears in the hand at AE_METROPOLICE_START_DEPLOY and is let go at AE_METROPOLICE_DEPLOY_MANHACK.</summary>
 	bool DeployManhack( SourceModelSequenceData.Event e, PrefabFile prefab )

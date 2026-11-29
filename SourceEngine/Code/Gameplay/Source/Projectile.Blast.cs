@@ -7,6 +7,8 @@ public abstract partial class Projectile
 	public enum BlastMode { PropFalloff, Traced, Direct }
 	protected internal virtual BlastMode Blast => BlastMode.PropFalloff;
 
+	internal static float ExplosiveImpulse( float damage ) => MathF.Min( damage, 100 ) * 300 * Random.Shared.Float( 0.85f, 1.15f );
+
 	void ApplyBlast()
 	{
 		if ( Radius <= 0 || Damage <= 0 ) return;
@@ -31,7 +33,7 @@ public abstract partial class Projectile
 			var damage = BlastDamageAt( target, origin, center, out var position );
 			var direction = (center - origin).Normal;
 			if ( damage <= 0 ) continue;
-			var impulse = direction * (MathF.Min( damage, 100 ) * 300 * Random.Shared.Float( 0.85f, 1.15f ));
+			var impulse = direction * ExplosiveImpulse( damage );
 			if ( prop?.Model?.GetData<PropDamageModifiers>() is { } modifiers )
 			{
 				damage *= modifiers.Explosive;

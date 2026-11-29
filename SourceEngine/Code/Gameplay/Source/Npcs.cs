@@ -6,6 +6,37 @@ namespace Source1;
 /// <summary>Shared by the mounted NPCs and their behaviours: hit timing, grab points and knockback.</summary>
 public static class Npcs
 {
+	/// <summary>A melee hull can damage several props before it reaches the first hostile character.</summary>
+	internal static (GameObject Character, Vector3 Position, Prop Prop, SceneTraceResult Contact) TraceMelee(
+		BaseNpc attacker, GameObject weapon, SceneTrace sweep, Vector3 end, Vector3 center, float damage, float forceScale, bool hitAnyCharacter = false )
+	{
+		var props = new HashSet<Prop>();
+		Prop lastProp = null;
+		SceneTraceResult contact = default;
+		foreach ( var tr in sweep.RunAll().OrderBy( hit => hit.Fraction ) )
+		{
+			var hit = tr.GameObject;
+			if ( !hit.IsValid() ) return (null, tr.EndPosition, lastProp, contact);
+			var character = hit.GetComponentInParent<BaseNpc>()?.GameObject ?? hit.GetComponentInParent<PlayerController>()?.GameObject;
+			if ( character.IsValid() )
+			{
+				if ( hitAnyCharacter || attacker.GetDisposition( character ) == Disposition.Hostile )
+					return (character, tr.EndPosition, lastProp, tr);
+				continue;
+			}
+
+			var prop = hit.GetComponentInParent<Prop>();
+			if ( !prop.IsValid() ) return (null, tr.EndPosition, lastProp, lastProp is null ? tr : contact);
+			if ( !props.Add( prop ) ) continue;
+			lastProp = prop;
+			contact = tr;
+			if ( damage == 0 ) continue;
+			var impulse = (prop.GameObject.GetBounds().Center - center).Normal * (damage * 75 * 4 * forceScale);
+			PropDamage.ApplyHit( prop.GameObject, attacker.GameObject, weapon, center, center, impulse, damage, ["melee"] );
+		}
+		return (null, end, lastProp, contact);
+	}
+
 	internal static Component.IPressable.Tooltip? FollowTooltip( bool canFollow, GameObject leader )
 	{
 		if ( !canFollow ) return null;

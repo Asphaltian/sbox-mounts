@@ -43,6 +43,7 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<Gunship>();
+				npc.RangedImpulse = 1.5f * 750 * 12;
 				var sensesLayer = p.Root.GetComponent<SensesLayer>( true );
 				sensesLayer.SightRange = 3250;
 				sensesLayer.FieldOfView = 270;
@@ -70,6 +71,7 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<HunterChopper>();
+				npc.RangedImpulse = Weapons.BulletImpulse * 2;
 				var sensesLayer = p.Root.GetComponent<SensesLayer>( true );
 				sensesLayer.SightRange = 3900;
 				p.Skill( "sk_helicopter_health", damage: "sk_npc_dmg_helicopter", playerDamage: "sk_npc_dmg_helicopter_to_plr" );
@@ -117,6 +119,8 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<Hunter>();
+				npc.MeleeHullHalfSize = new Vector3( 18 );
+				npc.MeleeRange = 80;
 				npc.PlayerShoveByEvent = new()
 				{
 					["AE_HUNTER_MELEE_ATTACK_LEFT"] = new( 600, -100 ),
@@ -267,6 +271,7 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<Strider>();
+				npc.RangedImpulse = 750 * 12;
 				p.Navigation( height: 480, radius: 50 );
 				var sensesLayer = p.Root.GetComponent<SensesLayer>( true );
 				sensesLayer.SightRange = 3120;

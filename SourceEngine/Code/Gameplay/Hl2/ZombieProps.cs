@@ -399,12 +399,20 @@ public sealed class ZombieProps : CreatureBehaviour
 		PlaySound( "NPC_BaseZombie.Swat" );
 		PlayImpact( _prop.GameObject, aim );
 
-		_prop.Sleeping = false;
-		_prop.Velocity += (aim - _prop.GetWorldBounds().Center).Normal * SwatSpeed + Vector3.Up * SwatLift;
+		var velocity = (aim - _prop.GetWorldBounds().Center).Normal * SwatSpeed + Vector3.Up * SwatLift;
 		var spin = new Vector3( Game.Random.Float( -180, 180 ), 20, Game.Random.Float( -360, 360 ) ) * (MathF.PI / 180);
-		_prop.AngularVelocity += _prop.WorldRotation * spin;
+		Swat( _prop, velocity, spin );
 		_prop = null;
 		_nextScan = ScanAfterSwat;
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	static void Swat( Rigidbody body, Vector3 velocity, Vector3 spin )
+	{
+		if ( !body.IsValid() || body.IsProxy || !body.MotionEnabled ) return;
+		body.Sleeping = false;
+		body.Velocity += velocity;
+		body.AngularVelocity += body.WorldRotation * spin;
 	}
 
 	/// <summary>The prop's own hard impact, at half volume, heard at the enemy it is about to hit.</summary>
@@ -456,9 +464,7 @@ public sealed class ZombieProps : CreatureBehaviour
 	void HitProp( Rigidbody body, Vector3 center, float push, float? damage )
 	{
 		var bodyCenter = body.GetWorldBounds().Center;
-		Npc.Damage( body.GameObject, center, bodyCenter, DamageTags.Melee, damage );
-		if ( body.IsValid() && body.MotionEnabled )
-			body.ApplyImpulseAt( center, (bodyCenter - center).Normal * push );
+		Npc.HitMeleeProp( body.GameObject, center, (bodyCenter - center).Normal * push, damage ?? Npc.AttackDamage );
 
 		if ( body != _prop )
 			return;
