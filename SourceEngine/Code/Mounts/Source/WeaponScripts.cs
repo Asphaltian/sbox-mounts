@@ -119,6 +119,10 @@ public abstract partial class SourceGameMount
 	internal SourceModelWeaponData FindWeaponScript( string view, string world, string fallback, string weaponClass = null )
 	{
 		using var files = AcquireIndex();
+		if ( weaponClass is not null && world is not null && files.Weapons.TryGetValue( world, out var worldScripts )
+			&& worldScripts.Find( x => x.ClassName == weaponClass ) is { } exact )
+			return exact;
+
 		return Find( view ) ?? Find( world ) ?? Find( fallback );
 
 		SourceModelWeaponData Find( string model )

@@ -9,7 +9,7 @@ public static class Weapons
 
 	[Entities.Definitions]
 	public static IEnumerable<EntityDefinition> AlyxGun() =>
-		EntityPrefab.WeaponSet<BulletWeapon>( "hl2", "alyxgun", "Alyx's Gun", "models/weapons/w_alyx_gun.mdl", "models/weapons/w_alyx_gun.mdl", w =>
+		EntityPrefab.WeaponSet<BulletWeapon>( "hl2", "alyxgun", "Alyx's Gun", "models/weapons/w_alyx_gun.mdl", "models/weapons/v_pistol.mdl", w =>
 		{
 			w.DisplayName = "Alyx's Gun";
 			w.HoldType = "pistol";
