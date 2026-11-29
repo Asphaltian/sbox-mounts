@@ -164,6 +164,8 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 	Rigidbody _body;
 	Vector3 _home;
 	Vector3? _command;
+	internal bool HasCommandGoal => _command.HasValue && !_target.IsValid();
+	internal string CurrentSequence => _animation.Current;
 	double _lastBugbaitExpiration;
 	Vector3? _squadGoal;
 	GameObject _squadTarget;

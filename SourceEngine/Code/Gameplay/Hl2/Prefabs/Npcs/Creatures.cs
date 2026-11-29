@@ -21,6 +21,7 @@ public static class Creatures
 				npc.MoveSpeed = 180;
 				npc.AttackDamage = 20;
 				npc.RespondsToBugbait = true;
+				p.Root.AddComponent<AntlionBugbaitRun>();
 				npc.AttackHeight = 35;
 				npc.Voice = "NPC_Antlion";
 				npc.PainSound = "NPC_Antlion.Pain";
@@ -77,6 +78,7 @@ public static class Creatures
 				npc.AttackDamage = 5;
 				npc.AttackInterval = 2;
 				npc.RespondsToBugbait = true;
+				p.Root.AddComponent<AntlionBugbaitRun>();
 				npc.Voice = "NPC_Antlion";
 				npc.PainSound = "NPC_Antlion.Pain";
 				npc.MeleeHitSound = "NPC_Antlion.MeleeAttack";

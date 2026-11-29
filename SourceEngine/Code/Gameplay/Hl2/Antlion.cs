@@ -43,6 +43,44 @@ public sealed class Unburrow : CreatureBehaviour
 
 }
 
+[Hide]
+public sealed class AntlionBugbaitRun : CreatureBehaviour
+{
+	string _run;
+	SoundHandle _loop;
+	[Sync( SyncFlags.FromHost )] bool Investigating { get; set; }
+
+	protected override void OnConfigure( Model model, ModelSequences sequences ) =>
+		_run = sequences.FindActivity( "ACT_ANTLION_RUN_AGITATED" );
+
+	public override IEnumerable<(string Name, bool Loop)> AnimationChoices => [(_run, true)];
+
+	public override string TranslateActivity( string activity ) =>
+		Investigating && activity is "ACT_WALK" or "ACT_RUN" ? _run : null;
+
+	public override bool Think( GameObject target )
+	{
+		Investigating = Npc.HasCommandGoal;
+		return false;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( Application.IsHeadless ) return;
+		if ( _run is null || Npc.CurrentSequence != _run ) StopLoop();
+		else if ( !_loop.IsValid() && Sounds.Sound( "NPC_Antlion.LoopingAgitated", MountContent.Of( GameObject ) ) is { } sound )
+			_loop = GameObject.PlaySound( sound );
+	}
+
+	void StopLoop()
+	{
+		_loop?.Stop();
+		_loop = null;
+	}
+
+	protected override void OnDisabled() => StopLoop();
+}
+
 public class AntlionNpc : CreatureNpc
 {
 	TimeUntil _nextAcknowledgement;
