@@ -16,6 +16,9 @@ public sealed partial class Mount
 		var steps = voice == "Zombine" ? "Zombie" : voice;
 		var name = evt.Name switch
 		{
+			"AE_ZOMBIE_ATTACK_SCREAM" when voice is "Zombie" or "NPC_FastZombie" or "NPC_PoisonZombie" => $"{voice}.Attack",
+			"AE_ZOMBIE_ALERTSOUND" => $"{voice}.Alert",
+			_ when voice == "NPC_Ichthyosaur" && evt.Id == 12 => "NPC_Ichthyosaur.AttackGrowl",
 			"AE_ZOMBIE_STEP_LEFT" => $"{steps}.FootstepLeft",
 			"AE_ZOMBIE_STEP_RIGHT" => $"{steps}.FootstepRight",
 			"AE_ZOMBIE_SCUFF_LEFT" => $"{voice}.ScuffLeft",
@@ -28,6 +31,8 @@ public sealed partial class Mount
 			"AE_ANTLION_WALK_FOOTSTEP" => "NPC_Antlion.Footstep",
 			"AE_ANTLION_FOOTSTEP_SOFT" => "NPC_Antlion.FootstepSoft",
 			"AE_ANTLION_FOOTSTEP_HEAVY" => "NPC_Antlion.FootstepHeavy",
+			"AE_VORTIGAUNT_SWING_SOUND" => "NPC_Vortigaunt.Swing",
+			"AE_HUNTER_MELEE_ANNOUNCE" => "NPC_Hunter.MeleeAnnounce",
 			"AE_ANTLION_MELEE1_SOUND" => "NPC_Antlion.MeleeAttackSingle",
 			"AE_ANTLION_MELEE2_SOUND" => "NPC_Antlion.MeleeAttackDouble",
 			"AE_ANTLIONGUARD_FOOTSTEP_LIGHT" => "NPC_AntlionGuard.StepLight",

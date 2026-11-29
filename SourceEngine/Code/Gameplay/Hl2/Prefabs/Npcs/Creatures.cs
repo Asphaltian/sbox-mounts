@@ -23,6 +23,8 @@ public static class Creatures
 				npc.RespondsToBugbait = true;
 				npc.AttackHeight = 35;
 				npc.Voice = "NPC_Antlion";
+				npc.PainSound = "NPC_Antlion.Pain";
+				npc.MeleeHitSound = "NPC_Antlion.MeleeAttack";
 				npc.EyeHeight = 24;
 				p.Root.AddComponent<AntlionJump>();
 				p.Box( 50, 55 );
@@ -48,6 +50,7 @@ public static class Creatures
 				npc.MeleeRange = 116;
 				npc.AttackHeight = 70;
 				npc.Voice = "NPC_AntlionGuard";
+				npc.MeleeHitSound = "NPC_AntlionGuard.Shove";
 				npc.EyeHeight = 70;
 				p.Root.AddComponent<AntlionGuard>();
 				p.Root.AddComponent<Charge>();
@@ -75,6 +78,8 @@ public static class Creatures
 				npc.AttackInterval = 2;
 				npc.RespondsToBugbait = true;
 				npc.Voice = "NPC_Antlion";
+				npc.PainSound = "NPC_Antlion.Pain";
+				npc.MeleeHitSound = "NPC_Antlion.MeleeAttack";
 				npc.EyeHeight = 24;
 				var npcProjectileAttack = p.Root.AddComponent<NpcProjectileAttack>();
 				npcProjectileAttack.FireSound = "NPC_Antlion.PoisonShoot";
@@ -133,6 +138,9 @@ public static class Creatures
 				npc.AttackDamage = 40;
 				npc.Aquatic = true;
 				npc.Voice = "NPC_Ichthyosaur";
+				npc.MeleeHitEvent = 11;
+				npc.MeleeHitSound = "NPC_Ichthyosaur.Bite";
+				npc.MeleeMissSound = "NPC_Ichthyosaur.BiteMiss";
 				npc.EyeHeight = 48;
 				p.BoxAt( Vector3.Zero, new( 160, 60, 60 ) );
 			}

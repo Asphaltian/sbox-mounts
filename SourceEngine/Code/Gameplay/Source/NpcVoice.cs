@@ -147,7 +147,7 @@ public static class NpcVoice
 		if ( Resolved.TryGetValue( (mount, prefix, line), out var names ) )
 			return names;
 
-		var patterns = (Sandbox.Mounting.Directory.Get( mount ) as SourceGameMount)?.VoicePatterns( line ) ?? [];
+		var patterns = (Sandbox.Mounting.Directory.Get( mount ) as SourceGameMount)?.VoicePatterns( prefix, line ) ?? [];
 		var events = Sounds.EventNames( mount );
 		names = patterns.Where( x => !x.Contains( "{0}" ) || !string.IsNullOrEmpty( prefix ) )
 			.Select( x => string.Format( x, prefix ).ToLowerInvariant() )
@@ -267,6 +267,15 @@ public static class NpcVoice
 	/// One alternative of a sentence group; a virtual word picks one of its waves, the same one for the same speaker. The words
 	/// take the speaker's sentence volume and sound level, and a voice pitch fixed per speaker as Init picks it once per NPC.
 	/// </summary>
+	// Source's unconditional pain sentences bypass squad speech arbitration.
+	internal static void PlaySentence( BaseNpc npc, string group )
+	{
+		var mount = MountContent.Of( npc.GameObject );
+		var parameters = SentenceParameters.GetValueOrDefault( ClassOf( ModelOf( npc.GameObject ) ) ?? "" );
+		if ( Sentence( npc, mount, group, Sounds.Sound( parameters, mount ) ) is { } line )
+			SentencePlayer.Play( npc.GameObject, line.Waves, line.Pitch, line.Volume, line.Level );
+	}
+
 	static Utterance Sentence( BaseNpc npc, string mount, string group, SoundEvent voice )
 	{
 		if ( !Speech.Sentences( mount ).TryGetValue( group, out var alternatives ) || alternatives.Count == 0 )

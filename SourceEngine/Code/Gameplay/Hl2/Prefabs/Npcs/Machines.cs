@@ -130,6 +130,8 @@ public static class Machines
 				npc.AttackInterval = 2.5f;
 				npc.StandOff = true;
 				npc.Voice = "NPC_Hunter";
+				npc.PainSound = "NPC_Hunter.Pain";
+				npc.PainSoundInterval = new( 0.5f, 1.2f );
 				var npcProjectileAttack = p.Root.AddComponent<NpcProjectileAttack>();
 				npcProjectileAttack.Kind = NpcProjectileAttack.Kinds.Flechette;
 				npcProjectileAttack.Attachment = "top_eye";

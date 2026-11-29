@@ -29,6 +29,7 @@ public static class Zombies
 				npc.AttackDelay = 0.1f;
 				npc.AttackInterval = 0.7f;
 				npc.Voice = "NPC_FastHeadcrab";
+				npc.PainSound = "NPC_FastHeadcrab.Pain";
 				npc.EyeHeight = 15;
 				var leap = p.Root.AddComponent<Leap>();
 				leap.Kind = Leap.Leaper.FastHeadcrab;
@@ -54,6 +55,8 @@ public static class Zombies
 				npc.AttackInterval = 0.8f;
 				npc.AttackDelay = 0.2f;
 				npc.Voice = "NPC_FastZombie";
+				npc.MeleeHitSound = "NPC_FastZombie.AttackHit";
+				npc.MeleeMissSound = "NPC_FastZombie.AttackMiss";
 				npc.EyeHeight = 57.6f;
 				var leap = p.Root.AddComponent<Leap>();
 				leap.Kind = Leap.Leaper.FastZombie;
@@ -85,6 +88,7 @@ public static class Zombies
 				npc.AttackDelay = 0.2f;
 				npc.AttackRange = 60;
 				npc.Voice = "NPC_Headcrab";
+				npc.PainSound = "NPC_Headcrab.Pain";
 				npc.EyeHeight = 12;
 				var leap = p.Root.AddComponent<Leap>();
 				leap.SoundPrefix = "NPC_Headcrab";
@@ -108,6 +112,7 @@ public static class Zombies
 				npc.AttackHeight = 16;
 				npc.AttackInterval = 2;
 				npc.Voice = "NPC_BlackHeadcrab";
+				npc.PainSound = "NPC_BlackHeadcrab.Pain";
 				npc.EyeHeight = 16;
 				var leap = p.Root.AddComponent<Leap>();
 				leap.Kind = Leap.Leaper.PoisonHeadcrab;
@@ -135,6 +140,10 @@ public static class Zombies
 				npc.AttackInterval = 1.5f;
 				npc.AttackDelay = 0.8f;
 				npc.Voice = "NPC_PoisonZombie";
+				npc.PainSound = "NPC_PoisonZombie.Pain";
+				npc.PainSoundInterval = new( 4, 7 );
+				npc.MeleeHitSound = "Zombie.AttackHit";
+				npc.MeleeMissSound = "Zombie.AttackMiss";
 				npc.EyeHeight = 56;
 				var zombie = p.Root.AddComponent<Zombie>();
 				zombie.Headcrab = "poison_headcrab";
@@ -162,6 +171,9 @@ public static class Zombies
 				npc.AttackInterval = 1.9f;
 				npc.AttackDelay = 0.55f;
 				npc.Voice = "Zombie";
+				npc.PainSound = "Zombie.Pain";
+				npc.MeleeHitSound = "Zombie.AttackHit";
+				npc.MeleeMissSound = "Zombie.AttackMiss";
 				npc.EyeHeight = 57.6f;
 				var zombie = p.Root.AddComponent<Zombie>();
 				zombie.Headcrab = "headcrab";
@@ -192,6 +204,9 @@ public static class Zombies
 				npc.AttackDamage = 10;
 				npc.AttackHeight = 15;
 				npc.Voice = "Zombie";
+				npc.PainSound = "Zombie.Pain";
+				npc.MeleeHitSound = "Zombie.AttackHit";
+				npc.MeleeMissSound = "Zombie.AttackMiss";
 				npc.EyeHeight = 15;
 				var zombie = p.Root.AddComponent<Zombie>();
 				zombie.Headcrab = "headcrab";
@@ -219,6 +234,9 @@ public static class Zombies
 				npc.AttackRange = 75;
 				npc.AttackDamage = 10;
 				npc.Voice = "Zombine";
+				npc.PainSound = "Zombine.Pain";
+				npc.MeleeHitSound = "Zombie.AttackHit";
+				npc.MeleeMissSound = "Zombie.AttackMiss";
 				npc.EyeHeight = 57.6f;
 				p.Root.AddComponent<ZombineGrenade>();
 				var zombie = p.Root.AddComponent<Zombie>();

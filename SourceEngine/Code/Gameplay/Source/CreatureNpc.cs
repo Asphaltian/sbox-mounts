@@ -124,6 +124,14 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 
 	/// <summary>The NPC class's sound script prefix, such as NPC_Strider, for its <see cref="NpcVoice"/> lines.</summary>
 	[Property] public string Voice { get; set; }
+	/// <summary>A creature's direct pain sound. Spoken responses use the speech layer instead.</summary>
+	[Property] public string PainSound { get; set; }
+	[Property] public RangedFloat PainSoundInterval { get; set; }
+	TimeUntil _nextPainSound;
+	[Property] public string MeleeHitSound { get; set; }
+	[Property] public string MeleeMissSound { get; set; }
+	/// <summary>Optional legacy numeric model event that marks a melee hit.</summary>
+	[Property] public int MeleeHitEvent { get; set; }
 
 	[Sync( SyncFlags.FromHost )] public GameObject Leader { get; set; }
 	[Sync( SyncFlags.FromHost )] TimeSince LastAttack { get; set; } = 10;
@@ -577,7 +585,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 
 		_rangedStrike = ranged && distance > meleeRange;
 		var clip = _rangedStrike ? _ranged ?? Attack : Translate( "ACT_MELEE_ATTACK1", null ) ?? PickMelee() ?? Attack;
-		_strikes = Npcs.AttackCues( Renderer.Model, clip, AttackDelay );
+		_strikes = Npcs.AttackCues( Renderer.Model, clip, AttackDelay, _rangedStrike ? 0 : MeleeHitEvent );
 		_strikeIndex = 0;
 		// A real attack activity holds the creature for its length; a stand-in clip (stalker, strider) only for the interval.
 		var attackActivity = _attackActivities.Contains( clip ?? "" );
@@ -644,14 +652,36 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		var end = Npcs.CapturePoint( target );
 		var range = _rangedStrike ? AttackRange : Math.Min( AttackRange, MeleeRange );
 		if ( start.Distance( end ) > range + 40 )
+		{
+			StrikeSound( false );
 			return;
+		}
 
 		var tr = Scene.Trace.Ray( start, end ).IgnoreGameObjectHierarchy( GameObject ).UseHitboxes().Run();
 		presentation?.PresentShot( new( tr.EndPosition, tr.Hit, tr.Normal, tr.GameObject, tr.Surface, start ) );
-		if ( tr.Hit && tr.GameObject?.Root != target.Root )
-			return;
+		var blocked = tr.Hit && tr.GameObject?.Root != target.Root;
+		StrikeSound( !blocked );
+		if ( blocked ) return;
 
 		Damage( target, start, tr.EndPosition, presentation?.DamageTag ?? (_rangedStrike ? "bullet" : "melee"), EventDamage( hitEvent ) );
+	}
+
+	void StrikeSound( bool hit )
+	{
+		if ( !_rangedStrike ) MeleeSound( hit );
+	}
+
+	private protected virtual void MeleeSound( bool hit )
+	{
+		if ( (hit ? MeleeHitSound : MeleeMissSound) is { } sound )
+			PlayCreatureSound( sound );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	protected void PlayCreatureSound( string name )
+	{
+		if ( !Application.IsHeadless && Sounds.Sound( name, MountContent.Of( GameObject ) ) is { } sound )
+			GameObject.PlaySound( sound );
 	}
 
 	internal void Damage( GameObject target, Vector3 origin, Vector3 position, string tag, float? amount = null )
@@ -733,8 +763,16 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 			ReactToHit( damage );
 		if ( attacker.IsValid() && !Passive && GetDisposition( attacker ) != Disposition.Friendly )
 			SetRelationship( attacker, Disposition.Hostile, priority: 10 );
-		if ( Health >= 1 )
-			NpcVoice.Say( this, Voice, VoiceLine.Pain );
+		if ( Health >= 1 && damage.AcceptedDamage > 0 )
+		{
+			if ( PainSound is null )
+				NpcVoice.Say( this, Voice, VoiceLine.Pain );
+			else if ( _nextPainSound <= 0 )
+			{
+				_nextPainSound = PainSoundInterval.GetValue();
+				PlayCreatureSound( PainSound );
+			}
+		}
 		if ( !Ambient || !attacker.IsValid() || attacker == GameObject )
 			return;
 

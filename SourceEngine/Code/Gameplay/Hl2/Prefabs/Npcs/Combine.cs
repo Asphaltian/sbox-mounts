@@ -139,6 +139,7 @@ public static class Combine
 				npc.HatesCombine = false;
 				npc.AttackHeight = 50;
 				npc.Voice = "NPC_Stalker";
+				npc.PainSound = "NPC_Stalker.Pain";
 				npc.EyeHeight = 50;
 				var npcRangedEffects = p.Root.AddComponent<NpcRangedEffects>();
 				npcRangedEffects.MuzzleAttachment = "eyes";

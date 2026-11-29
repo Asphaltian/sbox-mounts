@@ -11,7 +11,7 @@ public abstract partial class SourceGameMount : BaseGameMount
 	protected abstract string ContentDirectory { get; }
 	internal virtual void PlayNpcEvent( Sandbox.Npcs.BaseNpc npc, SourceModelSequenceData sequence, SourceModelSequenceData.Event evt ) { }
 
-	protected internal virtual string[] VoicePatterns( VoiceLine line ) => [];
+	protected internal virtual string[] VoicePatterns( string prefix, VoiceLine line ) => [];
 	protected internal virtual string FallbackCubemap => null;
 
 	private FileIndex index = new();

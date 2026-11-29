@@ -919,14 +919,17 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 		_pelletInstigator = null;
 	}
 
+	private protected virtual void PlayDamageVoice( DamageInfo hit, bool heavy, GameObject instigator )
+	{
+		if ( heavy ) CallOut( VoiceLine.Cover, instigator );
+		else NpcVoice.Say( this, Voice, VoiceLine.Pain );
+	}
+
 	void ReactToHit( DamageInfo hit, float amount, GameObject instigator )
 	{
 		if ( Health < 1 || amount <= 0 ) return;
 		var heavy = IsHeavyDamage( hit, amount );
-		if ( heavy )
-			CallOut( VoiceLine.Cover, instigator );
-		else
-			NpcVoice.Say( this, Voice, VoiceLine.Pain );
+		PlayDamageVoice( hit, heavy, instigator );
 		if ( !NpcFlinch.FromCharacter( instigator ) || _queuedAction is not null || InFullFlinch )
 			return;
 
