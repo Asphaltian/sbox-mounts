@@ -15,6 +15,11 @@ public abstract class Weapon : BaseCombatWeapon
 
 	WeaponSetup _setup;
 	protected SourceGameMount ContentMount => Sandbox.Mounting.Directory.Get( MountContent.OfWeapon( this ) ) as SourceGameMount;
+	internal void DelayPrimaryFire( float delay )
+	{
+		if ( NextPrimaryFire < delay ) SetNextPrimaryFire( delay );
+	}
+
 	internal WeaponSetup Setup => _setup ??= new();
 
 	/// <summary>What a mounted weapon's attack2 does. One data-driven choice instead of a flag per behaviour.</summary>
