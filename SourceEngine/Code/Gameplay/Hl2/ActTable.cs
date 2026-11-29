@@ -131,16 +131,16 @@ public static class ActTable
 	internal static NpcActivities CompanionActivities( NpcActivities clips, ModelSequences sequences, BaseCombatWeapon weapon, int seed )
 	{
 		var row = Rows[WeaponClass( sequences, weapon )];
-		var idle = sequences.PickActivity( row.RelaxedIdle, seed ) ?? clips.Idle;
+		string Pick( string activity ) => sequences.PickActivity( activity, seed );
 		(string Relaxed, string Ready) Movement( string activity, string translated, string aim )
 		{
-			var move = sequences.FindActivity( translated ) ?? sequences.FindActivity( activity );
-			var ready = sequences.FindActivity( aim ) ?? move;
+			var move = Pick( translated ) ?? Pick( activity );
+			var ready = Pick( aim ) ?? move;
 			if ( row.Movement is not { } family ) return (move, ready);
-			return (sequences.FindActivity( $"{activity}_{family}_RELAXED" ) ?? move,
-				sequences.FindActivity( $"{activity}_AIM_{family}" ) ?? ready);
+			return (Pick( $"{activity}_{family}_RELAXED" ) ?? move, Pick( $"{activity}_AIM_{family}" ) ?? ready);
 		}
 
+		var idle = Pick( row.RelaxedIdle ) ?? clips.Idle;
 		var walk = Movement( "ACT_WALK", row.Activities.Walk, row.Activities.WalkAim );
 		var run = Movement( "ACT_RUN", row.Activities.Run, row.Activities.RunAim );
 		return clips with
@@ -151,7 +151,7 @@ public static class ActTable
 			Run = run.Relaxed,
 			RunAim = run.Ready,
 			AngryIdle = sequences.FindActivity( row.AgitatedIdle ) ?? idle,
-			AlertIdle = row.AlertIdle is null ? null : sequences.PickActivity( row.AlertIdle, seed )
+			AlertIdle = row.AlertIdle is null ? null : Pick( row.AlertIdle )
 		};
 	}
 
