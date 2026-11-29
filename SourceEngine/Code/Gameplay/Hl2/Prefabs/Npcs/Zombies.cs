@@ -43,6 +43,7 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<CreatureNpc>();
+				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation();
 				p.Skill( "sk_zombie_health" );
 
@@ -121,6 +122,7 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<CreatureNpc>();
+				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation( height: 70, radius: 21 );
 				ClawSkill( p, "sk_zombie_poison_health" );
 
@@ -150,6 +152,7 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<CreatureNpc>();
+				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation();
 				ClawSkill( p, "sk_zombie_health" );
 
@@ -179,6 +182,7 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<CreatureNpc>();
+				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation( height: 24 );
 				ClawSkill( p, "sk_zombie_health" );
 
@@ -204,6 +208,7 @@ public static class Zombies
 			Build = p =>
 			{
 				var npc = p.Npc<CreatureNpc>();
+				npc.BloodImpactParticle = "blood_impact_yellow_01";
 				p.Navigation();
 				ClawSkill( p, "sk_zombie_soldier_health", config: "skill_episodic.cfg" );
 

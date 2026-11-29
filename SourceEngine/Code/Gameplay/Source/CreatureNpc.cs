@@ -85,6 +85,9 @@ public abstract class CreatureBehaviour : Component
 [Alias( "Source1.SourceCreatureNpc", "SourceCreatureNpc" )]
 public class CreatureNpc : BaseNpc, Component.IPressable
 {
+	/// <summary>Optional species blood effect for hits on flesh.</summary>
+	[Property] public string BloodImpactParticle { get; set; }
+
 	/// <summary>How a creature gets around.</summary>
 	public enum Locomotions { Ground, Flying, Stationary }
 
