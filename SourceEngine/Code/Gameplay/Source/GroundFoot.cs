@@ -6,6 +6,7 @@ namespace Source1;
 /// <summary>A ground rule connects an animated ankle to a contact patch on the supporting surface.</summary>
 internal sealed class GroundFoot( string bone )
 {
+	static readonly string[] IgnoredTags = ["npc", "player", "playercontroller", "trigger"];
 	internal static readonly string[] Channels = ["weight", "height", "radius", "floor", "latch"];
 	internal static string Set( string bone ) => $"ground:{bone}";
 	internal static string Channel( string bone, string channel ) => $"ground:{bone}:{channel}";
@@ -48,9 +49,8 @@ internal sealed class GroundFoot( string bone )
 	{
 		var bounds = new BBox( new( -radius, -radius, 0 ), new Vector3( radius, radius, radius * 2 ) );
 		var span = Vector3.Up * height;
-		SceneTraceResult Trace( BBox box, Vector3 start, Vector3 end ) => npc.Scene.Trace.Box( box, start, end )
-			.IgnoreGameObjectHierarchy( npc.GameObject ).WithoutTags( "npc", "player", "playercontroller", "trigger" ).Run();
-		var hit = Trace( bounds, center + span, center - span );
+		var trace = npc.Scene.Trace.IgnoreGameObjectHierarchy( npc.GameObject ).WithoutTags( IgnoredTags );
+		var hit = trace.Box( bounds, center + span, center - span ).Run();
 		if ( hit.StartedSolid )
 		{
 			var hip = renderer.SceneModel.GetBoneWorldTransform( _hip ).Position;
@@ -59,9 +59,9 @@ internal sealed class GroundFoot( string bone )
 			var minReach = MathF.Abs( hip.Distance( knee ) - knee.Distance( foot ) ) * 1.01f;
 			var closest = hip + (foot - hip).Normal * minReach;
 			var thin = new BBox( bounds.Mins, bounds.Maxs.WithZ( 1 ) );
-			hit = Trace( thin, center - (center - closest).Normal * height, center );
+			hit = trace.Box( thin, center - (center - closest).Normal * height, center ).Run();
 			if ( !hit.StartedSolid )
-				hit = Trace( thin, hit.EndPosition, hit.EndPosition - span );
+				hit = trace.Box( thin, hit.EndPosition, hit.EndPosition - span ).Run();
 		}
 		return hit;
 	}
