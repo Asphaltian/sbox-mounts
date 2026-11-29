@@ -257,7 +257,7 @@ public class NpcAnimator : Component, BaseCombatWeapon.IEvents
 			_animation.StopOverlay( ReloadLayer );
 
 		var shooting = clips.Attack is not null && (_shotPending || _animation.Current == clips.Attack && !_animation.Finished);
-		var turn = _turn.Update( npc, _animation, !reloading && !shooting && speed <= 10 );
+		var turn = _turn.Update( npc, _animation, speed <= 10 && (_turn.HasGestures || !reloading && !shooting) );
 		var name = reloading && !upperReload && !string.IsNullOrEmpty( Reload ) ? Reload
 			: stance > 0 ? gait
 			: shooting ? clips.Attack
