@@ -12,6 +12,9 @@ namespace Source1;
 [Alias( "Source1.SourceNpcAnimator", "SourceNpcAnimator" )]
 public class NpcAnimator : Component, BaseCombatWeapon.IEvents
 {
+	/// <summary>The model event that fills a magazine during a full-body reload.</summary>
+	[Property] public int ReloadEvent { get; set; } = AnimEvents.WeaponReload;
+
 	const string MovementLayer = "movement";
 	const string UpperLayer = "upper";
 	const string ReloadLayer = "reload";
@@ -329,7 +332,13 @@ public class NpcAnimator : Component, BaseCombatWeapon.IEvents
 
 	void OnAnimationEvent( SourceModelSequenceData.Event e )
 	{
-		if ( Networking.IsHost && PlayingAction )
+		if ( !Networking.IsHost ) return;
+
+		if ( Npc.Weapon is BulletWeapon { IsReloading: true } weapon && _animation.Current == Reload
+			&& (e.Id == ReloadEvent || e.Id is AnimEvents.WeaponReload or AnimEvents.WeaponReloadFillClip) )
+			weapon.FillNpcMagazine();
+
+		if ( PlayingAction )
 			Npc.OnActionEvent( e );
 	}
 
