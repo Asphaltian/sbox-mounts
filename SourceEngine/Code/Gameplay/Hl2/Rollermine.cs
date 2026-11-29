@@ -97,6 +97,16 @@ public sealed class Rollermine : BaseNpc, Component.ICollisionListener
 		}
 	}
 
+	protected override void OnCarryStopped( GameObject carrier )
+	{
+		base.OnCarryStopped( carrier );
+		if ( !Networking.IsHost || !Rigidbody.IsValid() ) return;
+
+		// The mine rolls under physics both while carried and after release.
+		Rigidbody.MotionEnabled = true;
+		_stunned = 1f;
+	}
+
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
@@ -212,7 +222,7 @@ public sealed class Rollermine : BaseNpc, Component.ICollisionListener
 			return;
 		}
 
-		if ( _stunned <= 0 ) base.Think();
+		if ( !PhysicsCarrier.IsValid() && _stunned <= 0 ) base.Think();
 	}
 
 	protected override void OnDeath( Component.IDamageable.DeathEvent death )
