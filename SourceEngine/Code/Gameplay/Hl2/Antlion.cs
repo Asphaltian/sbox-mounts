@@ -43,7 +43,7 @@ public sealed class Unburrow : CreatureBehaviour
 
 }
 
-public sealed class AntlionNpc : CreatureNpc
+public class AntlionNpc : CreatureNpc
 {
 	TimeUntil _nextAcknowledgement;
 
@@ -52,6 +52,38 @@ public sealed class AntlionNpc : CreatureNpc
 		if ( _nextAcknowledgement > 0 ) return;
 		_nextAcknowledgement = 1;
 		PlayCreatureSound( "NPC_Antlion.Distracted" );
+	}
+
+	float _healthBeforeHit;
+	DamageInfo _overkillHit;
+
+	protected override void OnDamaged( Component.IDamageable.DamageEvent hit )
+	{
+		_overkillHit = hit.AcceptedDamage > _healthBeforeHit + 20 ? hit.DamageInfo : null;
+		base.OnDamaged( hit );
+	}
+
+	protected virtual bool ShouldGib( DamageInfo hit )
+	{
+		if ( hit.Tags.Has( "dissolve" ) || hit.Tags.Has( "nevergib" ) ) return false;
+		return hit == _overkillHit || hit.Tags.Has( "alwaysgib" ) || hit.Tags.Has( DamageTags.Explosion );
+	}
+
+	protected override void OnDeath( Component.IDamageable.DeathEvent death )
+	{
+		var hit = death.DamageInfo;
+		var vehicle = (hit.Weapon ?? hit.Attacker)?.Root.Tags.Has( "vehicle" ) == true;
+		if ( vehicle && ShouldGib( hit ) )
+			EmitDeathSound( "NPC_Antlion.RunOverByVehicle", WorldPosition, MountContent.Of( GameObject ) );
+
+		base.OnDeath( death );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	internal static void EmitDeathSound( string name, Vector3 position, string mount )
+	{
+		if ( !Application.IsHeadless && Sounds.Sound( name, mount ) is { } sound )
+			Sound.Play( sound, position );
 	}
 
 	bool _wings;
@@ -84,6 +116,7 @@ public sealed class AntlionNpc : CreatureNpc
 
 	protected override void OnDamaging( Component.IDamageable.DamageEvent hit )
 	{
+		_healthBeforeHit = Health;
 		base.OnDamaging( hit );
 		if ( PhysicsCarrier?.GetComponent<BarnacleNpc>() is not null && hit.Instigator != PhysicsCarrier )
 			hit.Cancelled = true;
@@ -98,6 +131,78 @@ public sealed class AntlionNpc : CreatureNpc
 		if ( !info.Tags.Has( "physgun" ) && !(impact && hit.AcceptedDamage >= 25) ) return;
 		if ( PlayFullFlinch( "ACT_ANTLION_FLIP", 0 ) )
 			Launch( (info.Position - info.Origin).WithZ( 0 ).Normal * Game.Random.Float( 500, 1000 ) + Vector3.Up * 64 );
+	}
+}
+
+public sealed class AntlionWorkerNpc : AntlionNpc
+{
+	bool _burst;
+
+	protected override bool ShouldGib( DamageInfo hit ) =>
+		!hit.Tags.Has( "dissolve" ) && !hit.Tags.Has( "nevergib" ) && !hit.Tags.Has( "drown" );
+
+	protected override void OnDeath( Component.IDamageable.DeathEvent death )
+	{
+		_burst = ShouldGib( death.DamageInfo );
+		base.OnDeath( death );
+	}
+
+	protected override GameObject CreateRagdoll()
+	{
+		if ( !_burst || !Renderer.IsValid() || Renderer.Model is not { } model ||
+			ModelSequences.Of( model ).FindActivity( "ACT_ANTLION_WORKER_EXPLODE" ) is not { } clip )
+			return base.CreateRagdoll();
+
+		var corpse = new GameObject( false, "Antlion Worker" );
+		corpse.WorldTransform = Renderer.WorldTransform;
+		corpse.AddComponent<SkinnedModelRenderer>().CopyFrom( Renderer );
+		corpse.AddComponent<PropAnimation>().Sequence = clip;
+		var burst = corpse.AddComponent<AntlionWorkerBurst>();
+		burst.Configure( model, clip, GetComponent<NpcProjectileAttack>() );
+		corpse.Enabled = true;
+		corpse.NetworkSpawn( true, null );
+		return corpse;
+	}
+}
+
+[Hide]
+public sealed class AntlionWorkerBurst : Component
+{
+	SourceModelSequenceData _sequence;
+	float _duration, _radius, _damage;
+	int _nextEvent;
+	TimeSince _started;
+
+	internal void Configure( Model model, string clip, NpcProjectileAttack attack )
+	{
+		_sequence = ModelSequences.Of( model ).Get( clip );
+		_duration = model.AnimationClips()[clip].Duration;
+		_radius = attack?.Skill( "sk_antlion_worker_burst_radius", 160 ) ?? 160;
+		_damage = attack?.Skill( "sk_antlion_worker_burst_damage", 50 ) ?? 50;
+		_started = 0;
+	}
+
+	internal static string Scream( Scene scene, Vector3 center ) => SourceWaterMap.IsUnderwater( scene, center )
+		? "NPC_Antlion.PoisonBurstScreamSubmerged" : "NPC_Antlion.PoisonBurstScream";
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !Networking.IsHost || _sequence is null ) return;
+		var events = _sequence.Events;
+		while ( _nextEvent < events.Length && events[_nextEvent].Cycle * _duration <= _started )
+		{
+			var name = events[_nextEvent++].Name;
+			var center = GameObject.GetBounds().Center;
+			if ( name == "AE_ANTLION_WORKER_EXPLODE_SCREAM" )
+				AntlionNpc.EmitDeathSound( Scream( Scene, center ), WorldPosition, MountContent.Of( GameObject ) );
+			if ( name != "AE_ANTLION_WORKER_EXPLODE" ) continue;
+			AntlionNpc.EmitDeathSound( "NPC_Antlion.PoisonBurstExplode", WorldPosition, MountContent.Of( GameObject ) );
+			if ( !SourceWaterMap.IsUnderwater( Scene, center ) )
+				NpcBlast.RadiusDamage( Scene, WorldPosition, _radius, _damage, GameObject, "poison", GameObject );
+			GameObject.Destroy();
+			return;
+		}
+		if ( _started >= _duration ) GameObject.Destroy();
 	}
 }
 

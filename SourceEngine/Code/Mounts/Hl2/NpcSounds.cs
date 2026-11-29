@@ -32,6 +32,8 @@ public sealed partial class Mount
 			"AE_ZOMBIE_ATTACK_SCREAM" when voice is "Zombie" or "NPC_FastZombie" or "NPC_PoisonZombie" => $"{voice}.Attack",
 			"AE_ZOMBIE_ALERTSOUND" => $"{voice}.Alert",
 			_ when voice == "NPC_Ichthyosaur" && evt.Id == 12 => "NPC_Ichthyosaur.AttackGrowl",
+			_ when voice == "NPC_Stalker" && (evt.Id == 2050 || evt.Name == "AE_NPC_LEFTFOOT") => "NPC_Stalker.FootstepLeft",
+			_ when voice == "NPC_Stalker" && (evt.Id == 2051 || evt.Name == "AE_NPC_RIGHTFOOT") => "NPC_Stalker.FootstepRight",
 			"AE_ZOMBIE_STEP_LEFT" => $"{steps}.FootstepLeft",
 			"AE_ZOMBIE_STEP_RIGHT" => $"{steps}.FootstepRight",
 			"AE_ZOMBIE_SCUFF_LEFT" => $"{voice}.ScuffLeft",
@@ -42,8 +44,7 @@ public sealed partial class Mount
 			"AE_NPC_RIGHTFOOT" when voice == "NPC_Vortigaunt" => "NPC_Vortigaunt.FootstepRight",
 			"AE_POISONHEADCRAB_THREAT_SOUND" => "NPC_BlackHeadcrab.Alert",
 			"AE_POISONHEADCRAB_FOOTSTEP" => sequence.Activity == "ACT_WALK" ? "NPC_BlackHeadcrab.FootstepWalk" : "NPC_BlackHeadcrab.Footstep",
-			"AE_ANTLION_WORKER_EXPLODE_SCREAM" => SourceWaterMap.IsUnderwater( npc.Scene, npc.GameObject.GetBounds().Center )
-				? "NPC_Antlion.PoisonBurstScreamSubmerged" : "NPC_Antlion.PoisonBurstScream",
+			"AE_ANTLION_WORKER_EXPLODE_SCREAM" => AntlionWorkerBurst.Scream( npc.Scene, npc.GameObject.GetBounds().Center ),
 			"AE_ANTLION_BURROW_IN" => "NPC_Antlion.BurrowIn",
 			"AE_ANTLIONGUARD_BURROW_OUT" => "NPC_Antlion.BurrowOut",
 			"AE_ANTLION_BURROW_OUT" => npc.GetComponent<Unburrow>()?.Sound ?? "NPC_Antlion.BurrowOut",

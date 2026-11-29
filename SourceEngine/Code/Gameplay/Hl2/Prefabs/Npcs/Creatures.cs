@@ -63,7 +63,7 @@ public static class Creatures
 			Description = "Half-Life 2: Episode Two",
 			Build = p =>
 			{
-				var npc = p.Npc<AntlionNpc>();
+				var npc = p.Npc<AntlionWorkerNpc>();
 				p.Root.Tags.Add( "antlion" );
 				p.Navigation( height: 45, radius: 25 );
 				p.Skill( "sk_antlion_worker_health", config: "skill_episodic.cfg" );

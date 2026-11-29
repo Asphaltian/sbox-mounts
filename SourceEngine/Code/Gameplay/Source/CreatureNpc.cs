@@ -492,7 +492,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		var canEngage = _melee is not null || HasRangedAttack || _behaviours.Length > 0 || _manhack.IsValid();
 		var target = !Passive && canEngage ? SelectCombatTarget() : null;
 		if ( target.IsValid() && !_target.IsValid() )
-			NpcVoice.Say( this, Voice, VoiceLine.Alert, target );
+			PlayAlertSound( target );
 		_target = target;
 		if ( !target.IsValid() && _nextIdleLine )
 		{
@@ -569,6 +569,8 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 
 		UpdateAttack( target, distance, meleeRange );
 	}
+
+	protected virtual void PlayAlertSound( GameObject target ) => NpcVoice.Say( this, Voice, VoiceLine.Alert, target );
 
 	protected virtual GameObject SelectCombatTarget() => Senses?.FindBestTarget();
 

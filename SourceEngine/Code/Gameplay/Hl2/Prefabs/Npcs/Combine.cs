@@ -144,6 +144,7 @@ public static class Combine
 				var npcRangedEffects = p.Root.AddComponent<NpcRangedEffects>();
 				npcRangedEffects.MuzzleAttachment = "eyes";
 				npcRangedEffects.FireSound = "NPC_Stalker.BurnFlesh";
+				npcRangedEffects.WorldHitSound = "NPC_Stalker.BurnWall";
 				npcRangedEffects.ContinuousSound = true;
 				npcRangedEffects.Beam = true;
 				npcRangedEffects.ContinuousBeam = true;
