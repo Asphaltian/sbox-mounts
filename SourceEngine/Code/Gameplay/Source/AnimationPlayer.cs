@@ -275,7 +275,8 @@ public sealed class AnimationPlayer : IDisposable
 		}
 		var selected = builder.IdParameter( "sequence", SlotNames );
 		var names = available.Select( x => x.Name ).ToArray();
-		var slotIds = SlotNames.Select( ( _, i ) => builder.IdParameter( $"clip{i}", names ) ).ToArray();
+		var slotIds = SlotNames.Select( ( _, i ) => builder.AddControlParameter( $"clip{i}", GraphBuilder.NodeKind.Id,
+			new() { DefaultID = names[0], Options = names } ) ).ToArray();
 		var fade = builder.AddControlParameter( "sequenceFade", GraphBuilder.NodeKind.Float, new() { Max = 4 } );
 		var speeds = Enumerable.Range( 0, SlotNames.Length ).Select( slot => builder.AddControlParameter( $"rate{slot}", GraphBuilder.NodeKind.Float,
 			new() { DefaultFloat = 1, Min = 0, Max = 4 } ) ).ToArray();
