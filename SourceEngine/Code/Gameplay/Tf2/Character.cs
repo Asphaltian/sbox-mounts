@@ -4,13 +4,28 @@ namespace Source1.Tf2;
 
 [Title( "TF2 Character" )]
 [Category( "Team Fortress 2" )]
-public sealed class Character : CreatureNpc
+public sealed partial class Character : CreatureNpc
 {
 	[Property] public string Footstep { get; set; }
 	[Property] public bool TimedFootsteps { get; set; }
 
 	TimeUntil _nextStep;
 	bool _left;
+
+	bool? _hurtExpression;
+
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( !Networking.IsHost || PlayerClass is null || !string.IsNullOrEmpty( VoicePrefix ) || Health <= 0 ) return;
+		var hurt = Health < MaxHealth * 0.25f;
+		if ( _hurtExpression == hurt || !Source1.Speech.Rules( "tf2" ).TryGetValue( "tlk_player_expression", out var rules ) ) return;
+		_hurtExpression = hurt;
+		var rule = rules.Where( r => r.Criteria.GetValueOrDefault( "playerclass" ) == PlayerClass.ToLowerInvariant()
+			&& r.Criteria.All( c => c.Key == "playerclass" || (hurt && c.Key == "playerhealthfrac" && c.Value == "<0.25") ) )
+			.OrderByDescending( r => r.Criteria.Count ).FirstOrDefault();
+		GetComponent<ActorFace>()?.SetExpression( rule?.Responses.FirstOrDefault()?.Scene );
+	}
 
 	internal void PlayFootstep( bool left )
 	{

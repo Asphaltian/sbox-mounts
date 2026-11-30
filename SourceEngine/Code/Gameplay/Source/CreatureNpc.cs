@@ -858,7 +858,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		if ( attacker.IsValid() && !Passive && GetDisposition( attacker ) != Disposition.Friendly )
 			SetRelationship( attacker, Disposition.Hostile, priority: 10 );
 		if ( Health >= 1 && damage.AcceptedDamage > 0 )
-			PlayPainSound();
+			PlayPainSound( damage );
 		if ( !Ambient || !attacker.IsValid() || attacker == GameObject )
 			return;
 
@@ -867,7 +867,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		EndCurrentSchedule();
 	}
 
-	protected virtual void PlayPainSound()
+	protected virtual void PlayPainSound( Component.IDamageable.DamageEvent damage )
 	{
 		if ( PainSound is null )
 			NpcVoice.Say( this, Voice, VoiceLine.Pain );

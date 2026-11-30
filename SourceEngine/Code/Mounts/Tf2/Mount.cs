@@ -6,6 +6,9 @@ public sealed class Mount : SourceGameMount
 	public override string Ident => "tf2";
 	public override string Title => "Team Fortress 2";
 	public override long AppId => 440;
+	// MvM robot voices live in separate sound banks outside the base game manifest.
+	private protected override IEnumerable<string> AdditionalSoundScripts => ["scripts/game_sounds_vo_mvm.txt", "scripts/game_sounds_vo_mvm_mighty.txt"];
+
 	protected override string WeaponScriptPrefix => "scripts/tf_weapon_";
 	protected override string WeaponScriptKey => "E2NcUkG2";
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
