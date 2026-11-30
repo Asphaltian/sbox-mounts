@@ -38,6 +38,7 @@ public sealed class CombineBallDissolve : Component
 	ModelRenderer _model;
 	readonly List<(BoneCollection.Bone Bone, BBox Bounds)> _boxes = new();
 	readonly List<(ModelRenderer Renderer, Color Tint)> _renderers = new();
+	GameObject _particles;
 	ParticleEffect _sparks;
 	ParticleEffect _longSparks;
 	ParticleEffect _glow;
@@ -62,23 +63,28 @@ public sealed class CombineBallDissolve : Component
 			};
 			if ( box.Bone is not null && bounds.HasValue ) _boxes.Add( (box.Bone, bounds.Value) );
 		}
-		_sparks = Emitter( "effects/spark", new ParticleFloat( 0.4f, 0.5f ), 8 );
-		_longSparks = Emitter( "effects/spark", new ParticleFloat( 0.8f, 1 ), 4 );
-		_glow = Emitter( "effects/combinemuzzle2", 0.1f, 2 );
+		_particles = new GameObject( Scene, false, "Combine ball dissolve particles" );
+		_particles.NetworkMode = NetworkMode.Never;
+		_particles.WorldPosition = WorldPosition;
+		_sparks = Emitter( "effects/spark", new ParticleFloat( 0.4f, 0.5f ), 8, new ParticleFloat( 16, 64 ) );
+		_longSparks = Emitter( "effects/spark", new ParticleFloat( 0.8f, 1 ), 4, new ParticleFloat( 16, 64 ) );
+		_glow = Emitter( "effects/combinemuzzle2", 0.1f, 2, new ParticleFloat( -64, 128 ) );
+		_particles.Enabled = true;
 	}
 
-	ParticleEffect Emitter( string material, ParticleFloat lifetime, float spin )
+	ParticleEffect Emitter( string material, ParticleFloat lifetime, float spin, ParticleFloat verticalSpeed )
 	{
-		var effect = Particles.Emitter( Scene, material, "hl2", true, false, 2048 );
+		var effect = Particles.Emitter( _particles, material, "hl2", true, false, 2048 );
 		if ( !effect.IsValid() ) return null;
 		effect.WorldPosition = WorldPosition;
 		effect.Lifetime = lifetime;
+		effect.InitialVelocity = new ParticleVector3 { X = new( -4, 4 ), Y = new( -4, 4 ), Z = verticalSpeed };
 		effect.ApplyShape = effect.ApplyAlpha = effect.ApplyRotation = true;
 		effect.Scale = effect.Alpha = WeaponEffects.LinearOverLife( 1, 0 );
 		effect.InitialRoll = new ParticleFloat( 0, 360 );
 		var degrees = spin * (180f / System.MathF.PI);
 		effect.AngularVelocity = new ParticleVector3 { Z = new( -degrees, degrees ) };
-		var sprite = effect.GetComponent<ParticleSpriteRenderer>();
+		var sprite = effect.GetComponent<ParticleSpriteRenderer>( true );
 		sprite.CameraFadeNear = 16;
 		sprite.CameraFadeFar = 64;
 		return effect;
@@ -157,25 +163,23 @@ public sealed class CombineBallDissolve : Component
 		Vector3 Position() => center + x * Game.Random.Float( -1, 1 ) + y * Game.Random.Float( -1, 1 );
 
 		var sparks = glowCount == 0 ? _longSparks : _sparks;
-		for ( var i = 0; i < 2; i++ )
+		for ( var i = 0; i < 2 && sparks is { IsFull: false }; i++ )
 		{
-			if ( Game.Random.Int( 0, 2 ) != 0 || sparks?.Emit( Position(), 0 ) is not {} p ) continue;
-			p.Velocity = new( Game.Random.Float( -4, 4 ), Game.Random.Float( -4, 4 ), Game.Random.Float( 16, 64 ) );
-			p.StartScale = glowCount == 0 ? 4 : 2 * (int)Game.Random.Float( 4, 6 );
+			if ( Game.Random.Int( 0, 2 ) != 0 ) continue;
+			var p = sparks.Emit( Position(), 0 );
+			p.Size = p.StartScale = glowCount == 0 ? 4 : 2 * (int)Game.Random.Float( 4, 6 );
 		}
-		for ( var i = 0; i < glowCount; i++ )
+		for ( var i = 0; i < glowCount && _glow is { IsFull: false }; i++ )
 		{
-			if ( _glow?.Emit( Position(), 0 ) is not {} p ) continue;
-			p.Velocity = new( Game.Random.Float( -4, 4 ), Game.Random.Float( -4, 4 ), Game.Random.Float( -64, 128 ) );
-			p.StartScale = 2 * (int)Game.Random.Float( 8, 12 );
+			var p = _glow.Emit( Position(), 0 );
+			p.Size = p.StartScale = 2 * (int)Game.Random.Float( 8, 12 );
 		}
 	}
 
 	protected override void OnDestroy()
 	{
 		// The last sparks keep drifting after the model disappears.
-		if ( _sparks.IsValid() ) _sparks.Invoke( 0.5f, _sparks.DestroyGameObject );
-		if ( _longSparks.IsValid() ) _longSparks.Invoke( 1, _longSparks.DestroyGameObject );
-		if ( _glow.IsValid() ) _glow.Invoke( 0.1f, _glow.DestroyGameObject );
+		if ( _particles.IsValid() && !Scene.IsDestroyed )
+			_particles.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 0;
 	}
 }
