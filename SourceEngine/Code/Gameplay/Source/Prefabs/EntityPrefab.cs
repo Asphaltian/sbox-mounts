@@ -166,6 +166,7 @@ internal sealed class EntityPrefab( GameObject root, SourceGameMount mount, Enti
 		AddModel( model, bones: true );
 		Renderer.MaterialGroup = "default";
 		npc.Renderer = Renderer;
+		root.AddComponent<ActorFace>();
 		npc.DisplayName = entity.Title;
 		var hitboxes = model.AddComponent<ModelHitboxes>();
 		hitboxes.Renderer = Renderer;
