@@ -84,6 +84,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		readonly List<PcfFile.Element> colorFades = new();
 		readonly Dictionary<int, Func<float, (float Min, float Max)>> timedFields = new();
 		PcfFile.Element sphere;
+		SourceParticleSphereWarp sphereWarp;
 		PcfFile.Element box;
 		PcfFile.Element sequenceLifetime;
 		ParticleFloat trailLength;
@@ -211,6 +212,17 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 					break;
 				case "position within box random":
 					if ( ControlPointZero( op, "control point number" ) ) box = op;
+					break;
+				case "position modify warp random":
+					var warp = Vector( op, "warp min", Vector3.One );
+					if ( sphere is null || sphere.Number( "distance_max" ) <= 0 || op.Number( "control point number" ) != 0
+						|| op.Number( "warp transition time (treats min/max as start/end sizes)" ) != 0 || warp != Vector( op, "warp max", Vector3.One ) )
+					{
+						Skip( op );
+						break;
+					}
+					sphereWarp ??= root.AddComponent<SourceParticleSphereWarp>();
+					sphereWarp.AxisScale *= warp;
 					break;
 				case "position modify offset random":
 					if ( ControlPointZero( op, "control_point_number" ) ) PositionOffset( op );
@@ -644,6 +656,11 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			if ( sphere is null ) return emitter;
 
 			emitter.RadialVelocity = Range( sphere, "speed_min", "speed_max", 0, "speed_random_exponent" );
+			if ( sphereWarp is not null )
+			{
+				sphereWarp.RadialVelocity = emitter.RadialVelocity;
+				emitter.RadialVelocity = 0;
+			}
 			emitter.DistanceBias = Vector( sphere, "distance_bias", Vector3.One );
 			emitter.LocalDirection = sphere.Boolean( "bias in local system" );
 			var absolute = Vector( sphere, "distance_bias_absolute_value" );
