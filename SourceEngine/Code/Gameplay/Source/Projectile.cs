@@ -255,7 +255,7 @@ public abstract partial class Projectile : Component
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	static void ExplosionEffects( Vector3 position, string mountName, float depth, float magnitude, string particle, Rotation rotation )
+	internal static void ExplosionEffects( Vector3 position, string mountName, float depth, float magnitude, string particle = null, Rotation rotation = default )
 	{
 		var name = "BaseExplosionEffect.Sound";
 		if ( depth >= 0 )

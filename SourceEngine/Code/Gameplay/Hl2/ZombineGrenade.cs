@@ -304,8 +304,10 @@ public sealed class NpcGrenade : Component
 	void Explode()
 	{
 		ExplosionEffect.Shake( WorldPosition, 25, 750 );
+		var depth = SourceWaterMap.ExplosionDepth( Scene, WorldPosition ) ?? -1;
 		new Explosion { Source = GameObject, Attacker = Attacker, Position = WorldPosition, Radius = Radius, Damage = Damage,
 			Prefab = MountContent.Prefab( MountName, "explosion" ) }.Detonate( DamageTags.Explosion );
+		Projectile.ExplosionEffects( WorldPosition, MountName, depth, Damage );
 
 		GameObject.Destroy();
 	}
