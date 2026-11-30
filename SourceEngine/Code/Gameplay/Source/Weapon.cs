@@ -101,6 +101,7 @@ public abstract class Weapon : BaseCombatWeapon
 	internal virtual bool UseEmptyAttack => false;
 	internal virtual bool UseEmptyIdle => false;
 	internal virtual bool ShouldPlayIdle => true;
+	internal virtual IEnumerable<(string Name, bool Loop)> AdditionalViewSequences => [];
 
 	internal static bool AttackOrReloadHeld => Input.Down( "attack1" ) || Input.Down( "attack2" ) || Input.Down( "reload" );
 

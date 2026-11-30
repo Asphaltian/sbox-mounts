@@ -677,7 +677,7 @@ public sealed class AnimationPlayer : IDisposable
 		return true;
 	}
 
-	public void Play( string name, float rate = 1, bool restart = false )
+	public void Play( string name, float rate = 1, bool restart = false, bool blend = false )
 	{
 		if ( _model?.AnimationClips().ContainsKey( name ?? "" ) != true ) return;
 		if ( Current != name || restart )
@@ -686,7 +686,7 @@ public sealed class AnimationPlayer : IDisposable
 			// events when the caller switches to idle on the finishing frame.
 			if ( Current is not null ) DispatchEvents();
 			_fade = _sequences.Get( Current ?? "" ) is { } outgoing && _sequences.Get( name ) is { } incoming
-				? incoming.Snap ? 0 : MathF.Min( outgoing.FadeOut, incoming.FadeIn ) : 0.08f;
+				? incoming.Snap && !blend ? 0 : MathF.Min( outgoing.FadeOut, incoming.FadeIn ) : 0.08f;
 			Current = name;
 			_elapsed = 0;
 			_rateStarted = _clipOffset = 0;
