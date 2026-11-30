@@ -248,6 +248,7 @@ public abstract class Weapon : BaseCombatWeapon
 	protected override void OnEnabled()
 	{
 		base.OnEnabled();
+		MapClipRules.Ensure( Scene );
 		ShowStandalone();
 	}
 
