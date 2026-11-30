@@ -52,7 +52,7 @@ public sealed class HalfLife2Deathmatch : ValveGameMount
 	public override string Title => "Half-Life 2: Deathmatch";
 	public override long AppId => 320;
 	protected override string ContentDirectory => "hl2mp";
-	protected override string[] SharedDirectories => ["hl2"];
+	protected override string[] SharedDirectories => ["hl2_complete", "hl2"];
 }
 
 public sealed class EpisodeOne : ValveGameMount
@@ -102,7 +102,7 @@ public sealed class Portal2 : ValveGameMount
 	public override string Title => "Portal 2";
 	public override long AppId => 620;
 	protected override string ContentDirectory => "portal2";
-	protected override string[] Updates => ["portal2_dlc2", "portal2_dlc1"];
+	protected override string[] Updates => ["update", "portal2_dlc2", "portal2_dlc1"];
 }
 
 public sealed class Left4Dead : ValveGameMount
@@ -112,6 +112,8 @@ public sealed class Left4Dead : ValveGameMount
 	public override string Title => "Left 4 Dead";
 	public override long AppId => 500;
 	protected override string ContentDirectory => "left4dead";
+	protected override string[] Updates => ["left4dead_dlc3"];
+	protected override string[] SharedDirectories => ["hl2"];
 }
 
 public sealed class Left4Dead2 : ValveGameMount
@@ -121,6 +123,7 @@ public sealed class Left4Dead2 : ValveGameMount
 	public override string Title => "Left 4 Dead 2";
 	public override long AppId => 550;
 	protected override string ContentDirectory => "left4dead2";
+	protected override string[] SharedDirectories => ["hl2"];
 	protected override string[] Updates => ["update", "left4dead2_dlc3", "left4dead2_dlc2", "left4dead2_dlc1"];
 }
 
@@ -132,6 +135,7 @@ public sealed class AlienSwarm : ValveGameMount
 	public override string Title => "Alien Swarm";
 	public override long AppId => 630;
 	protected override string ContentDirectory => "swarm";
+	protected override string[] SharedDirectories => ["swarm_base", "platform"];
 }
 
 public sealed class GlobalOffensive : ValveGameMount
