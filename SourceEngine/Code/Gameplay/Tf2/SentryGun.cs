@@ -29,6 +29,9 @@ public sealed partial class SentryGun : Component, Component.IDamageable, Compon
 	int _modelLevel, _damageStage;
 	bool _assemblyModel;
 	GameObject _smoke;
+	SourceModelSequenceData.Event[] _assemblyEvents = [];
+	int _nextAssemblyEvent;
+	bool _firstSample;
 
 	[Entities.Definitions]
 	public static IEnumerable<EntityDefinition> Definitions()
@@ -133,6 +136,9 @@ public sealed partial class SentryGun : Component, Component.IDamageable, Compon
 		{
 			_animatedModel = model;
 			_damageStage = -1;
+			_nextAssemblyEvent = 0;
+			_firstSample = true;
+			_assemblyEvents = Building ? ModelSequences.Of( model ).Get( clip )?.Events.OrderBy( e => e.Cycle ).ToArray() ?? [] : [];
 			Renderer.MaterialGroup = model.GetMaterialGroupName( Blue ? 1 : 0 );
 			_animation.Dispose();
 			_animation.Gestures = ["fire", "fire_empty"];
@@ -142,12 +148,38 @@ public sealed partial class SentryGun : Component, Component.IDamageable, Compon
 			else if ( Level == 3 ) layers["rockets"] = ["fire_rocket"];
 			_animation.OverlayLayers = layers;
 		}
-		if ( !_animation.Ensure( Renderer, [("idle_off", true), (clip, false), ("fire", false)], "idle_off" ) ) return;
-		if ( Building ) _animation.SampleOverlay( clip, Progress );
+		if ( !_animation.Ensure( Renderer, [("idle_off", true), ("aim_nat", true)], "idle_off" ) ) return;
+		if ( Building )
+		{
+			_animation.SampleOverlay( clip, Progress );
+			while ( _nextAssemblyEvent < _assemblyEvents.Length && _assemblyEvents[_nextAssemblyEvent].Cycle <= Progress )
+				ApplyAssemblyEvent( _assemblyEvents[_nextAssemblyEvent++] );
+			_firstSample = false;
+		}
 		_animation.SetPoseParameter( "aim_yaw", -Aim.yaw );
 		_animation.SetPoseParameter( "aim_pitch", -Aim.pitch );
 		_animation.Tick();
 		if ( !Application.IsDedicatedServer ) UpdateDamageEffect();
+	}
+
+	void ApplyAssemblyEvent( SourceModelSequenceData.Event evt )
+	{
+		// Restore bodygroups through the current cycle on join. Only newly crossed events make sound.
+		switch ( evt.Name )
+		{
+			case "AE_CL_ENABLE_BODYGROUP":
+			case "AE_CL_DISABLE_BODYGROUP":
+				Renderer.SetBodyGroup( evt.Options, evt.Name == "AE_CL_ENABLE_BODYGROUP" ? 1 : 0 );
+				break;
+			case "AE_CL_BODYGROUP_SET_VALUE":
+				if ( evt.Options.Split( ' ', StringSplitOptions.RemoveEmptyEntries ) is [var group, var value] && int.TryParse( value, out var index ) )
+					Renderer.SetBodyGroup( group, index );
+				break;
+			default:
+				if ( !_firstSample && !Application.IsDedicatedServer && Sounds.IsSoundEvent( evt ) && Sounds.Sound( evt.Options, "tf2" ) is { } sound )
+					GameObject.PlaySound( sound );
+				break;
+		}
 	}
 
 	void UpdateDamageEffect()
