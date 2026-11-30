@@ -239,6 +239,7 @@ sealed class PhysCannonEffects : IDisposable
 			if ( prong.IsValid() && AddSprite( prong, "sprites/glow04_noz", mount ) is { } glow ) _glows.Add( glow );
 		}
 
+		Material viewBeam = null;
 		foreach ( var name in viewModel ? ViewTips : WorldTips )
 		{
 			var tip = renderer.GetAttachmentObject( name );
@@ -251,6 +252,18 @@ sealed class PhysCannonEffects : IDisposable
 				var width = viewModel ? Game.Random.Float( 2, 4 ) : 2;
 				beam.Width = viewModel ? BeamWidth( 0, width ) : WorldBeamWidth;
 				beam.Color = (Color.White * (128f / 255)).WithAlpha( 1 );
+				beam.RenderOptions.Game = !viewModel;
+				beam.RenderOptions.Overlay = viewModel;
+				if ( viewModel && beam.Texturing.Material is { IsValid: true } material )
+				{
+					// The overlay isolates the forks from walls. Its own depth buffer hides arcs behind the gun.
+					if ( viewBeam is null )
+					{
+						viewBeam = material.CreateCopy();
+						viewBeam.SetFeature( "F_SOURCE_IGNORE_Z", 0 );
+					}
+					beam.Texturing = beam.Texturing with { Material = viewBeam };
+				}
 				beam.Texturing = beam.Texturing with { Scroll = 25 };
 				_beams.Add( (tip, beam, width, Game.Random.Float( 8, 16 )) );
 			}
