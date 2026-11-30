@@ -92,7 +92,6 @@ sealed class PhysCannonEffects : IDisposable
 		{
 			if ( !sprite.IsValid() || !anchor.IsValid() ) continue;
 			sprite.WorldPosition = Place( anchor );
-			if ( _view.IsValid() ) sprite.WorldScale = _view.WorldScale.y;
 		}
 		foreach ( var (tip, beam, width, noise) in _beams )
 		{
