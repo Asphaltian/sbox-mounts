@@ -5,7 +5,7 @@ public sealed class PropDamage : Component
 {
 	[Property] public Doo OnBreak { get; set; }
 	Prop _prop;
-	PropFire _fire;
+	[Sync] TimeUntil BurningUntil { get; set; }
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	internal static void ApplyImpulseAt( GameObject target, Vector3 origin, Vector3 impulse )
@@ -27,8 +27,9 @@ public sealed class PropDamage : Component
 
 	internal static void Attach( Prop prop )
 	{
-		if ( prop.Model?.GetData<PropDamageModifiers>() is not null )
-			prop.GetOrAddComponent<PropDamage>();
+		if ( prop.GetComponent<PropDamage>().IsValid() || prop.Model?.GetData<PropDamageModifiers>() is null ) return;
+		var component = prop.GameObject.AddComponent<PropDamage>();
+		if ( Networking.IsHost ) prop.Network.Refresh( component );
 	}
 
 	protected override void OnEnabled()
@@ -80,8 +81,36 @@ public sealed class PropDamage : Component
 			}
 		}
 		hit.Damage = System.MathF.Truncate( hit.Damage * scale );
-		if ( blast && !_fire.IsValid() && hit.Damage > 0 && hit.Damage < _prop.Health && !modifiers.FireResistant
-			&& projectile is { Blast: not Projectile.BlastMode.Direct } )
-			_fire = PropFire.Ignite( _prop );
+		if ( hit.Damage <= 0 ) return;
+		if ( blast && modifiers.ResistLethalBlast && hit.Damage >= _prop.Health && hit.Weapon.IsValid() )
+		{
+			var distance = _prop.Model.PhysicsBounds.Transform( WorldTransform ).Center.Distance( hit.Origin );
+			var seconds = distance < 32 ? Game.Random.Float( 0.1f, 0.2f )
+				: (5 * distance / 256).Clamp( 0.5f, 5 ) + Game.Random.Float( 0, 0.5f );
+			hit.Damage = _prop.Health - System.MathF.Min( _prop.Health, 5 * seconds );
+		}
+		if ( hit.Damage >= _prop.Health ) return;
+		if ( bullet && modifiers.IgniteAtHalfHealth )
+		{
+			if ( BurningUntil > 0 ) hit.Damage = _prop.Health;
+			else if ( _prop.Health - hit.Damage <= _prop.Model.Data.Health / 2 )
+			{
+				_prop.Health = _prop.Model.Data.Health;
+				StartBurning();
+			}
+		}
+		else if ( blast && !modifiers.FireResistant && (modifiers.ResistLethalBlast || projectile is { Blast: not Projectile.BlastMode.Direct }) )
+			StartBurning();
 	}
+
+	void StartBurning()
+	{
+		if ( BurningUntil > 0 ) return;
+		var lifetime = Game.Random.Float( 10, 15 );
+		BurningUntil = lifetime;
+		Ignite( lifetime );
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	void Ignite( float lifetime ) => PropFire.Ignite( _prop, lifetime.Clamp( 10, 15 ) );
 }
