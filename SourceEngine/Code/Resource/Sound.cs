@@ -25,7 +25,8 @@ internal sealed class WavSoundLoader( string fullPath ) : ResourceLoader<SourceG
 		if ( file.IsValid() && wave.Sentence is { } sentence )
 		{
 			sentence.Duration = wave.Duration;
-			WaveSentence.BySound.AddOrUpdate( file, sentence );
+			file.Subtitles = sentence.CreateSubtitles();
+			if ( sentence.Phonemes.Length > 0 ) WaveSentence.BySound.AddOrUpdate( file, sentence );
 		}
 		return file;
 	}
