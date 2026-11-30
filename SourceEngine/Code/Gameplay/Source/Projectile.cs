@@ -94,6 +94,7 @@ public abstract partial class Projectile : Component
 		{
 			projectile.CreateCollider( extent );
 			var body = go.AddComponent<Rigidbody>();
+			body.EnhancedCcd = true;
 			body.Velocity = velocity;
 			body.AngularVelocity = spin ?? projectile.Spin;
 			if ( weapon.IsValid() ) go.AddComponent<PhysicsFilter>().Body = weapon.GameObject;

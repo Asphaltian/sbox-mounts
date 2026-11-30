@@ -234,6 +234,7 @@ public sealed class NpcGrenade : Component
 		var collider = Grenade.AddFragCollider( go, mountName, loader.ModelPath, out _ );
 		collider.Enabled = throwVelocity.HasValue;
 		var body = go.AddComponent<Rigidbody>();
+		body.EnhancedCcd = true;
 		body.MotionEnabled = throwVelocity.HasValue;
 		body.MassOverride = 1;
 		var grenade = go.AddComponent<NpcGrenade>();
