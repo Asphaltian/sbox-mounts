@@ -45,10 +45,10 @@ public static class Npcs
 			: new( "#npc.action.follow", "follow_the_signs", null );
 	}
 
-	internal static GameObject FollowPlayer( GameObject source, Vector3 npcPosition )
+	internal static GameObject FollowPlayer( GameObject source, Vector3 npcPosition, float range = 160 )
 	{
 		var player = source?.GetComponentInParent<PlayerController>();
-		if ( !player.IsValid() || player.WorldPosition.DistanceSquared( npcPosition ) > 160 * 160 ) return null;
+		if ( !player.IsValid() || player.WorldPosition.DistanceSquared( npcPosition ) > range * range ) return null;
 		return Rpc.Caller is null || player.Network.Owner == Rpc.Caller ? player.GameObject : null;
 	}
 

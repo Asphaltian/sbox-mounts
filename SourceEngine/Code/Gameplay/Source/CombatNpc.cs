@@ -111,7 +111,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 	const float CombineBallSpeed = 1000;
 	const float AltFireDelay = 10;
 
-	/// <summary>CBasePlayer's m_flFieldOfView: the player is looking at what lies within this cosine, in 2D.</summary>
+	/// <summary>Cosine of the horizontal angle within which a player is looking at the target.</summary>
 	const float PlayerViewCone = 0.766f;
 
 	/// <summary>A friendly medic heals players with the citizen heal animation.</summary>
@@ -144,7 +144,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 	[Sync( SyncFlags.FromHost )] public string Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public int ActionSerial { get; private set; }
 
-	/// <summary>An additive flinch layered over whatever plays, restarted when <see cref="GestureSerial"/> changes.</summary>
+	/// <summary>An additive flinch layered over the current action, restarted when <see cref="GestureSerial"/> changes.</summary>
 	[Sync( SyncFlags.FromHost )] public string Gesture { get; private set; }
 	[Sync( SyncFlags.FromHost )] public int GestureSerial { get; private set; }
 
@@ -691,7 +691,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 	}
 
 	/// <summary>
-	/// CNPC_Combine::CanAltFireEnemy: an elite with grenades left, standing, off its squad's cooldown, shooting at a player or a player ally
+	/// An elite can launch a ball while standing, with grenades left and its squad cooldown over, at a player or ally
 	/// whose chest a combine-ball-sized hull reaches at least 65% of the way to and over 128 units out.
 	/// </summary>
 	bool CanAltFire( GameObject enemy, out Vector3 target )
@@ -757,7 +757,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 		} );
 	}
 
-	/// <summary>CWeaponStunStick::WeaponMeleeAttack1Condition: the enemy within reach now or where it is heading.</summary>
+	/// <summary>Whether the enemy is in reach now or will move into reach.</summary>
 	bool InMeleeReach( GameObject enemy )
 	{
 		if ( !enemy.IsValid() || MathF.Abs( enemy.WorldPosition.z - WorldPosition.z ) > MeleeHeight )
@@ -1003,7 +1003,7 @@ public class CombatNpc : BaseCombatNpc, Component.IDamageable.IEvents, Component
 			&& Senses.FindBestTarget() is { } engaged && (CanKick( engaged ) || TooClose( engaged )) )
 			EndCurrentSchedule();
 
-		// COND_METROPOLICE_CHANGE_BATON_STATE: an ambient schedule gives way to switching the baton off.
+		// Switching the baton off takes precedence over an ambient schedule.
 		if ( Networking.IsHost && Weapon is Hl2.Stunstick { StunActive: true } && _batonDebounce && ActiveSchedule is { Priority: < SchedulePriorities.Alert } && Clip( "ACT_DEACTIVATE_BATON" ) is not null )
 			EndCurrentSchedule();
 		if ( _heldManhack.IsValid() && Renderer.IsValid() )

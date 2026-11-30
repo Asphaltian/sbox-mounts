@@ -107,6 +107,8 @@ public sealed class AnimationPlayer : IDisposable
 
 	/// <summary>The overlay that follows the base sequence's animation cycle.</summary>
 	public string SynchronizedOverlay { get; set; }
+	internal string TimeControlledOverlay { get; set; }
+	internal string SynchronizedMovementOverlay { get; set; }
 
 	/// <summary>
 	/// Bones pulled onto other bones of the final pose by two-bone IK, such as hands onto a weapon's grip bones,
@@ -316,7 +318,7 @@ public sealed class AnimationPlayer : IDisposable
 		var gestureKeys = SlotKeys( _gestures );
 		var gestureId = _gestures.Length > 0 ? builder.IdParameter( "gesture", gestureKeys ) : null;
 		var gestureWeight = _gestures.Length > 0 ? builder.AddControlParameter( "gesture_weight", GraphBuilder.NodeKind.Float, new() { DefaultFloat = 0, Min = 0, Max = 1 } ) : null;
-		var overlayParameters = new List<(string[] Keys, GraphBuilder.Node Id, GraphBuilder.Node Weight, GraphBuilder.Node[] Rates, Dictionary<string, SourceModelSequenceData[]> Companions, bool Synchronized)>();
+		var overlayParameters = new List<(string[] Keys, GraphBuilder.Node Id, GraphBuilder.Node Weight, GraphBuilder.Node[] Rates, GraphBuilder.Node Cycle, Dictionary<string, SourceModelSequenceData[]> Companions, bool Synchronized)>();
 		foreach ( var (name, list) in OverlayLayers )
 		{
 			var playable = list.Where( x => _sequences.Get( x ) is { Delta: false } && HasClip( x ) ).Distinct().ToArray();
@@ -339,7 +341,8 @@ public sealed class AnimationPlayer : IDisposable
 			overlayParameters.Add( (keys, builder.IdParameter( overlay.IdKey, keys ),
 				builder.AddControlParameter( overlay.WeightKey, GraphBuilder.NodeKind.Float, new() { DefaultFloat = 0, Min = 0, Max = 1 } ),
 				overlay.RateKeys.Select( key => builder.AddControlParameter( key, GraphBuilder.NodeKind.Float, new() { DefaultFloat = 1, Min = 0, Max = 4 } ) ).ToArray(),
-				companions, name == SynchronizedOverlay) );
+				name == TimeControlledOverlay ? builder.AddControlParameter( $"overlay_cycle:{name}", GraphBuilder.NodeKind.Float ) : null,
+				companions, name == SynchronizedOverlay || name == SynchronizedMovementOverlay) );
 		}
 
 		var locks = BoneLocks.Where( x => _model.Bones.GetBone( x.Effector ) is not null && _model.Bones.GetBone( x.Target ) is not null ).ToArray();
@@ -525,6 +528,7 @@ public sealed class AnimationPlayer : IDisposable
 				var unlayered = SourceAnimations.UnlayeredClip( clip );
 				if ( overlay.Companions[clip].Length > 0 && _model.AnimationClips().ContainsKey( unlayered ) )
 					clip = unlayered;
+				if ( overlay.Cycle is not null ) return builder.TimeControlledClip( ResolveClip( clip ), overlay.Cycle, new() { SampleRootMotion = false } );
 				return builder.SpeedScale( builder.Clip( ResolveClip( clip ), new() { Looping = true, SampleRootMotion = false } ), overlay.Rates[SlotOf( overlay.Keys[i] )] );
 			}, ( from, to ) => from == 0 || to == 0 ? 0 : 0.15f );
 			layers.AddLayer( machine, new() { BlendMode = GraphBuilder.LayerBlendMode.Overlay, Synchronized = overlay.Synchronized, IgnoreEvents = true, Weight = overlay.Weight, BoneMask = OverlayMask( builder, overlay.Keys, overlay.Id ) } );
@@ -641,6 +645,12 @@ public sealed class AnimationPlayer : IDisposable
 			overlay.Rate = rate;
 		}
 		return true;
+	}
+
+	internal void SampleOverlay( string clip, float cycle )
+	{
+		if ( PlayOverlay( TimeControlledOverlay, clip, loop: true, fade: false ) )
+			_renderer.Animation.Parameters.TrySet( $"overlay_cycle:{TimeControlledOverlay}", Math.Clamp( cycle, 0, 1 ) );
 	}
 
 	/// <summary>Fades the named overlay layer out.</summary>

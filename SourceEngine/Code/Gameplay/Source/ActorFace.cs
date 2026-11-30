@@ -20,6 +20,8 @@ public sealed class ActorFace : Component
 	Model _model;
 	ModelFlexRules _rules;
 	bool _canBlink;
+	internal float MaxBlinkInterval { get; set; } = 4.5f;
+	internal Vector3? EyeTarget { get; set; }
 
 	internal void SetExpression( string path )
 	{
@@ -54,7 +56,7 @@ public sealed class ActorFace : Component
 		if ( Networking.IsHost && _canBlink && _nextBlink <= 0 )
 		{
 			LastBlink = 0;
-			_nextBlink = Game.Random.Float( 1.5f, 4.5f );
+			_nextBlink = Game.Random.Float( 1.5f, MaxBlinkInterval );
 		}
 		if ( Application.IsDedicatedServer ) return;
 		if ( _face is null )
@@ -74,7 +76,7 @@ public sealed class ActorFace : Component
 		var dialogue = _mount.FacialScene( Dialogue );
 		if ( dialogue is not null && DialogueAge >= dialogue.Duration ) dialogue = null;
 		_face.Update( speech?.Sentence, speech?.VoiceHandle?.Time ?? 0, blink, _mount.FacialScene( Expression ), ExpressionAge,
-			_npc.Animation is { IsLooking: true } animation ? animation.CalculateLookPosition() : null, dialogue, DialogueAge );
+			EyeTarget ?? (_npc.Animation is { IsLooking: true } animation ? animation.CalculateLookPosition() : null), dialogue, DialogueAge );
 	}
 
 	protected override void OnDisabled() => _face?.Clear();

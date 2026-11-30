@@ -239,6 +239,12 @@ public static class NpcVoice
 
 	static bool IsFemale( string mount, string model ) => (Sandbox.Mounting.Directory.Get( mount ) as SourceGameMount)?.IsFemaleActor( model ) == true;
 
+	internal static void PlaySoundScript( BaseNpc npc, string name )
+	{
+		if ( SoundScript( MountContent.Of( npc.GameObject ), name, ModelOf( npc.GameObject ) ) is { } line )
+			SentencePlayer.Play( npc.GameObject, line.Waves, line.Pitch, line.Volume, line.Level );
+	}
+
 	/// <summary>One of the sound script's waves, picked on the host so every client speaks the same one.</summary>
 	static Utterance SoundScript( string mount, string name, string model )
 	{
