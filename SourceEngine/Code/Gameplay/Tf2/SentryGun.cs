@@ -221,14 +221,22 @@ public sealed partial class SentryGun : Component, Component.IDamageable, Compon
 		var trace = Scene.Trace.Ray( player.EyeTransform.Position, point ).IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger" ).Run();
 		if ( trace.Hit && !trace.GameObject.IsDescendant( GameObject ) && trace.GameObject != GameObject ) return;
 		_nextService = 0.8f;
+		var contact = trace.EndPosition;
 		if ( State == BuildingState.Constructing )
 		{
+			ServiceEffect( contact, true, null );
 			_assisted = 1;
 			return;
 		}
-		if ( Health < MaxHealth ) Health = Math.Min( MaxHealth, Health + 100 );
+		string particle = null;
+		if ( Health < MaxHealth )
+		{
+			Health = Math.Min( MaxHealth, Health + 100 );
+			particle = "nutsnbolts_repair";
+		}
 		else if ( Level < 3 )
 		{
+			particle = "nutsnbolts_upgrade";
 			UpgradeMetal += 25;
 			if ( UpgradeMetal == 200 )
 			{
@@ -237,11 +245,22 @@ public sealed partial class SentryGun : Component, Component.IDamageable, Compon
 				UpgradeMetal = 0;
 				Progress = 0;
 				State = BuildingState.Upgrading;
+				ServiceEffect( contact, true, particle );
 				return;
 			}
 		}
+		ServiceEffect( contact, particle is not null || Shells < ShellCapacity || (Level == 3 && Rockets < 20), particle );
 		Shells = Math.Min( ShellCapacity, Shells + 40 );
 		if ( Level == 3 ) Rockets = Math.Min( 20, Rockets + 8 );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	static void ServiceEffect( Vector3 contact, bool useful, string particle )
+	{
+		if ( Application.IsDedicatedServer ) return;
+		if ( particle is not null ) MountedEffects.Spawn( particle, new Transform( contact ), "tf2" );
+		var name = useful ? "Weapon_Wrench.HitBuilding_Success" : "Weapon_Wrench.HitBuilding_Failure";
+		if ( Sounds.Sound( name, "tf2" ) is { } sound ) Sound.Play( sound, contact );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
