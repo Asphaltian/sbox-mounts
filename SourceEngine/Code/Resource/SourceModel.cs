@@ -79,6 +79,6 @@ internal sealed class SourceModel( SourceGameMount mount, string path, (MdlFile 
 		using var vvdStream = open( System.IO.Path.ChangeExtension( filename, ".vvd" ) );
 		using var vtxStream = open( System.IO.Path.ChangeExtension( filename, ".dx90.vtx" ) );
 		var vvd = new VvdFile( vvdStream );
-		return new SourceModel( mount, filename, (mdl, new VtxFile( vtxStream, mdl, vvd, readLighting: readLighting ), physics), referencePose, animations );
+		return new SourceModel( mount, filename, (mdl, new VtxFile( vtxStream, mdl, vvd, readLighting: readLighting, topologyHeaders: mount.HasVtxTopology && mdl.Version >= 49 ), physics), referencePose, animations );
 	}
 }
