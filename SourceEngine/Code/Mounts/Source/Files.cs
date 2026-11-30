@@ -27,6 +27,8 @@ public abstract partial class SourceGameMount
 	internal readonly record struct ContentSource( BaseFileSystem FileSystem, string Path, bool IsArchive, bool Recursive = true,
 		string Prefix = "", IReadOnlyList<string> Files = null, Func<string, bool> Include = null, Func<string, bool> Replaces = null );
 
+	private protected virtual string ArchiveRoot => "";
+
 	private static bool IsArchive( string path ) => path.EndsWith( ".vpk", StringComparison.OrdinalIgnoreCase )
 		|| path.EndsWith( ".gma", StringComparison.OrdinalIgnoreCase );
 
@@ -229,12 +231,14 @@ public abstract partial class SourceGameMount
 				}
 				foreach ( var path in indexed.GetFilePaths() )
 				{
-					if ( source.Include?.Invoke( path ) == false )
+					if ( !path.StartsWith( ArchiveRoot, StringComparison.OrdinalIgnoreCase ) ) continue;
+					var virtualPath = path[ArchiveRoot.Length..];
+					if ( source.Include?.Invoke( virtualPath ) == false )
 						continue;
-					if ( source.Replaces?.Invoke( path ) != true )
-						files.Add( path, new SourceFile( path, indexed ) );
-					else if ( files.Files.ContainsKey( path ) )
-						files.Files[path] = new SourceFile( path, indexed );
+					if ( source.Replaces?.Invoke( virtualPath ) != true )
+						files.Add( virtualPath, new SourceFile( path, indexed ) );
+					else if ( files.Files.ContainsKey( virtualPath ) )
+						files.Files[virtualPath] = new SourceFile( path, indexed );
 				}
 				continue;
 			}

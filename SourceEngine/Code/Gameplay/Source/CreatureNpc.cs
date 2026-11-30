@@ -322,13 +322,17 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 
 	string PickMelee() => _meleeChoices.Length > 0 ? Game.Random.FromArray( _meleeChoices ) : _melee;
 
+	private protected virtual (string Idle, string Walk, string Run) LocomotionClips( ModelSequences sequences )
+	{
+		var walk = sequences.FindActivity( Locomotion == Locomotions.Flying && !Aquatic ? "ACT_FLY" : "ACT_WALK", Move );
+		return (sequences.FindActivity( "ACT_IDLE", Idle ), walk, sequences.FindActivity( "ACT_RUN", walk ));
+	}
+
 	void Configure( Model model )
 	{
 		_configuredModel = model;
 		_sequences = ModelSequences.Of( model );
-		_idle = _sequences.FindActivity( "ACT_IDLE", Idle );
-		_walk = _sequences.FindActivity( Locomotion == Locomotions.Flying && !Aquatic ? "ACT_FLY" : "ACT_WALK", Move );
-		_run = _sequences.FindActivity( "ACT_RUN", _walk );
+		(_idle, _walk, _run) = LocomotionClips( _sequences );
 		_melee = _sequences.FindActivity( "ACT_MELEE_ATTACK1" );
 		// Leaps and crab throws are ACT_RANGE_ATTACK1 too; those belong to their components.
 		_ranged = HasRangedAttack ? _sequences.FindActivity( "ACT_RANGE_ATTACK1" ) : null;

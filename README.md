@@ -14,6 +14,7 @@ See the full [Mount API docs](https://sbox.game/dev/doc/game-mounts/) to learn m
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [Alien Swarm](https://store.steampowered.com/app/630) | `alienswarm` | Source | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
 | [Black Mesa](https://store.steampowered.com/app/362890) | `bms` | Source | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
+| [Bloody Good Time](https://store.steampowered.com/app/2450) | `bgt` | Source | ❔ | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ |
 | [Counter-Strike](https://store.steampowered.com/app/10) | `cstrike` | GoldSrc | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Counter-Strike: Condition&nbsp;Zero](https://store.steampowered.com/app/80) | `czero` | GoldSrc | ✅ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | [Counter-Strike: Global Offensive](https://store.steampowered.com/app/4465480) | `csgo` | Source | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
