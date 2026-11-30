@@ -88,7 +88,6 @@ public abstract partial class Projectile
 			if ( grenade.IsValid() ) body.Velocity = body.Velocity.ClampLength( Hl2.Grenade.MaxPhysicsSpeed );
 		}
 
-		if ( target.GetComponent<Prop>() is { IsProxy: false } prop ) PropDamage.Attach( prop );
 		var info = new DamageInfo { Damage = damage, Origin = origin, Position = position, Impulse = impulse, Weapon = GameObject, Attacker = Attacker.IsValid() ? Attacker : GameObject };
 		info.Tags.Add( DamageTags.Explosion );
 		foreach ( var victim in target.GetComponents<Component.IDamageable>() ) victim.OnDamage( info );

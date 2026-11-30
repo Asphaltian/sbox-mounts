@@ -7,6 +7,7 @@ public sealed class MapClipRules : Component
 	internal const string PlayerClip = "source1_playerclip";
 	internal const string NpcClip = "source1_npcclip";
 	internal const string ActorClip = "source1_actorclip";
+	internal const string Debris = "source1_debris";
 
 	protected override void OnEnabled()
 	{
@@ -24,6 +25,8 @@ public sealed class MapClipRules : Component
 			Defaults[PlayerClip] = Defaults[NpcClip] = Defaults[ActorClip] = Result.Ignore;
 			Pairs[(PlayerClip, "player")] = Pairs[(ActorClip, "player")] = Result.Collide;
 			Pairs[(NpcClip, "npc")] = Pairs[(ActorClip, "npc")] = Result.Collide;
+			// Source break debris can pass through other debris as the pieces separate.
+			Pairs[(Debris, Debris)] = Result.Ignore;
 			OnValidate();
 		}
 	}

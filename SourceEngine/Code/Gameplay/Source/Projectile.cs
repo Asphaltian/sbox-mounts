@@ -225,8 +225,7 @@ public abstract partial class Projectile : Component
 
 	protected bool DamageVictim( SceneTraceResult tr, TagSet tags, float impulse = 0, bool hitboxTags = false )
 	{
-		if ( tr.GameObject?.GetComponentInParent<Component.IDamageable>() is not { } victim ) return false;
-		if ( victim is Prop prop && tags.Contains( DamageTags.Bullet ) ) PropDamage.Attach( prop );
+		if ( tr.GameObject?.GetComponentInParent<Component.IDamageable>() is null ) return false;
 		BaseCombatWeapon.ShootBullet( tr, Damage, impulse, Attacker, Weapon.IsValid() ? Weapon.GameObject : GameObject, tags, hitboxTags );
 		return true;
 	}
