@@ -69,7 +69,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 	internal void EnsureNpcAnimations()
 	{
 		if ( _skeleton is not null ) return;
-		using var stream = new MemoryStream( Host.FileSystem.ReadAllBytes( fullPath ).ToArray() );
+		using var stream = new MemoryStream( Host.ReadContent( fullPath ) );
 		var mdlFile = Mdl.File.FromStream( stream );
 		using var main = new BinaryReader( stream );
 		ReadAnimations( mdlFile, main, true );
@@ -97,8 +97,8 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 			for ( var i = 1; i < seqGroups.Length; i++ )
 			{
 				var seqPath = System.IO.Path.ChangeExtension( fullPath, null ) + $"{i:D2}.mdl";
-				if ( Host.FileSystem.FileExists( seqPath ) )
-					seqGroups[i] = new BinaryReader( new MemoryStream( Host.FileSystem.ReadAllBytes( seqPath ).ToArray() ) );
+				if ( Host.HasContent( seqPath ) )
+					seqGroups[i] = new BinaryReader( new MemoryStream( Host.ReadContent( seqPath ) ) );
 			}
 			mdlFile.LoadAnimations( seqGroups, includePitchBlends );
 		}
@@ -144,16 +144,16 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 
 	protected override object Load()
 	{
-		using var ms = new MemoryStream( Host.FileSystem.ReadAllBytes( fullPath ).ToArray() );
+		using var ms = new MemoryStream( Host.ReadContent( fullPath ) );
 		var mdlFile = GoldSrc.Mdl.File.FromStream( ms );
 		var textureMdl = mdlFile;
 
 		if ( mdlFile.Header.NumTextures == 0 )
 		{
 			var texturePath = System.IO.Path.ChangeExtension( fullPath, null ) + "t.mdl";
-			if ( Host.FileSystem.FileExists( texturePath ) )
+			if ( Host.HasContent( texturePath ) )
 			{
-				using var textures = new MemoryStream( Host.FileSystem.ReadAllBytes( texturePath ).ToArray() );
+				using var textures = new MemoryStream( Host.ReadContent( texturePath ) );
 				textureMdl = GoldSrc.Mdl.File.FromStream( textures );
 			}
 		}

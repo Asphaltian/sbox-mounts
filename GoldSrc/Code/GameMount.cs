@@ -26,6 +26,22 @@ public abstract partial class GameMount : BaseGameMount
 
 	internal BaseFileSystem FileSystem { get; private set; }
 
+	NpcAudio _npcAudio;
+	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
+
+	protected override void Shutdown()
+	{
+		_indexedSpriteFrames.Clear();
+		_trailMaterials.Clear();
+		_indexedSprites.Clear();
+		_npcAudio = null;
+		base.Shutdown();
+	}
+
+	internal virtual string ReadText( string path ) => FileSystem.ReadAllText( path );
+	internal virtual bool HasContent( string path ) => FileSystem.FileExists( path );
+	internal virtual byte[] ReadContent( string path ) => FileSystem.ReadAllBytes( path ).ToArray();
+
 	private readonly Dictionary<string, Wad> wads = new( StringComparer.OrdinalIgnoreCase );
 
 	/// <summary>
@@ -46,7 +62,7 @@ public abstract partial class GameMount : BaseGameMount
 		foreach ( var dir in GameDirs )
 		{
 			var fullPath = Path.Combine( dir, relativePath ).Replace( '\\', '/' );
-			if ( FileSystem.FileExists( fullPath ) )
+			if ( HasContent( fullPath ) )
 				return fullPath;
 		}
 
@@ -194,23 +210,13 @@ public abstract partial class GameMount : BaseGameMount
 
 public partial class HalfLifeMount : GameMount
 {
-	NpcAudio _npcAudio;
 
 	public override string Ident => "hl1";
 	public override string Title => "Half-Life";
 	public override long AppId => 70;
 	public override IReadOnlyList<string> GameDirs => ["valve_hd", "valve"];
 
-	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
 
-	protected override void Shutdown()
-	{
-		_indexedSpriteFrames.Clear();
-		_trailMaterials.Clear();
-		_indexedSprites.Clear();
-		_npcAudio = null;
-		base.Shutdown();
-	}
 }
 
 public class OpposingForceMount : GameMount

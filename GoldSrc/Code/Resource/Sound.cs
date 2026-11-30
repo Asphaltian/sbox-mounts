@@ -2,7 +2,7 @@
 
 class WavSoundLoader( string fullPath ) : ResourceLoader<GameMount>
 {
-	protected override object Load() => SoundFile.FromWav( Path, Host.FileSystem.ReadAllBytes( fullPath ).ToArray() );
+	protected override object Load() => SoundFile.FromWav( Path, Host.ReadContent( fullPath ) );
 }
 
 internal static class GoldSrcSoundEvents
