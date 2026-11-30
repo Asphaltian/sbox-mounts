@@ -10,4 +10,9 @@ public sealed class Mount : SourceGameMount
 	protected override string WeaponScriptKey => "E2NcUkG2";
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
 		ammo == "TF_AMMO_PRIMARY" ? ("Primary Ammo", 200) : base.AmmoDefaults( ammo );
+
+	internal override void PlayNpcEvent( Sandbox.Npcs.BaseNpc npc, SourceModelSequenceData sequence, SourceModelSequenceData.Event evt, AnimationPlayer player )
+	{
+		if ( evt.Id == 7001 && npc is Character actor ) actor.PlayFootstep( evt.Options == "left" );
+	}
 }

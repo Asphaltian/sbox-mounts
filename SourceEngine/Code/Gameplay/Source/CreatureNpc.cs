@@ -93,6 +93,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 
 	/// <summary>Discard a pending movement goal if the creature never reaches it.</summary>
 	const float CommandTimeout = 30;
+	private protected const float GroundMoveThreshold = 10;
 
 	const string FlinchLayer = "flinch";
 	const string GestureLayer = "gesture";
@@ -420,7 +421,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 			_animation.SetMoveYaw( velocity, WorldRotation );
 
 		var speed = Aquatic ? velocity.Length : Locomotion == Locomotions.Ground ? velocity.WithZ( 0 ).Length : MoveSpeed;
-		var moving = Aquatic ? speed > 2 : Locomotion == Locomotions.Flying || speed > 10;
+		var moving = Aquatic ? speed > 2 : Locomotion == Locomotions.Flying || speed > GroundMoveThreshold;
 		string forced = null;
 		foreach ( var behaviour in _behaviours )
 		{
@@ -460,11 +461,13 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 			var rate = !moving || Locomotion != Locomotions.Ground ? 1
 				: ground > 1 ? Math.Clamp( speed / ground, 0.3f, 2.5f )
 				: Math.Clamp( speed / (running ? MoveSpeed * 1.6f : MoveSpeed), 0.5f, 1.6f );
-			_animation.Play( clip, rate );
+			PlayLocomotion( _animation, _sequences.Get( clip ), clip, velocity, rate );
 		}
 		_animation.LookWithHead( this );
 		_animation.Tick();
 	}
+
+	private protected virtual void PlayLocomotion( AnimationPlayer player, SourceModelSequenceData sequence, string clip, Vector3 velocity, float rate ) => player.Play( clip, rate );
 
 	/// <summary>Being carried stops the creature; a flyer's body simulates only while it is carried.</summary>
 	void UpdateHeld()
