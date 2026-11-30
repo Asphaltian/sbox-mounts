@@ -74,10 +74,13 @@ public abstract partial class SourceGameMount
 
 	private SourceModel ReadSourceModel( FileIndex files, string path, string contentRoot, bool readLighting, bool animated )
 	{
-		return SourceModel.Read( this, ResolveContentFile( files, path, contentRoot ), readLighting,
-			file => OpenContentFile( files, file ),
-			file => FindContentFile( files, file ) is { } filename ? files.Files[filename].Open() : null,
-			animated ? files.AnimationFiles : null );
+		var filename = ResolveContentFile( files, path, contentRoot );
+		var root = GetContentRoot( filename, "models" );
+		// Maps can ship different animation includes under the same model path.
+		var cache = animated ? files.AnimationFiles.GetOrAdd( root, _ => new( StringComparer.OrdinalIgnoreCase ) ) : null;
+		return SourceModel.Read( this, filename, readLighting,
+			file => OpenContentFile( files, file, root ),
+			file => FindContentFile( files, file, root ) is { } found ? files.Files[found].Open() : null, cache );
 	}
 
 	internal SourceTexture GetSourceTexture( string path, string contentRoot = "" )

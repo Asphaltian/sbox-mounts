@@ -119,7 +119,7 @@ public abstract partial class SourceGameMount
 		public readonly HashSet<string> FemaleActors = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, SourceSurfaceDefinition> Surfaces = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, SourceSoundDefinition> SurfaceSounds = new( StringComparer.OrdinalIgnoreCase );
-		public readonly Dictionary<string, WeakReference<MdlFile.AnimationFile>> AnimationFiles = new( StringComparer.OrdinalIgnoreCase );
+		public readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, WeakReference<MdlFile.AnimationFile>>> AnimationFiles = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, List<SourceModelWeaponData>> Weapons = new( StringComparer.OrdinalIgnoreCase );
 		public SourceDecalLibrary Decals = new();
 		public readonly Dictionary<string, SourceDecalMaterial> DecalMaterials = new( StringComparer.OrdinalIgnoreCase );

@@ -191,8 +191,15 @@ public sealed class AnimationPlayer : IDisposable
 	public event Action<SourceModelSequenceData.Event> EventFired;
 	public string Current { get; private set; }
 	public bool IsReady => _graph.IsValid() && _renderer.IsValid() && _renderer.Animation.Graph == _graph && _renderer.Animation.IsValid;
-	public float Duration => ClipDuration( Current );
-	public float ClipDuration( string name ) => _model?.AnimationClips().TryGetValue( name ?? "", out var clip ) == true ? clip.Duration : 0;
+	public float Duration { get; private set; }
+	public float ClipDuration( string name )
+	{
+		var clips = _model?.AnimationClips();
+		if ( clips is null || !clips.TryGetValue( name ?? "", out var clip ) ) return 0;
+		if ( clip.Duration > 0 || !UseBlendGrids ) return clip.Duration;
+		// A locomotion grid can have a single standing frame at its center and timed strides around it.
+		return _sequences.Get( name )?.BlendGrid.Select( cell => clips.TryGetValue( cell, out var stride ) ? stride.Duration : 0 ).DefaultIfEmpty().Max() ?? 0;
+	}
 	public float Elapsed => _elapsed;
 	/// <summary>Source can advance a transition once its authored fade-out begins.</summary>
 	public bool InFadeOut => ClipTime >= Duration - (_sequences.Get( Current )?.FadeOut ?? 0);
@@ -240,7 +247,7 @@ public sealed class AnimationPlayer : IDisposable
 		{
 			var mount = MountContent.Of( _model );
 			var female = _npcMount?.IsFemaleActor( _model.ResourcePath ) == true;
-			foreach ( var evt in _sequences.Events )
+			foreach ( var evt in available.Select( x => _sequences.Get( x.Name ) ).OfType<SourceModelSequenceData>().SelectMany( s => s.Events ) )
 			{
 				if ( string.IsNullOrWhiteSpace( evt.Options ) ) continue;
 				if ( evt.Name == "AE_CL_STOPSOUND" )
@@ -688,6 +695,7 @@ public sealed class AnimationPlayer : IDisposable
 			_fade = _sequences.Get( Current ?? "" ) is { } outgoing && _sequences.Get( name ) is { } incoming
 				? incoming.Snap && !blend ? 0 : MathF.Min( outgoing.FadeOut, incoming.FadeIn ) : 0.08f;
 			Current = name;
+			Duration = ClipDuration( name );
 			_elapsed = 0;
 			_rateStarted = _clipOffset = 0;
 			_eventTime = -0.0001f;
@@ -843,5 +851,6 @@ public sealed class AnimationPlayer : IDisposable
 		_graph = null;
 		_model = null;
 		Current = null;
+		Duration = 0;
 	}
 }
