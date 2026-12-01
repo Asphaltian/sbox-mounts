@@ -5,9 +5,13 @@ namespace GoldSrc.HalfLife;
 [Library]
 internal sealed partial class NpcAudio
 {
+	internal static NpcAudio Empty { get; } = new();
+
 	readonly string _mountIdent;
 	readonly Dictionary<string, string> _files = new( StringComparer.OrdinalIgnoreCase );
 	readonly Dictionary<string, List<string>> _variants = new( StringComparer.OrdinalIgnoreCase );
+
+	private NpcAudio() { }
 
 	internal NpcAudio( GameMount mount )
 	{
@@ -34,8 +38,8 @@ internal sealed partial class NpcAudio
 				variants.Add( sound.Path );
 			}
 		}
-		var sentences = mount.GameDirs.Select( dir => $"{dir}/sound/sentences.txt" ).FirstOrDefault( mount.HasContent );
-		if ( sentences is not null ) IndexSpeechGroups( mount.ReadText( sentences ) );
+		if ( mount.FindFile( "sound/sentences.txt" ) is { } sentences )
+			IndexSpeechGroups( mount.ReadText( sentences ) );
 	}
 
 	internal string Find( string sample )

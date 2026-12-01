@@ -27,7 +27,7 @@ public abstract partial class GameMount : BaseGameMount
 	internal BaseFileSystem FileSystem { get; private set; }
 
 	NpcAudio _npcAudio;
-	internal NpcAudio NpcAudio => _npcAudio ??= new( this );
+	internal NpcAudio NpcAudio => IsMounted ? _npcAudio ??= new( this ) : HalfLife.NpcAudio.Empty;
 
 	protected override void Shutdown()
 	{
@@ -78,11 +78,8 @@ public abstract partial class GameMount : BaseGameMount
 
 	protected override void Initialize( InitializeContext context )
 	{
-		if ( !context.IsAppInstalled( AppId ) )
-			return;
-
 		FileSystem = context.GetFileSystem( AppId );
-		IsInstalled = true;
+		IsInstalled = FileSystem is not null;
 	}
 
 	protected override Task Mount( MountContext context )
