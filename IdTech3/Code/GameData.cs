@@ -203,7 +203,7 @@ public sealed class GameData
 		var def = Shaders.Find( name );
 		if ( def?.SourceFile is not null )
 		{
-			if ( MaterialBuilder.IsInvisible( def ) || def.IsSky || def.IsFog ) return null;
+			if ( !MaterialBuilder.HasModelMaterial( this, def ) ) return null;
 			dir = OwnerDir( def.SourceFile );
 		}
 		else if ( def is null && FindImage( name ) is string image

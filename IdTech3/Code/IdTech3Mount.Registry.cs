@@ -77,13 +77,13 @@ public abstract partial class IdTech3Mount
 			shaderNames.Add( def.Name );
 			foreach ( var stage in def.Stages )
 			{
-				if ( stage.Maps.Count < 2 ) continue;
+				if ( stage.Maps.Count < 2 || !stage.Maps.Any( m => game.FindImage( m ) is not null ) ) continue;
 				Add( context, registered, ResourceType.Texture, $"{game.Dir}/{GameData.AnimAtlasName( stage.Maps )}",
 					new AnimAtlasLoader( game, stage.Maps.ToArray() ) { Flags = ResourceFlags.DeveloperOnly } );
 			}
 
 			// GameData.GetModelMaterial asks for exactly these: drawable script shaders, whatever images they use
-			if ( MaterialBuilder.IsInvisible( def ) || def.IsSky || def.IsFog ) continue;
+			if ( !MaterialBuilder.HasModelMaterial( game, def ) ) continue;
 			Add( context, registered, ResourceType.Material, $"{game.Dir}/{def.Name}", new MaterialLoader( game, def.Name ) );
 		}
 
