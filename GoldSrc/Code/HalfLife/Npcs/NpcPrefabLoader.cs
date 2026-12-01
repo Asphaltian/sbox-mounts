@@ -38,6 +38,7 @@ internal sealed class NpcPrefabLoader( TypeDescription component, NpcDefinitionA
 				hitboxes.Renderer = corpse.Renderer;
 				hitboxes.Target = root;
 				CorpseDamage.Attach( root, corpse.Renderer, definition.Health * 0.5f, GibSet.Human, Npc.BloodColor.Red );
+				CorpseDamage.AddTriggerHull( root );
 			}
 		}
 

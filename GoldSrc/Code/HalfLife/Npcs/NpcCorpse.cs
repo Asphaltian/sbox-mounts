@@ -31,16 +31,42 @@ public class NpcCorpse : Component
 	TimeUntil _checkSupport;
 	[Sync( SyncFlags.FromHost )] protected bool Landed { get; private set; }
 
+	static GameObject Create( Npc npc, out SkinnedModelRenderer renderer )
+	{
+		var go = new GameObject( false, $"{npc.GameObject.Name} Corpse" );
+		go.Tags.Add( "ragdoll", "removable" );
+		go.WorldTransform = npc.Renderer.WorldTransform;
+		renderer = go.AddComponent<SkinnedModelRenderer>();
+		renderer.Model = npc.Renderer.Model;
+
+		if ( npc.Definition.Gibs != GibSet.None )
+		{
+			CorpseDamage.Attach( go, renderer, npc.MaxHealth * 0.5f, npc.Definition.Gibs, npc.Definition.Blood );
+			var hitboxes = go.AddComponent<ModelHitboxes>();
+			hitboxes.Renderer = renderer;
+			hitboxes.Target = go;
+		}
+		return go;
+	}
+
+	internal static GameObject SpawnRagdoll( Npc npc )
+	{
+		var go = Create( npc, out var renderer );
+		renderer.CopyFrom( npc.Renderer );
+		renderer.UseAnimGraph = false;
+		var physics = go.AddComponent<ModelPhysics>();
+		physics.Renderer = renderer;
+		physics.Model = renderer.Model;
+		using ( npc.Scene.BatchGroup() ) go.Enabled = true;
+		physics.CopyBonesFrom( npc.Renderer, true );
+		go.NetworkSpawn( true, null );
+		return go;
+	}
+
 	internal static GameObject Spawn( Npc npc, StudioSequence sequence, bool anchored = false, Vector3? velocity = null )
 	{
 		var source = npc.Renderer;
-		var go = new GameObject( false, $"{npc.GameObject.Name} Corpse" );
-		go.Tags.Add( "ragdoll" );
-		go.Tags.Add( "removable" );
-		go.WorldTransform = source.WorldTransform;
-
-		var renderer = go.AddComponent<SkinnedModelRenderer>();
-		renderer.Model = source.Model;
+		var go = Create( npc, out var renderer );
 		renderer.UseAnimGraph = true;
 
 		var corpse = npc.AddCorpseComponent( go );
@@ -53,13 +79,7 @@ public class NpcCorpse : Component
 		corpse.MaterialGroup = source.MaterialGroup;
 		corpse.Tint = source.Tint;
 		corpse.Age = 0;
-		if ( npc.Definition.Gibs != GibSet.None )
-		{
-			CorpseDamage.Attach( go, renderer, npc.MaxHealth * 0.5f, npc.Definition.Gibs, npc.Definition.Blood );
-			var hitboxes = go.AddComponent<ModelHitboxes>();
-			hitboxes.Renderer = renderer;
-			hitboxes.Target = go;
-		}
+		if ( npc.Definition.Gibs != GibSet.None ) CorpseDamage.AddTriggerHull( go );
 		var radius = npc.Definition.Radius;
 		corpse._hull = new BBox( new Vector3( -radius, -radius, 0 ), new Vector3( radius, radius, npc.Definition.Height ) );
 		corpse.Velocity = velocity ?? (npc.GetComponent<Rigidbody>() is { MotionEnabled: true } body ? body.Velocity : Sandbox.Npcs.BaseNpc.GetVelocity( npc.GameObject ));
