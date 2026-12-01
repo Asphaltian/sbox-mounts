@@ -75,6 +75,47 @@ public abstract class Weapon : BaseCombatWeapon
 		if ( secondary > (float)NextSecondaryFire ) NextSecondaryFire = secondary;
 	}
 
+	[Property, Feature( "WorldModel" )] public Sandbox.Animation.Graph HoldGraph { get; set; }
+	SkinnedModelRenderer _holdBody;
+
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		if ( HoldGraph is null || !IsActive || body.Model?.ResourcePath != "models/citizen_human/human.vmdl" ) return;
+		var slots = body.Animation.ExternalGraphs;
+		if ( !slots.Contains( "hold_pose" ) ) return;
+		if ( !slots.IsConnected( "hold_pose" ) )
+		{
+			slots.Connect( "hold_pose", HoldGraph );
+			body.Animation.Parameters.TrySet( "hold_pose_pitch_weight", 0f );
+			_holdBody = body;
+		}
+		// The external hold supplies the weapon stance. A second stance rotates the pelvis beneath it.
+		if ( body == _holdBody ) body.Animation.Parameters.TrySet( "holdtype", "none" );
+	}
+
+	protected override void OnHolstered()
+	{
+		ReleaseHold();
+		base.OnHolstered();
+	}
+
+	protected override void OnDisabled()
+	{
+		ReleaseHold();
+		base.OnDisabled();
+	}
+
+	void ReleaseHold()
+	{
+		if ( _holdBody.IsValid() && _holdBody.Animation.ExternalGraphs.IsConnected( "hold_pose" ) )
+		{
+			_holdBody.Animation.ExternalGraphs.Disconnect( "hold_pose" );
+			_holdBody.Animation.Parameters.TrySet( "hold_pose_pitch_weight", 1f );
+		}
+		_holdBody = null;
+	}
+
 	protected override bool OnHolstering( BaseInventoryItem next )
 	{
 		if ( !base.OnHolstering( next ) ) return false;
@@ -99,6 +140,7 @@ public abstract class Weapon : BaseCombatWeapon
 
 	protected override void OnDestroy()
 	{
+		ReleaseHold();
 		DestroyWorldModel();
 		DestroyViewModel();
 		base.OnDestroy();

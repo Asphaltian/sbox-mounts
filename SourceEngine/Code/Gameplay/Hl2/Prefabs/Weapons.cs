@@ -12,6 +12,7 @@ public static class Weapons
 		EntityPrefab.WeaponSet<BulletWeapon>( "hl2", "alyxgun", "Alyx's Gun", "models/weapons/w_alyx_gun.mdl", "models/weapons/v_pistol.mdl", w =>
 		{
 			w.DisplayName = "Alyx's Gun";
+			w.HoldGraph = HoldPose( "pistol" );
 			w.HoldType = "pistol";
 			w.Ballistics = w.Ballistics with { Damage = 5, Range = 56755.84f, Radius = 0, Force = BulletImpulse, SpreadBase = new( 2, 2 ), SpreadGrowth = new( 0, 0 ) };
 			w.PrimaryDelay = 0.1f;
@@ -27,6 +28,7 @@ public static class Weapons
 		EntityPrefab.WeaponSet<BulletWeapon>( "hl2", "annabelle", "Annabelle", "models/weapons/w_annabelle.mdl", "models/weapons/v_shotgun.mdl", w =>
 		{
 			w.DisplayName = "Annabelle";
+			w.HoldGraph = HoldPose( "shotgun" );
 			w.HoldType = "shotgun";
 			w.Ballistics = w.Ballistics with { Damage = 40, Range = 56755.84f, Radius = 0, Force = 10905.682f, SpreadBase = new( 0, 0 ), SpreadGrowth = new( 0, 0 ) };
 			w.PrimaryDelay = 1.5f;
@@ -375,11 +377,22 @@ public static class Weapons
 				v.Reload = null;
 			}, worldModel: "stunbaton" );
 
+	static Sandbox.Animation.Graph HoldPose( string name ) => Sandbox.Animation.Graph.Load( $"mount://hl2dm/animations/holds/{name}.ag" );
+
 	static IEnumerable<EntityDefinition> Define<T>( string name, string title, string model, Action<T> configure,
 		Action<ViewModel> configureView, bool bulletEffects = false, string worldModel = null ) where T : Weapon, new() =>
 		EntityPrefab.WeaponSet<T>( "hl2", name, title, $"models/weapons/w_{worldModel ?? model}.mdl", $"models/weapons/c_{model}.mdl", w =>
 		{
 			w.DisplayName = $"HL2 {title}";
+			w.HoldGraph = HoldPose( name switch
+			{
+				"357" => "pistol",
+				"gravity_gun" => "physgun",
+				"smg" => "smg1",
+				"bugbait" => "grenade",
+				"crowbar" or "stunstick" => "melee",
+				_ => name
+			} );
 			w.Value = 10;
 			w.CanCancelReload = false;
 			w.SecondaryDelay = 1;
