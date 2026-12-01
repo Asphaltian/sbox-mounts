@@ -143,6 +143,7 @@ public abstract partial class SourceGameMount : BaseGameMount
 		MountGameSounds( context, current.Weapons.Values.SelectMany( x => x ).Distinct() );
 		MountSpeech( context, current );
 		MountParticles( context, current );
+		MountWeaponHolds( context );
 		MountEntities( context, current );
 		try
 		{
@@ -157,6 +158,25 @@ public abstract partial class SourceGameMount : BaseGameMount
 
 		IsMounted = true;
 		return Task.CompletedTask;
+	}
+
+	void MountWeaponHolds( MountContext context )
+	{
+		var loaderType = Game.TypeLibrary.GetType( typeof( WeaponHoldPoseBuilder<> ) ).MakeGenericType( [GetType()] );
+		foreach ( var builder in Game.TypeLibrary.GetTypes( loaderType ) )
+		{
+			if ( builder.GetAttribute<WeaponHoldPoseAttribute>() is not { } holds ) continue;
+			foreach ( var name in holds.Names )
+			{
+				var path = $"animations/holds/{name}.ag";
+				if ( GetByPath( $"mount://{Ident}/{path}" ) is { } existing )
+				{
+					Log.Warning( $"Cannot register weapon hold pose {builder.Name}: {existing.Path} is already registered." );
+					continue;
+				}
+				context.Add( ResourceType.AnimationGraph, path, builder.Create<Sandbox.Mounting.ResourceLoader>() );
+			}
+		}
 	}
 
 	internal string GetContentPath( string path, string contentRoot = "" ) =>
