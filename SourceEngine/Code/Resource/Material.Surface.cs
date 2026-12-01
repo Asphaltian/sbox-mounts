@@ -100,7 +100,8 @@ internal sealed partial class SourceMaterialBuilder
 		var translucent = framebuffer || additive || alpha.CanBeTranslucent || vertexAlpha
 			|| (parameters.Boolean( "$translucent" ) && hasOpacity);
 
-		var cloak = shader == "vertexlitgeneric" && parameters.Boolean( "$cloakpassenabled" );
+		// An available cloak pass leaves the base material opaque until the cloak is active.
+		var cloak = shader == "vertexlitgeneric" && parameters.Boolean( "$cloakpassenabled" ) && parameters.Float( "$cloakfactor" ) > 0;
 		var surfaceShader = cloak ? "vertexlitgeneric_cloak" : fourWay ? shader : transition ? "worldvertextransition" : shaderName;
 		var material = CreateShaderMaterial( $"shaders/source1/{surfaceShader}.shader", resourceName );
 		if ( cloak )
