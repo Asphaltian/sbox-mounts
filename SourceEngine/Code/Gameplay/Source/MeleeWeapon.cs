@@ -8,6 +8,9 @@ namespace Source1;
 [Alias( "Source1.SourceMeleeWeapon", "SourceMeleeWeapon" )]
 public class MeleeWeapon : Weapon
 {
+	// Melee reach starts at the wielder, including when the camera is behind them.
+	public override Ray AimRay => HasOwner ? Owner.EyeTransform.ForwardRay : base.AimRay;
+
 	internal virtual float NpcMeleeForceScale => 1;
 	internal virtual void OnNpcMeleeHit( CombatNpc wielder, SceneTraceResult hit ) { }
 
