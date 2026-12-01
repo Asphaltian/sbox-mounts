@@ -30,9 +30,9 @@ public abstract partial class SourceGameMount : BaseGameMount
 		{ ".vtf", new( ResourceType.Texture, static path => new TextureLoader( path ) ) },
 		{ ".png", new( ResourceType.Texture, static path => new PngTextureLoader( path ) ) },
 		{ ".raw", new( ResourceType.Texture, static path => new SourceColorLookupLoader( path ) ) },
-		{ ".wav", new( ResourceType.Sound, static path => new WavSoundLoader( path ) ) },
-		{ ".mp3", new( ResourceType.Sound, static path => new Mp3SoundLoader( path ) ) },
-		{ ".ogg", new( ResourceType.Sound, static path => new OggSoundLoader( path ) ) }
+		{ ".wav", new( ResourceType.Sound, static path => new SourceSoundLoader( path ) ) },
+		{ ".mp3", new( ResourceType.Sound, static path => new SourceSoundLoader( path ) ) },
+		{ ".ogg", new( ResourceType.Sound, static path => new SourceSoundLoader( path ) ) }
 	};
 
 	/// <summary>Resource loaders by file extension.</summary>

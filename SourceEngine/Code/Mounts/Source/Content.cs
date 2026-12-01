@@ -10,18 +10,13 @@ public abstract partial class SourceGameMount
 		return Material.Load( GetRegisteredContentPath( path, ResourceType.Material, ".vmat", contentRoot ) );
 	}
 
-	internal virtual string SpeechCaption( string path ) => null;
-
 	internal SoundFile LoadContentSound( string path, string contentRoot = "", int? channel = null )
 	{
 		var resource = GetRegisteredContentPath( path, ResourceType.Sound, ".vsnd", contentRoot );
 		if ( channel is null ) return SoundFile.Load( resource );
 		var file = FindContentFile( index, path, contentRoot ) ?? path;
 		var name = $"{resource}.channel{channel}.vsnd";
-		var options = new SoundFile.LoadOptions { Channel = channel };
-		if ( file.EndsWith( ".mp3", StringComparison.OrdinalIgnoreCase ) ) return SoundFile.FromMp3( name, GetFileBytes( file ), options );
-		if ( file.EndsWith( ".ogg", StringComparison.OrdinalIgnoreCase ) ) return SoundFile.FromOgg( name, GetFileBytes( file ), options );
-		return WavSoundLoader.FromWav( name, this, file, channel );
+		return SourceSoundLoader.LoadSound( name, this, file, channel );
 	}
 
 	internal string GetBreakModelPath( string path )

@@ -2,16 +2,28 @@ using System;
 
 namespace Source1;
 
-internal sealed class WavSoundLoader( string fullPath ) : ResourceLoader<SourceGameMount>
+internal sealed class SourceSoundLoader( string fullPath ) : ResourceLoader<SourceGameMount>
 {
-	protected override object Load() => FromWav( Path, Host, fullPath );
+	protected override object Load() => LoadSound( Path, Host, fullPath );
 
-	internal static SoundFile FromWav( string name, SourceGameMount host, string path, int? channel = null )
+	internal static SoundFile LoadSound( string name, SourceGameMount host, string path, int? channel = null )
 	{
 		var data = host.GetFileBytes( path );
+		var options = new SoundFile.LoadOptions { Channel = channel };
+		var file = System.IO.Path.GetExtension( path ).ToLowerInvariant() switch
+		{
+			".wav" => FromWav( name, data, options ),
+			".mp3" => SoundFile.FromMp3( name, data, options ),
+			".ogg" => SoundFile.FromOgg( name, data, options ),
+			_ => throw new NotSupportedException( $"Unsupported Source sound format: '{path}'." )
+		};
+		return host.AddSpeechCaption( file, path );
+	}
+
+	private static SoundFile FromWav( string name, byte[] data, SoundFile.LoadOptions options )
+	{
 		using var stream = new MemoryStream( data, writable: false );
 		var wave = SourceWave.Read( stream, loadSentence: true );
-		var options = new SoundFile.LoadOptions { Channel = channel };
 		if ( wave.LoopEnd > wave.LoopStart )
 		{
 			options.LoopStart = wave.LoopStart;
@@ -43,20 +55,8 @@ internal sealed class WavSoundLoader( string fullPath ) : ResourceLoader<SourceG
 			file.Subtitles = sentence.CreateSubtitles();
 			if ( sentence.Phonemes.Length > 0 ) WaveSentence.BySound.AddOrUpdate( file, sentence );
 		}
-		if ( file.IsValid() && file.Subtitles is null && host.SpeechCaption( path ) is { } text )
-			file.Subtitles = SubtitleTrack.FromText( text, wave.Duration );
 		return file;
 	}
-}
-
-internal sealed class Mp3SoundLoader( string fullPath ) : ResourceLoader<SourceGameMount>
-{
-	protected override object Load() => SoundFile.FromMp3( Path, Host.GetFileBytes( fullPath ) );
-}
-
-internal sealed class OggSoundLoader( string fullPath ) : ResourceLoader<SourceGameMount>
-{
-	protected override object Load() => SoundFile.FromOgg( Path, Host.GetFileBytes( fullPath ) );
 }
 
 internal static class SourceSoundEvents

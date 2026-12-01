@@ -120,6 +120,8 @@ public abstract partial class SourceGameMount
 		public BspFormat MapFormat { get; init; } = BspFormat.Default;
 		public readonly List<string> Errors = [];
 		public readonly HashSet<string> FemaleActors = new( StringComparer.OrdinalIgnoreCase );
+		public readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Dictionary<string, string>>> Captions = new();
+		public readonly Dictionary<string, List<SourceFile>> CaptionFiles = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, SourceSurfaceDefinition> Surfaces = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, SourceSoundDefinition> SurfaceSounds = new( StringComparer.OrdinalIgnoreCase );
 		public readonly System.Collections.Concurrent.ConcurrentDictionary<string, Dictionary<string, WeakReference<MdlFile.AnimationFile>>> AnimationFiles = new( StringComparer.OrdinalIgnoreCase );
@@ -138,6 +140,15 @@ public abstract partial class SourceGameMount
 
 		public bool Add( string path, SourceFile file )
 		{
+			// Caption dictionaries overlay tokens, unlike ordinary files: DLC catalogs
+			// contain only their new lines and must not hide the base game's dialogue.
+			if ( (path.StartsWith( "resource/subtitles_", StringComparison.OrdinalIgnoreCase )
+				|| path.StartsWith( "resource/closecaption_", StringComparison.OrdinalIgnoreCase ))
+				&& (path.EndsWith( ".dat", StringComparison.OrdinalIgnoreCase ) || path.EndsWith( ".txt", StringComparison.OrdinalIgnoreCase )) )
+			{
+				if ( !CaptionFiles.TryGetValue( path, out var captions ) ) CaptionFiles[path] = captions = [];
+				captions.Add( file );
+			}
 			if ( path.Equals( "scripts/talker/response_rules.txt", StringComparison.OrdinalIgnoreCase ) )
 				TalkerManifests.Add( file );
 			if ( !Files.TryAdd( path, file ) )

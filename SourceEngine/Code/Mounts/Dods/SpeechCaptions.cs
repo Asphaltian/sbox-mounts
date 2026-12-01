@@ -10,6 +10,7 @@ public sealed partial class Mount
 
 	internal override string SpeechCaption( string path )
 	{
+		if ( base.SpeechCaption( path ) is { } caption ) return caption;
 		if ( !path.StartsWith( "sound/player/", StringComparison.OrdinalIgnoreCase ) ) return null;
 		var german = path.StartsWith( "sound/player/german/ger_", StringComparison.OrdinalIgnoreCase );
 		var key = Path.GetFileNameWithoutExtension( path ).ToLowerInvariant().TrimEnd( VariantDigits );
@@ -28,11 +29,7 @@ public sealed partial class Mount
 			"smoke" => "usesmoke", "tankahead" when !german => "tigerahead",
 			_ => key
 		};
-		var language = Application.LanguageCode switch
-		{
-			"es" => "spanish", "es-419" => "latam", "pt-br" => "brazilian", "zh-cn" => "schinese", "zh-tw" => "tchinese",
-			_ => Sandbox.Localization.Languages.Find( Application.LanguageCode )?.Title.ToLowerInvariant() ?? "english"
-		};
+		var language = CaptionLanguage;
 		var token = $"Voice_subtitle_{key}";
 		return _captions.GetOrAdd( language, ReadCaptions ).GetValueOrDefault( token )
 			?? _captions.GetOrAdd( "english", ReadCaptions ).GetValueOrDefault( token );
