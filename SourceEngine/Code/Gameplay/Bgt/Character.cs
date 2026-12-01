@@ -14,7 +14,8 @@ public sealed class Character : CreatureNpc
 	}
 
 	bool? _hurt;
-	TimeUntil _nextPain, _nextStep;
+	TimeUntil _nextPain;
+	float _stride;
 	bool _left;
 
 	protected override void OnUpdate()
@@ -54,17 +55,29 @@ public sealed class Character : CreatureNpc
 			player.SetPoseParameter( "move_x", local.x / edge );
 			player.SetPoseParameter( "move_y", -local.y / edge );
 		}
-		if ( moving && sequence?.BlendGridSpeeds is { Length: > 0 } )
+		// The center of this 3x3 blend is a standing pose. Each moving cell has its own stride length.
+		if ( moving && sequence?.BlendGrid.Length == 9 && sequence.BlendGridSpeeds.Length == 9 )
 		{
-			var stride = sequence.BlendGridSpeeds.Max();
-			if ( stride > 1 ) rate = Math.Clamp( velocity.WithZ( 0 ).Length / stride, 0.3f, 2.5f );
+			var direction = WorldRotation.Inverse * velocity.WithZ( 0 ).Normal;
+			var cell = ((int)MathF.Round( direction.x ) + 1) * 3 + 1 - (int)MathF.Round( direction.y );
+			var speed = velocity.WithZ( 0 ).Length;
+			var ground = sequence.BlendGridSpeeds[cell];
+			// Some forward runs animate in place and have no extracted root motion.
+			var cycle = player.ClipDuration( sequence.BlendGrid[cell] );
+			if ( ground <= 1 ) ground = sequence.BlendGridSpeeds.Max();
+			if ( ground > 1 ) rate = Math.Clamp( speed / ground, 0.3f, 2.5f );
+			if ( Animation.IsGrounded && cycle > 0 && !Application.IsHeadless )
+			{
+				_stride += Time.Delta * rate / cycle;
+				if ( _stride >= 0.5f )
+				{
+					_stride %= 0.5f;
+					Step( _left = !_left, clip == "Run_BARE_HANDS" );
+				}
+			}
 		}
+		else _stride = 0;
 		player.Play( clip, rate, blend: true );
-		if ( !Application.IsHeadless && moving && Animation.IsGrounded && _nextStep <= 0 )
-		{
-			Step( _left = !_left, clip == "Run_BARE_HANDS" );
-			_nextStep = player.Duration / (2 * Math.Max( rate, 0.1f ));
-		}
 	}
 
 	internal void Step( bool left, bool running )
