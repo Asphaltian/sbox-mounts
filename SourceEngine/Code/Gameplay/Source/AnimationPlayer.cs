@@ -411,12 +411,14 @@ public sealed class AnimationPlayer : IDisposable
 			new() { DefaultFloat = 1, Min = 0, Max = 4 } ) ).ToArray();
 		var aimFrames = targetSkeleton is null && retarget is null && UseBlendGrids && MountContent.Of( _model ) == "hl2dm"
 			? Hl2.CharacterWeaponAim.Frames( _model, _sequences, names ) : null;
-		var poseLayers = (_model.GetData<SourceModelPoseLayerData[]>() ?? []).Where( p => p.Clips.Length >= 2 && p.Clips.Length == p.Positions.Length
+		var poseLayers = (_model.GetData<SourceModelPoseLayerData[]>() ?? []).Where( p => p.Clips.Length >= 2 && p.Clips.Length == (long)p.Positions.Length * (p.SecondAxis?.Positions.Length ?? 1)
 			&& p.Clips.All( HasClip ) ).ToArray();
 		var poseParameters = poseLayers.GroupBy( p => p.Parameter ).ToDictionary( g => g.Key,
 			g => builder.AddControlParameter( $"pose:{g.Key}", GraphBuilder.NodeKind.Float,
 				new() { DefaultFloat = 0, Min = g.SelectMany( p => p.Positions ).Min(), Max = g.SelectMany( p => p.Positions ).Max() } ),
 			StringComparer.OrdinalIgnoreCase );
+		foreach ( var pose in poseLayers )
+			if ( pose.SecondAxis is { } axis ) Parameter( axis );
 		// Only the chosen sequences: checking a blend's clips decodes them.
 		var staticBlends = available.Select( x => _sequences.Get( x.Name ) ).Where( s => s is not null && !string.IsNullOrWhiteSpace( s.BlendParameter ) && s.BlendClips.Length >= 2
 			&& s.BlendClips.Length == s.BlendPositions.Length && s.BlendClips.All( HasClip ) ).ToDictionary( s => s.Name, StringComparer.OrdinalIgnoreCase );
@@ -667,9 +669,10 @@ public sealed class AnimationPlayer : IDisposable
 		}
 		foreach ( var pose in poseLayers )
 		{
-			var blend = builder.BlendSpace( poseParameters[pose.Parameter], looping: false );
-			for ( var i = 0; i < pose.Clips.Length; i++ )
-				blend.Add( pose.Positions[i], builder.Pose( ResolveClip( pose.Clips[i] ), new GraphBuilder.PoseSettings() ) );
+			var x = new SourceModelSequenceData.BlendAxis { Parameter = pose.Parameter, Positions = pose.Positions };
+			var grid = new SourceModelSequenceData { BlendAxes = pose.SecondAxis is { } y ? [x, y] : [x], BlendGrid = pose.Clips };
+			var blend = SourceBlendGrid.Build( builder, grid, axis => poseParameters[axis.Parameter],
+				clip => builder.Pose( ResolveClip( clip ), new GraphBuilder.PoseSettings() ) );
 			layers.AddLayer( blend, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive, IgnoreEvents = true } );
 		}
 		if ( _gestures.Length > 0 )

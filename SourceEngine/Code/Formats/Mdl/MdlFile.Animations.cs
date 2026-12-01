@@ -737,21 +737,23 @@ internal sealed partial class MdlFile
 			var delta = (sequence.Flags & SequenceDelta) != 0;
 			// A delta grid has to be post-multiplied to be an additive clip; a grid of absolute poses always can be.
 			if ( (sequence.Flags & SequenceAutoplay) == 0 || (delta && (sequence.Flags & SequencePost) == 0)
-				|| sequence.GroupSize < 2 || sequence.GroupSize2 != 1 || sequence.NumAutoLayers != 0 )
+				|| sequence.GroupSize < 2 || sequence.NumAutoLayers != 0 )
 				return;
+			ValidateGrid( sequence );
 			var axis = Axis( source, index, 0 );
-			if ( axis is null )
+			var second = Axis( source, index, 1 );
+			if ( axis is null || sequence.GroupSize2 > 1 && second is null )
 				return;
-			for ( var i = 0; i < sequence.GroupSize; i++ )
+			for ( var i = 0; i < sequence.NumBlends; i++ )
 			{
-				var animation = source.Mdl.ReadAnimationDescriptor( source.Data, source.Animation( index, i, 0 ) );
+				var animation = source.Mdl.ReadAnimationDescriptor( source.Data, source.Animation( index, i % sequence.GroupSize, i / sequence.GroupSize ) );
 				if ( animation.NumFrames != 1 || ((animation.Flags & AnimationDelta) != 0) != delta )
 					return;
 			}
-			var clips = Enumerable.Range( 0, sequence.GroupSize ).Select( i => $"__pose/{label}/{i}" ).ToArray();
+			var clips = Enumerable.Range( 0, sequence.NumBlends ).Select( i => $"__pose/{label}/{i}" ).ToArray();
 			if ( clips.Any( names.Contains ) )
 				return;
-			var layer = new SourceModelPoseLayerData { Name = label, Parameter = axis.Parameter, Positions = axis.Positions, Clips = clips };
+			var layer = new SourceModelPoseLayerData { Name = label, Parameter = axis.Parameter, Positions = axis.Positions, SecondAxis = second, Clips = clips };
 			for ( var i = 0; i < clips.Length; i++ )
 			{
 				var cell = i;
@@ -768,7 +770,8 @@ internal sealed partial class MdlFile
 			var neutral = buffers.Layer( 0 );
 			var sample = buffers.Layer( 1 );
 			CalcPose( neutral, buffers, source, index, 0, null, NoParameters );
-			CalcPose( sample, buffers, source, index, 0, (cell, 0), NoParameters );
+			var width = source.Sequences[index].GroupSize;
+			CalcPose( sample, buffers, source, index, 0, (cell % width, cell / width), NoParameters );
 			var frame = new Transform[bind.Length];
 			for ( var bone = 0; bone < frame.Length; bone++ )
 			{

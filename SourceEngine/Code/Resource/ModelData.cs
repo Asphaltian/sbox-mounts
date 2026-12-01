@@ -368,6 +368,7 @@ public sealed class SourceModelPoseLayerData
 	public string Parameter { get; set; }
 	/// <summary>Parameter values corresponding to the clips, in their authored units.</summary>
 	public float[] Positions { get; set; } = [];
+	public SourceModelSequenceData.BlendAxis SecondAxis { get; set; }
 	/// <summary>Additive clips relative to the neutral pose already baked into the base animations.</summary>
 	public string[] Clips { get; set; } = [];
 }
