@@ -10,8 +10,6 @@ internal static partial class VoiceCaptions
 		"alreadyasked" => ("Didn't you already ask me that?", 1.177f),
 		"ambush" => ("I smell an ambush. We'd better be careful.", 2.425f),
 		"ba_another" => ("Ha ha, I got another one.", 1.544f),
-		"ba_attack1" => ("Braised!", 0.786f),
-		"ba_attack2" => ("Bang", 0.527f),
 		"ba_bring" => ("Bring it on!", 0.988f),
 		"ba_buttugly" => ("That's one less horror in the world.", 2.091f),
 		"ba_close" => ("Whoa, that was close.", 1.669f),
