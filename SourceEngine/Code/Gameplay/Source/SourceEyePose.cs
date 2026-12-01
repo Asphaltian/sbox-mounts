@@ -8,6 +8,8 @@ public sealed class SourceEyePose : Component, Component.ExecuteInEditor
 	[Property] public float Yaw { get; set; }
 	[Property] public bool UseWorldTarget { get; set; }
 	[Property] public Vector3 WorldTarget { get; set; }
+	/// <summary>Gaze target relative to the eyes attachment, including the distance at which both eyes converge.</summary>
+	[Property] public Vector3 LocalTarget { get; set; } = Vector3.Forward * 128;
 
 	Model _model;
 	SkinnedModelRenderer _renderer;
@@ -24,7 +26,7 @@ public sealed class SourceEyePose : Component, Component.ExecuteInEditor
 			_projection = _model?.GetData<ModelFlexRules>() is { Eyes.Length: > 0 } rules
 				? new( renderer, rules ) : null;
 		}
-		_projection?.Update( UseWorldTarget ? WorldTarget : null, Pitch, Yaw );
+		_projection?.Update( UseWorldTarget ? WorldTarget : null, Pitch, Yaw, LocalTarget );
 	}
 
 	protected override void OnDisabled()

@@ -9,11 +9,11 @@ internal sealed class ModelEyeProjection( SkinnedModelRenderer _renderer, ModelF
 	Vector4[] _eyeAxes;
 	internal Vector2[] LidAxes { get; private set; }
 
-	internal bool Update( Vector3? lookTarget, float pitch, float yaw )
+	internal bool Update( Vector3? lookTarget, float pitch, float yaw, Vector3? localTarget = null )
 	{
 		var eyes = _rules.Eyes;
 		if ( eyes.Length == 0 || _renderer.GetAttachment( "eyes" ) is not { } attachment ) return false;
-		var local = lookTarget.HasValue ? attachment.PointToLocal( lookTarget.Value ) : Vector3.Forward * 128;
+		var local = lookTarget.HasValue ? attachment.PointToLocal( lookTarget.Value ) : localTarget ?? Vector3.Forward * 128;
 		local.x = MathF.Max( local.x, 6 );
 		float distance = local.Length;
 		local /= distance;
