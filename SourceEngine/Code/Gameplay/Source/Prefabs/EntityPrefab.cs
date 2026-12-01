@@ -34,6 +34,8 @@ internal sealed class EntityPrefab( GameObject root, SourceGameMount mount, Enti
 					p.Model.FallbackModelPath = worldModel;
 				}
 				WeaponSetup.ApplyInventoryData( weapon, script );
+				if ( p.Mount.WeaponHoldName( name, script ) is { } hold )
+					weapon.HoldGraph = Sandbox.Animation.Graph.Load( $"mount://{game}/animations/holds/{hold}.ag" );
 			}
 		};
 		yield return new( game, EntityKind.ViewModel, view, null, null, null )

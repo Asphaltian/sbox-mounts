@@ -118,6 +118,8 @@ public abstract partial class SourceGameMount
 
 	protected virtual string WeaponScriptPrefix => "scripts/weapon_";
 
+	internal virtual string WeaponHoldName( string name, SourceModelWeaponData script ) => null;
+
 	internal string WeaponScriptClass( string name )
 	{
 		var prefix = Path.GetFileName( WeaponScriptPrefix );

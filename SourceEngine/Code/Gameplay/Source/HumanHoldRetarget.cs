@@ -9,10 +9,11 @@ internal sealed class HumanHoldRetarget
 	readonly Skeleton _human;
 	readonly int[] _sourceBones;
 	readonly int _sourcePelvis;
+	readonly int _weaponBone;
 	readonly int[] _armChild;
 	readonly Rotation _humanToSourceBind;
 
-	internal HumanHoldRetarget( Skeleton source, Skeleton human )
+	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone = null )
 	{
 		_source = source;
 		_human = human;
@@ -38,6 +39,7 @@ internal sealed class HumanHoldRetarget
 		}
 
 		var indices = source.Bones.ToDictionary( bone => bone.Name, bone => bone.Index );
+		_weaponBone = weaponBone is null ? -1 : indices[weaponBone];
 		_sourcePelvis = indices["ValveBiped.Bip01_Pelvis"];
 		_sourceBones = human.Bones.Select( bone => pairs.TryGetValue( bone.Name, out var name )
 			&& indices.TryGetValue( $"ValveBiped.Bip01_{name}", out var index ) ? index : -1 ).ToArray();
@@ -123,10 +125,16 @@ internal sealed class HumanHoldRetarget
 				}
 				if ( bone.Index == hold.Index )
 				{
-					// The world model mounts its authored ValveBiped wrist on the hold frame.
+					// Wrist-mounted world models use the opposite roll axis.
 					// Carry that frame with the source wrist while keeping the human wrist as its pivot.
 					var rotation = sourcePose[_sourceBones[wrist.Index]].Rotation * Rotation.FromRoll( 180 );
 					var grip = new Transform( parent.Position - rotation * wristInHold, rotation );
+					if ( _weaponBone >= 0 )
+					{
+						// Bone-merged weapons follow the animated weapon bone relative to the wrist.
+						var anchor = sourcePose[_weaponBone];
+						grip = anchor.WithPosition( parent.Position + anchor.Position - sourcePose[_sourceBones[wrist.Index]].Position );
+					}
 					local = parent.ToLocal( grip );
 				}
 				frame[bone.Index] = local;

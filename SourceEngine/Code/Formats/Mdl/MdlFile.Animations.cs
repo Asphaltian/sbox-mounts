@@ -6,6 +6,8 @@ namespace Source1;
 
 internal sealed partial class MdlFile
 {
+	internal delegate BakedClip BakeSequenceStack( string[] layers, Dictionary<string, float> parameters, int frames );
+
 	internal readonly record struct BakedClip( Transform[][] Frames, Dictionary<string, float[]> Releases = null, Dictionary<string, float[][]> Ground = null );
 
 	/// <summary>
@@ -21,7 +23,7 @@ internal sealed partial class MdlFile
 	/// <paramref name="BoneMasks"/> holds the distinct sequence weight lists by bone, in that same order.
 	/// </summary>
 	internal sealed record ImportedAnimations( IReadOnlyList<ImportedAnimation> Clips, SourceModelPoseParameterData[] PoseParameters,
-		IReadOnlyList<(string Name, float[] Weights)> BoneMasks, IReadOnlyList<(string Name, int Parent)> IkBones, string[] IkEndBones, string[] GroundBones )
+		IReadOnlyList<(string Name, float[] Weights)> BoneMasks, IReadOnlyList<(string Name, int Parent)> IkBones, string[] IkEndBones, string[] GroundBones, BakeSequenceStack BakeStack = null )
 	{
 		/// <summary>
 		/// The sequence data to store on the model. Every read of it parses the stored form,
@@ -525,7 +527,7 @@ internal sealed partial class MdlFile
 			var masks = boneMasks.Select( ( mask, i ) => ($"weights/{i}", (float[])[.. mask.Weights, .. targetNames.Select( t => mask.Targets.Contains( t ) ? 1f : 0f )]) ).ToArray();
 			if ( master.IsRespawn ) BorrowDirectionEvents( result.Select( x => x.Metadata ).Where( x => x is not null ).ToArray() );
 			return new( result.Select( Guarded ).ToArray(), parameters, masks, helpers,
-				chains.Where( x => x.End >= 0 ).Select( x => master._boneNames[x.End] ).Distinct( StringComparer.OrdinalIgnoreCase ).ToArray(), groundBones );
+				chains.Where( x => x.End >= 0 ).Select( x => master._boneNames[x.End] ).Distinct( StringComparer.OrdinalIgnoreCase ).ToArray(), groundBones, BakeStack );
 		}
 
 		// A bake's decoded animations are let go once it's done, so idle workers don't hold on to them.
@@ -1013,10 +1015,19 @@ internal sealed partial class MdlFile
 		// them in as well would apply them twice, and a layer ramping in would drag the bind pose along.
 		// So the first non-delta sequence to weight a bone poses it fully, whatever its weight at that moment;
 		// later ones blend over it by their weights.
-		private BakedClip Bake( AnimationSource source, int index, int frameCount, (int X, int Y)? cell, Dictionary<string, float> parameters, bool masked = false, bool solveIk = true, HashSet<(AnimationSource, int)> omit = null )
+		// Evaluate the same sequence stack as the source character before changing skeletons.
+		private BakedClip BakeStack( string[] layers, Dictionary<string, float> parameters, int frames )
+		{
+			var stack = layers.Select( name => sequences[sequenceSlots[name]] ).ToArray();
+			var last = stack[^1];
+			try { return Bake( last.Source, last.Index, frames, null, parameters, underlying: stack[..^1] ); }
+			finally { bakeFrames?.Clear(); }
+		}
+
+		private BakedClip Bake( AnimationSource source, int index, int frameCount, (int X, int Y)? cell, Dictionary<string, float> parameters, bool masked = false, bool solveIk = true, HashSet<(AnimationSource, int)> omit = null, (AnimationSource Source, int Index, string Name)[] underlying = null )
 		{
 			decoded.Clear();
-			var delta = (source.Sequences[index].Flags & SequenceDelta) != 0;
+			var delta = underlying is null && (source.Sequences[index].Flags & SequenceDelta) != 0;
 			var buffers = new PoseBuffers( bind.Length );
 			var frames = new Transform[frameCount][];
 			// Appending IK targets or ground contacts copies the pose into the output frame.
@@ -1038,6 +1049,9 @@ internal sealed partial class MdlFile
 					foreach ( var rules in ik )
 						rules.Clear();
 
+				if ( underlying is not null )
+					foreach ( var layer in underlying )
+						Accumulate( pose, buffers, layer.Source, layer.Index, 0, 1, 0, null, parameters, ik: ik );
 				Accumulate( pose, buffers, source, index, cycle, 1, 0, cell, parameters, covered, ik, omit: omit );
 				if ( !delta )
 				{

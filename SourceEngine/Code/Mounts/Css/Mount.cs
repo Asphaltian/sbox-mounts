@@ -13,6 +13,8 @@ public sealed class Mount : SourceGameMount
 	internal override IEnumerable<string> PlayerStartClasses => ["info_player_logo"];
 	public override string Ident => "css";
 
+	internal override string WeaponHoldName( string name, SourceModelWeaponData script ) => script?.PlayerAnimationExtension?.ToLowerInvariant();
+
 	public override string Title => "Counter-Strike: Source";
 	public override long AppId => 240;
 	protected internal override bool UseDrawSequenceDuration => true;

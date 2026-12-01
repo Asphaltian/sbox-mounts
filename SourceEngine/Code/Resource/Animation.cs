@@ -17,6 +17,7 @@ internal sealed class SourceAnimations
 	public (string Name, string Parent, Transform Local)[] Bones { get; }
 	public IReadOnlyList<(string Name, float[] Weights)> Masks { get; }
 	public string[] GroundBones { get; }
+	public MdlFile.BakeSequenceStack BakeStack { get; }
 	public string[] IkEndBones { get; }
 	public Dictionary<string, MdlFile.ImportedAnimation> Clips { get; } = new( StringComparer.OrdinalIgnoreCase );
 
@@ -46,8 +47,9 @@ internal sealed class SourceAnimations
 	public MdlFile.BakedClip? TakeBaked( string name ) => _baked.TryRemove( name, out var baked ) ? baked : null;
 
 	public SourceAnimations( (string Name, string Parent, Transform Local)[] bones, IReadOnlyList<(string Name, float[] Weights)> masks,
-		IReadOnlyList<MdlFile.ImportedAnimation> clips, string[] ikEndBones, string[] groundBones )
+		IReadOnlyList<MdlFile.ImportedAnimation> clips, string[] ikEndBones, string[] groundBones, MdlFile.BakeSequenceStack bakeStack )
 	{
+		BakeStack = bakeStack;
 		Bones = bones;
 		HasModelSpaceTargets = bones.Any( b => b.Parent == ModelSpace );
 		Masks = masks;
@@ -141,22 +143,28 @@ internal sealed class ClipLoader( string name ) : ResourceLoader<SourceGameMount
 		if ( baked.Frames is not { Length: > 0 } )
 			return null;
 
+		return BuildClip( skeleton, animations, baked, clip.FrameRate, clip.Delta, Path );
+	}
+
+	internal static Sandbox.Animation.Clip BuildClip( Sandbox.Animation.Skeleton skeleton, SourceAnimations animations,
+		MdlFile.BakedClip baked, float rate, bool additive, string path = null )
+	{
 		var builder = Sandbox.Animation.Clip.Builder;
 		builder.Skeleton = skeleton;
-		builder.FrameRate = clip.FrameRate;
-		builder.IsAdditive = clip.Delta;
+		builder.FrameRate = rate;
+		builder.IsAdditive = additive;
 
 		var bones = skeleton.Bones;
 		var pose = new Transform[bones.Count];
 		var offset = animations.HasModelSpaceTargets ? 1 : 0;
-		if ( offset > 0 ) pose[0] = clip.Delta ? Transform.Zero.WithScale( 0 ) : Transform.Zero;
+		if ( offset > 0 ) pose[0] = additive ? Transform.Zero.WithScale( 0 ) : Transform.Zero;
 		foreach ( var frame in baked.Frames )
 		{
 			for ( var bone = offset; bone < pose.Length; bone++ )
 			{
-				var local = bone - offset < frame.Length ? frame[bone - offset] : clip.Delta ? Transform.Zero : bones[bone].LocalTransform;
+				var local = bone - offset < frame.Length ? frame[bone - offset] : additive ? Transform.Zero : bones[bone].LocalTransform;
 				// An additive clip stores scale as its difference from one.
-				pose[bone] = clip.Delta ? local.WithScale( local.Scale.x - 1 ) : local;
+				pose[bone] = additive ? local.WithScale( local.Scale.x - 1 ) : local;
 			}
 
 			builder.AddFrame( pose );
@@ -170,6 +178,6 @@ internal sealed class ClipLoader( string name ) : ResourceLoader<SourceGameMount
 				for ( var i = 0; i < tracks.Length; i++ )
 					builder.AddFloatChannelTrack( GroundFoot.Set( foot ), GroundFoot.Channel( foot, GroundFoot.Channels[i] ), tracks[i] );
 
-		return builder.Create( Path );
+		return builder.Create( path );
 	}
 }
