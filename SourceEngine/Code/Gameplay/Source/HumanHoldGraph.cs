@@ -4,8 +4,13 @@ namespace Source1;
 
 internal static class HumanHoldGraph
 {
+	// The human graph uses attack variants 0 and 1 for its two fists.
+	internal const float AlternateAttackVariant = 2f;
+
+	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
+
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? sighted = null, (string Idle, string Moving)? alternateAttack = null )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
@@ -18,7 +23,13 @@ internal static class HumanHoldGraph
 		var reload = builder.BoolParameter( "b_reload" );
 		var duck = builder.FloatParameter( "duck", 0, 1 );
 		var yaw = builder.FloatParameter( "aim_body_yaw", -180, 180 );
-		var pitch = builder.FloatParameter( "aim_body_pitch", -90, 90 );
+		var holdPose = actions is { Length: > 0 } || sighted.HasValue ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
+		var attackVariant = alternateAttack is not null ? builder.FloatParameter( "holdtype_attack", 0, 8 ) : default;
+		var hasMovingAttack = alternateAttack?.Moving is not null;
+		var moveX = hasMovingAttack ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
+		var moveY = hasMovingAttack ? builder.FloatParameter( "move_y", -1000, 1000 ) : default;
+		var grounded = hasMovingAttack ? builder.BoolParameter( "b_grounded" ) : default;
+		var pitch = parentPitch ? builder.Constant( 0f ) : builder.FloatParameter( "aim_body_pitch", -90, 90 );
 		var gridPitch = invertAim ? builder.Negate( pitch ) : pitch;
 		var gridYaw = invertAim ? builder.Negate( yaw ) : yaw;
 		var machine = builder.StateMachine();
@@ -71,6 +82,8 @@ internal static class HumanHoldGraph
 
 		var standing = Hold( idleName );
 		var pose = clips.ContainsKey( crouch ) ? builder.Blend( standing, Hold( crouch ), duck ) : standing;
+		if ( sighted is { } sights && clips.ContainsKey( sights.Standing ) && clips.ContainsKey( sights.Crouching ) )
+			pose = builder.Blend( pose, builder.Blend( Hold( sights.Standing ), Hold( sights.Crouching ), duck ), holdPose );
 		if ( aimed )
 		{
 			// Express the standing weapon's forward direction in the animated hold frame.
@@ -103,16 +116,55 @@ internal static class HumanHoldGraph
 			return state;
 		}
 
-		var firing = Gesture( shot, crouchShot, attack );
-		var loading = Gesture( load, crouchLoad, reload );
-		if ( firing != off && loading != off )
+		var secondary = alternateAttack is null ? default : builder.Compare( attackVariant, GraphBuilder.FloatComparison.NearEqual, AlternateAttackVariant, 0.01f );
+		var primary = alternateAttack is null ? attack : builder.And( attack, builder.Not( secondary ) );
+		var gestures = new List<(GraphBuilder.StateMachineBuilder.State State, GraphBuilder.Node Trigger)>
 		{
-			machine.AddTransition( firing, loading, reload, fade );
-			machine.AddTransition( loading, firing, attack, fade );
+			(Gesture( shot, crouchShot, primary ), primary),
+			(Gesture( load, crouchLoad, reload ), reload)
+		};
+		if ( alternateAttack is { } variant )
+		{
+			var alternate = builder.And( attack, secondary );
+			if ( hasMovingAttack )
+			{
+				var speed = builder.VectorInfo( builder.VectorCreate( moveX, moveY ), GraphBuilder.VectorComponent.Length );
+				var moving = builder.Or( builder.Not( grounded ), builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f ),
+					builder.Compare( speed, GraphBuilder.FloatComparison.GreaterThan, 0.5f ) );
+				var inMotion = builder.And( alternate, moving );
+				gestures.Add( (Gesture( variant.Moving, null, inMotion ), inMotion) );
+				alternate = builder.And( alternate, builder.Not( moving ) );
+			}
+			gestures.Add( (Gesture( variant.Idle, null, alternate ), alternate) );
 		}
+		foreach ( var from in gestures )
+			foreach ( var to in gestures )
+				if ( from.State != off && to.State != off && from.State != to.State )
+					machine.AddTransition( from.State, to.State, to.Trigger, fade );
 		// Blend gestures within the hold so their transitions leave the player's locomotion mask intact.
 		var layers = builder.Layers( pose ).AddLayer( machine, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive } );
-		var grip = builder.TwoBoneIK( layers, "hand_L", builder.BoneTarget( "hand_L_to_R_ikrule" ),
+		GraphBuilder.Node result = layers;
+		if ( actions is { Length: > 0 } )
+		{
+			var use = builder.StateMachine();
+			var holding = use.AddState( layers );
+			foreach ( var action in actions )
+			{
+				if ( !clips.TryGetValue( action.Standing, out var stand ) ) continue;
+				var active = builder.Compare( holdPose, GraphBuilder.FloatComparison.NearEqual, action.Pose, 0.01f );
+				GraphBuilder.Node Sample( Clip clip, string name ) => builder.Clip( retarget.BakePose( clip, addEvents: b => action.AddEvents?.Invoke( b, clip, name ) ), new()
+				{
+					Looping = false, SampleRootMotion = false, Speed = clip.Duration / action.Duration
+				} );
+				var playing = Sample( stand, action.Standing );
+				if ( clips.TryGetValue( action.Crouching, out var low ) ) playing = builder.Blend( playing, Sample( low, action.Crouching ), duck );
+				var state = use.AddState( playing );
+				use.AddTransition( holding, state, active, fade );
+				use.AddTransition( state, holding, builder.Not( active ), fade );
+			}
+			result = use;
+		}
+		var grip = builder.TwoBoneIK( result, "hand_L", builder.BoneTarget( "hand_L_to_R_ikrule" ),
 			new() { WorldSpace = false, BlendTime = 0 } );
 		return builder.Create( grip );
 	}

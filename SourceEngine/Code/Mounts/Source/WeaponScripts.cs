@@ -19,20 +19,21 @@ public abstract partial class SourceGameMount
 				var bytes = new byte[checked((int)stream.Length)];
 				stream.ReadExactly( bytes );
 				var root = WeaponScript.Parse( WeaponScript.Decode( bytes, entry.Key, WeaponScriptKey ), entry.Key );
-				var data = ReadWeaponScript( root, entry.Key, skill );
-				if ( data is null ) continue;
-				data.Icon = MountWeaponIcon( context, files, entry.Key, SourceHudTexture.Read( root, "weapon" ) ?? SourceHudTexture.Read( root, "weapon_s" ), hudFonts )
-					?? MountScriptIcon( context, entry.Key, root );
-				if ( data.Icon is null && WeaponIconFile( data.ClassName ) is { } icon && files.Files.ContainsKey( icon ) )
-					data.Icon = $"mount://{Ident}/{icon}.vtex";
-				data.PrimaryAmmoResource = AmmoResource( context, data.PrimaryAmmo );
-				data.SecondaryAmmoResource = AmmoResource( context, data.SecondaryAmmo );
-				RegisterWeaponSounds( context, data, entry.Key, waveEvents );
-				context.Add( ResourceType.Text, entry.Key + ".json", new WeaponScriptLoader( data ) );
-				foreach ( var model in new[] { data.ViewModel, data.WorldModel }.Where( x => x is not null ).Distinct() )
+				foreach ( var (path, hud, data) in WeaponDefinitions( root, entry.Key, skill ) )
 				{
-					if ( !files.Weapons.TryGetValue( model, out var definitions ) ) files.Weapons.Add( model, definitions = [] );
-					definitions.Add( data );
+					data.Icon = MountWeaponIcon( context, files, path, SourceHudTexture.Read( root, hud ) ?? SourceHudTexture.Read( root, hud + "_s" ), hudFonts )
+						?? MountScriptIcon( context, path, root );
+					if ( data.Icon is null && WeaponIconFile( data.ClassName ) is { } icon && files.Files.ContainsKey( icon ) )
+						data.Icon = $"mount://{Ident}/{icon}.vtex";
+					data.PrimaryAmmoResource = AmmoResource( context, data.PrimaryAmmo );
+					data.SecondaryAmmoResource = AmmoResource( context, data.SecondaryAmmo );
+					RegisterWeaponSounds( context, data, entry.Key, waveEvents );
+					context.Add( ResourceType.Text, path + ".json", new WeaponScriptLoader( data ) );
+					foreach ( var model in new[] { data.ViewModel, data.WorldModel }.Where( x => x is not null ).Distinct() )
+					{
+						if ( !files.Weapons.TryGetValue( model, out var definitions ) ) files.Weapons.Add( model, definitions = [] );
+						definitions.Add( data );
+					}
 				}
 			}
 			catch ( Exception e ) when ( e is IOException or InvalidDataException or NotSupportedException )
@@ -105,6 +106,11 @@ public abstract partial class SourceGameMount
 
 	/// <summary>Reads one weapon script's <c>WeaponData</c> block. Titanfall 2's scripts use their own keys.</summary>
 	private protected virtual SourceModelWeaponData ReadWeaponScript( VmtNode root, string path, SkillConfig skill ) => WeaponScript.Read( root, path, skill, this );
+
+	private protected virtual IEnumerable<(string Path, string Hud, SourceModelWeaponData Data)> WeaponDefinitions( VmtNode root, string path, SkillConfig skill )
+	{
+		if ( ReadWeaponScript( root, path, skill ) is { } data ) yield return (path, "weapon", data);
+	}
 
 	internal virtual void ApplyWeaponDefaults( BaseCombatWeapon weapon, WeaponSetup setup, string worldModel ) { }
 

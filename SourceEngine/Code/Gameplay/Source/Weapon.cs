@@ -17,12 +17,20 @@ public abstract class Weapon : BaseCombatWeapon
 
 	WeaponSetup _setup;
 	protected SourceGameMount ContentMount => Sandbox.Mounting.Directory.Get( MountContent.OfWeapon( this ) ) as SourceGameMount;
+	internal void PlayBodyAttack( float variant )
+	{
+		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_attack", variant );
+		PostWeaponEvent( WeaponEvents.Attack );
+	}
+
 	internal void DelayPrimaryFire( float delay )
 	{
 		if ( NextPrimaryFire < delay ) SetNextPrimaryFire( delay );
 	}
 
 	internal WeaponSetup Setup => _setup ??= new();
+
+	internal void ResetWeaponSetup() => _setup = null;
 
 	/// <summary>What a mounted weapon's attack2 does. One data-driven choice instead of a flag per behaviour.</summary>
 	public enum SecondaryFires
@@ -87,7 +95,8 @@ public abstract class Weapon : BaseCombatWeapon
 		if ( !slots.IsConnected( "hold_pose" ) )
 		{
 			slots.Connect( "hold_pose", HoldGraph );
-			body.Animation.Parameters.TrySet( "hold_pose_pitch_weight", 0f );
+			// A hold that reads pitch applies it itself. Other holds use the human graph's pitch layer.
+			body.Animation.Parameters.TrySet( "hold_pose_pitch_weight", HoldGraph.Parameters.Any( p => p.Name == "aim_body_pitch" ) ? 0f : 1f );
 			_holdBody = body;
 		}
 		// The external hold supplies the weapon stance. A second stance rotates the pelvis beneath it.
@@ -106,7 +115,7 @@ public abstract class Weapon : BaseCombatWeapon
 		base.OnDisabled();
 	}
 
-	void ReleaseHold()
+	protected void ReleaseHold()
 	{
 		if ( _holdBody.IsValid() && _holdBody.Animation.ExternalGraphs.IsConnected( "hold_pose" ) )
 		{

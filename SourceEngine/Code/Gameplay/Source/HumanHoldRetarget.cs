@@ -88,7 +88,7 @@ internal sealed class HumanHoldRetarget
 		}
 	}
 
-	internal Clip BakePose( Clip clip, Clip idle = null, Clip relativeTo = null )
+	internal Clip BakePose( Clip clip, Clip idle = null, Clip relativeTo = null, System.Action<ClipBuilder> addEvents = null )
 	{
 		var builder = new ClipBuilder { Skeleton = _human, IsAdditive = relativeTo is not null };
 		if ( clip.FrameCount > 1 ) builder.FrameRate = clip.FrameRate;
@@ -178,6 +178,7 @@ internal sealed class HumanHoldRetarget
 			}
 			builder.AddFrame( frame );
 		}
+		addEvents?.Invoke( builder );
 		return builder.Create();
 	}
 }

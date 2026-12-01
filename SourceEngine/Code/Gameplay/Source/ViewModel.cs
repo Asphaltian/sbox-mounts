@@ -6,7 +6,7 @@ namespace Source1;
 [Title( "Source View Model" )]
 [Category( "Source 1" )]
 [Alias( "Source1.SourceViewModel", "SourceViewModel" )]
-public sealed class ViewModel : BaseWeaponModel
+public class ViewModel : BaseWeaponModel
 {
 	/// <summary>The console variable a game sets to draw its own arms, see <see cref="Hands"/>.</summary>
 	public const string HandsVariable = "source1_viewmodel_hands";
@@ -32,6 +32,8 @@ public sealed class ViewModel : BaseWeaponModel
 	[Property] public float DrawPlaybackRate { get; set; } = 1;
 	[Property] public string Fire { get; set; } = "fire01";
 	[Property] public string AdditionalActivityPrefix { get; set; }
+	/// <summary>Weapon family appended to viewmodel activities, such as _SMG in Left 4 Dead.</summary>
+	[Property] public string ActivitySuffix { get; set; }
 	[Property] public string LastShot { get; set; }
 	[Property] public int[] RecoilStages { get; set; } = [1, 2, 3];
 	[Property] public bool ResetRecoilOnRelease { get; set; }
@@ -94,6 +96,8 @@ public sealed class ViewModel : BaseWeaponModel
 	string DrawClip => (_weapon as Weapon)?.SelectDrawClip()
 		?? (_clips.EmptyDraw is { } draw && _weapon is (Weapon { UseEmptyIdle: true } or { UsesPrimaryClip: true, Clip1: 0 }) ? draw : _clips.Draw);
 	bool _reloading;
+	bool _reloadFromEmptyTube;
+	(string Start, string Insert, string End) ReloadStages => _reloadFromEmptyTube ? _clips.EmptyTube : (_clips.Reload, _clips.ReloadInsert, _clips.ReloadEnd);
 	bool _pumpAfterShot;
 	Model _configuredModel;
 	string _configuredHands;
@@ -126,6 +130,8 @@ public sealed class ViewModel : BaseWeaponModel
 	string _flashType;
 	string _mount;
 	SourceGameMount _sourceMount;
+
+	protected virtual bool UsesIdleGrid( SourceModelSequenceData idle ) => false;
 
 	void ConfigureSequences()
 	{
@@ -197,7 +203,7 @@ public sealed class ViewModel : BaseWeaponModel
 		_animation?.Dispose();
 		var deltaBase = lookup.FindActivity( "ACT_VM_ADS_IN" );
 		// Titanfall's viewmodels blend their idles and shots by ads_blend and their draws and reloads' run_layer by velocity.
-		_animation = new() { DeltaBase = deltaBase, DeltaBaseCrouch = lookup.FindActivity( "ACT_VM_ADS_IN", Crouch ), UseBlendGrids = deltaBase is not null, UseDeltaGrids = deltaBase is not null };
+		_animation = new() { DeltaBase = deltaBase, DeltaBaseCrouch = lookup.FindActivity( "ACT_VM_ADS_IN", Crouch ), UseBlendGrids = deltaBase is not null || UsesIdleGrid( lookup.Get( _clips.Idle ) ), UseDeltaGrids = deltaBase is not null };
 		_animation.EventFired += OnSequenceEvent;
 		Renderer.RenderOptions.Overlay = true;
 		UpdateHands();
@@ -206,6 +212,7 @@ public sealed class ViewModel : BaseWeaponModel
 	static (string Name, bool Loop)[] Choices( WeaponClips clips ) => [(clips.Idle, true), (clips.EmptyIdle, true), (clips.Draw, false), (clips.EmptyDraw, false), (clips.Fire, false),
 		(clips.SecondaryFire, false), (clips.DryFire, false), (clips.LastShot, false), (clips.LastShotLeft, false), (clips.Reload, false), (clips.EmptyReload, false), (clips.ReloadInsert, false),
 		(clips.ReloadEnd, false), (clips.Pump, false), (clips.Bolt, false), (clips.ThrowWindup, false), (clips.LowWindup, false), (clips.Lob.Clip, false), (clips.SecondaryWindup, false),
+		(clips.EmptyTube.Start, false), (clips.EmptyTube.Insert, false), (clips.EmptyTube.End, false), (clips.EmptyTubeReady, false),
 		(clips.AttachSilencer, false), (clips.DetachSilencer, false), .. clips.BeltIdle.Select( name => (name, true) ), .. clips.BeltFire.Select( name => (name, false) ), .. clips.Recoil.Select( name => (name, false) )];
 
 	/// <summary>Silenced weapons play their *_SILENCED clips.</summary>
@@ -229,9 +236,9 @@ public sealed class ViewModel : BaseWeaponModel
 		(_weapon as Weapon)?.OnViewModelSequenceEvent( this, e );
 		if ( e.Name == "AE_MUZZLEFLASH" )
 		{
-			// Options are "<weapon type> <attachment name>".
+			// The event takes a weapon type and attachment name, or a one-based muzzle index.
 			var attachment = e.Options?.Split( ' ', StringSplitOptions.RemoveEmptyEntries ).ElementAtOrDefault( 1 );
-			MuzzleFlash( attachment is null ? null : Renderer.GetAttachmentObject( attachment ), WeaponEffects.FlashType( e.Options ) );
+			MuzzleFlash( attachment is null ? EventAttachment( e.Options ) : Renderer.GetAttachmentObject( attachment ), WeaponEffects.FlashType( e.Options ) );
 		}
 		// CL_EVENT_MUZZLEFLASH0-3 imply attachments 1-4. Counter-Strike's option numbers its attachment instead.
 		else if ( AnimEvents.IsMuzzleFlash( e.Id ) )
@@ -437,13 +444,13 @@ public sealed class ViewModel : BaseWeaponModel
 				rate = ReloadPlaybackRate;
 			else
 			{
-				var duration = name == _clips.Reload && _clips.Incremental ? weapon.ReloadStartTime : weapon.ReloadTime;
+				var duration = name == ReloadStages.Start && _clips.Incremental ? weapon.ReloadStartTime : weapon.ReloadTime;
 				rate = duration > 0 ? clip.Duration / duration : 1;
 			}
 		}
 		if ( name == _sprintClip && SprintCycleTime > 0 && Renderer.Model.AnimationClips().TryGetValue( played, out var sprint ) )
 			rate = sprint.Duration / SprintCycleTime;
-		if ( name == _clips.ReloadEnd && ReloadPlaybackRate > 0 ) rate = ReloadPlaybackRate;
+		if ( name == ReloadStages.End && ReloadPlaybackRate > 0 ) rate = ReloadPlaybackRate;
 		_animation.Play( played, rate * ((_weapon as Weapon)?.ThrowClipRate( name ) ?? 1), restart, blend );
 		if ( name == _clips.Pump ) Sounds.PlayWeaponSound( weapon, "special1" );
 		_pending = null;
@@ -791,6 +798,8 @@ public sealed class ViewModel : BaseWeaponModel
 		ResetBurst();
 		_reloadFinish = null;
 		_reloading = true;
+		// Keep the initially selected tube reload through the last shell, after Clip1 has changed.
+		_reloadFromEmptyTube = _weapon is { UsesPrimaryClip: true, Clip1: 0 } && _clips.EmptyTube is ({ }, { }, { });
 		// A queued shell reload uses the pump as its opening animation.
 		if ( _weapon is BulletWeapon { ReloadingDuringPump: true } )
 		{
@@ -799,16 +808,20 @@ public sealed class ViewModel : BaseWeaponModel
 		}
 		_pumpAfterShot = false;
 		var reload = (_weapon as Weapon)?.SelectReloadClip()
-			?? (_weapon is { UsesPrimaryClip: true, Clip1: 0 } ? _clips.EmptyReload ?? _clips.Reload : _clips.Reload);
+			?? (_weapon is { UsesPrimaryClip: true, Clip1: 0 } ? _clips.EmptyReload ?? ReloadStages.Start : ReloadStages.Start);
 		Play( reload );
 		if ( !_clips.Incremental ) PlayReloadSound( reload );
 	}
 
+	// Some shotguns credit each shell at the end of its animation.
+	protected virtual bool InsertEndsWithAmmo => false;
+
 	public override void OnIncrementalReload()
 	{
 		if ( _clips is null ) return;
-		if ( _weapon is BulletWeapon { AutomaticPump: false } manual && (manual.Clip1 >= manual.PrimaryClipSize || manual.Ammo1 == 0) ) return;
-		var insert = _clips.ReloadInsert ?? _clips.Reload;
+		if ( (InsertEndsWithAmmo || _weapon is BulletWeapon { AutomaticPump: false })
+			&& (_weapon.Clip1 >= _weapon.PrimaryClipSize || _weapon.Ammo1 == 0) ) return;
+		var insert = ReloadStages.Insert ?? ReloadStages.Start;
 		Play( insert );
 		PlayReloadSound( insert );
 	}
@@ -830,21 +843,24 @@ public sealed class ViewModel : BaseWeaponModel
 		}
 		// Ammo replication can finish on the same frame as the last shell insert.
 		// Let that insert complete before lowering the reload hand.
-		if ( _clips.Incremental && Current == _clips.ReloadInsert && !_animation.Finished )
+		if ( _clips.Incremental && !InsertEndsWithAmmo && Current == ReloadStages.Insert && !_animation.Finished )
 		{
-			_reloadFinish = _clips.ReloadEnd ?? IdleClip;
+			_reloadFinish = ReloadStages.End ?? IdleClip;
 			return;
 		}
 		_reloading = false;
-		Play( _clips.ReloadEnd ?? IdleClip );
+		Play( ReloadStages.End ?? IdleClip );
 	}
 
 	public override void OnReloadCancel()
 	{
-		if ( !_reloading || _weapon is BulletWeapon { ShotQueued: true } ) return;
+		if ( _weapon is BulletWeapon { ShotQueued: true } ) return;
+		var ready = _reloadFromEmptyTube && _weapon.Clip1 > 0 ? _clips.EmptyTubeReady : null;
+		// Reload completion can replicate before cancellation. Replace the closing animation if it just started.
+		if ( !_reloading && (ready is null || Current != ReloadStages.End) ) return;
 		_reloadFinish = null;
 		_reloading = false;
-		Play( _clips.ReloadEnd ?? IdleClip );
+		Play( ready ?? ReloadStages.End ?? IdleClip );
 	}
 
 	protected override void OnDestroy()

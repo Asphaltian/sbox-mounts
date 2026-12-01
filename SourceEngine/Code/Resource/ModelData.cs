@@ -88,6 +88,9 @@ public sealed class PropDamageModifiers
 	public bool FireResistant { get; set; }
 	public bool IgniteAtHalfHealth { get; set; }
 	public bool ResistLethalBlast { get; set; }
+	public string ExplosionType { get; set; }
+	public float ExplosionDelay { get; set; }
+	public string ExplosionBuildup { get; set; }
 }
 
 [Sandbox.ModelEditor.GameData( "physgun_interactions" ), Hide]
@@ -146,6 +149,8 @@ public class SourceModelWeaponData
 	public float? SecondaryBlastRadius { get; set; }
 	/// <summary>Seconds between primary shots, when authored.</summary>
 	public float? CycleTime { get; set; }
+	/// <summary>Scripted time per shell when it differs from the length of the insert animation.</summary>
+	public float? ShellInsertTime { get; set; }
 	/// <summary>Pellets per primary shot, when authored.</summary>
 	public int? Bullets { get; set; }
 	public bool? FullAuto { get; set; }

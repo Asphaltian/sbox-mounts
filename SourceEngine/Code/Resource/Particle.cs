@@ -101,6 +101,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		readonly Dictionary<int, Func<float, (float Min, float Max)>> timedFields = new();
 		PcfFile.Element sphere;
 		int? modelPoint;
+		GameObject emissionPoint;
 		SourceParticleSphereWarp sphereWarp;
 		PcfFile.Element box;
 		PcfFile.Element sequenceLifetime;
@@ -617,6 +618,14 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 					// Only runs in the end cap; a stopped effect here stops emitting and lets its particles finish.
 					break;
 				case "movement lock to control point":
+					// With a second, rigidly locked point, emission and simulation have independent frames.
+					// The caller binds the simulation frame when it supplies that second attachment.
+					if ( op.Number( "control_point_number" ) == 1 && op.Boolean( "lock rotation" )
+						&& op.Number( "start_fadeout_min", 1 ) >= 1 && op.Number( "distance fade range" ) == 0 )
+					{
+						emissionPoint ??= new GameObject( root, true, "Emission point" );
+						break;
+					}
 					if ( !ControlPointZero( op, "control_point_number" ) ) break;
 					var fadeStart = op.Number( "start_fadeout_min", 1 );
 					var fadeEnd = op.Number( "end_fadeout_max", 1 );
@@ -988,12 +997,13 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 		ParticleEmitter Shape()
 		{
-			if ( modelPoint.HasValue ) return root.AddComponent<ParticleModelEmitter>();
+			var origin = emissionPoint ?? root;
+			if ( modelPoint.HasValue ) return origin.AddComponent<ParticleModelEmitter>();
 			if ( box is not null && sphere is null )
 			{
 				var min = Vector( box, "min" );
 				var max = Vector( box, "max" );
-				var shape = new GameObject( root, true, "Box" );
+				var shape = new GameObject( origin, true, "Box" );
 				shape.LocalPosition = (min + max) * 0.5f;
 				var boxEmitter = shape.AddComponent<ParticleBoxEmitter>();
 				boxEmitter.Size = max - min;
@@ -1002,7 +1012,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 			if ( box is not null ) Skip( box, "combined with a sphere" );
 
-			var emitter = root.AddComponent<ParticleSphereEmitter>();
+			var emitter = origin.AddComponent<ParticleSphereEmitter>();
 			emitter.Velocity = 0;
 			emitter.Radius = sphere?.Number( "distance_max" ) ?? 0;
 			emitter.MinimumRadius = sphere?.Number( "distance_min" ) ?? 0;

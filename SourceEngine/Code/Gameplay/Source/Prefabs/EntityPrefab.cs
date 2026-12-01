@@ -127,7 +127,7 @@ internal sealed class EntityPrefab( GameObject root, SourceGameMount mount, Enti
 	ViewModel MakeViewModel()
 	{
 		root.NetworkMode = NetworkMode.Never;
-		var view = root.AddComponent<ViewModel>();
+		var view = Mount.AddWeaponViewModel( root );
 		AddModel( new GameObject( root, true, "Viewmodel" ), bones: true );
 		Renderer.RenderOptions.Game = false;
 		// The viewmodel enables the overlay when it initializes its first pose.

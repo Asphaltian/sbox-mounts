@@ -34,6 +34,7 @@ partial class MapLoader
 			"func_door_rotating" => new DoorEntityLoader( DoorMode.Rotating ),
 			"func_button" => new ButtonEntityLoader(),
 			"hostage_entity" when mount?.Ident == "css" => new HostageLoader(),
+			"prop_minigun" when mount?.Ident == "l4d" => new MinigunLoader(),
 			"func_hostage_rescue" when mount?.Ident == "css" => new PlayerTriggerLoader(),
 			"dod_bomb_target" => new BombTargetLoader(),
 			"info_target" or "info_landmark" or "info_teleport_destination" => new NamedTargetLoader(),
@@ -144,6 +145,26 @@ partial class MapLoader
 			hostage.LocalTransform = new Transform( entity.Vector( "origin" ), Rotation.From( entity.Angles ) );
 			MakeNetworkRoot( hostage );
 			hostage.Enabled = true;
+		}
+	}
+
+	private sealed class MinigunLoader : EntityLoader
+	{
+		public override bool SupportsSkybox => false;
+		public override void Load( EntityBuilder builder, MapEntity entity )
+		{
+			var prefab = GameObject.GetPrefab( "mount://l4d/entities/items/minigun.prefab" );
+			if ( !prefab.IsValid() ) return;
+			var obj = prefab.Clone( new CloneConfig { Parent = builder.World, StartEnabled = false } );
+			obj.Name = entity.Get( "targetname", "prop_minigun" );
+			obj.LocalTransform = new( entity.Vector( "origin" ), Rotation.From( entity.Angles ) );
+			var gun = obj.GetComponent<L4d.MountedMinigun>( true );
+			var yaw = entity.Number( "MaxYaw", 90 );
+			gun.YawRange = new( -yaw, yaw );
+			gun.PitchRange = new( entity.Number( "MinPitch", -30 ), entity.Number( "MaxPitch", 30 ) );
+			gun.StartDisabled = entity.Integer( "StartDisabled" ) != 0;
+			MakeNetworkRoot( obj );
+			obj.Enabled = true;
 		}
 	}
 

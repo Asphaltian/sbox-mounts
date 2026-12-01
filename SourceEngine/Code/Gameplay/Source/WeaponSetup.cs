@@ -16,6 +16,7 @@ sealed class WeaponSetup
 	public string WeaponType;
 	public ViewModelMotion.Settings Motion { get; private set; } = ViewModelMotion.Settings.Default;
 	public float? PumpDelay;
+	public float EmptyTubeReadyTime { get; private set; }
 	public (float Partial, float Empty)? MagazineReloadTimes;
 	float? PlayerDamage;
 	SoundEvent FireSound;
@@ -168,6 +169,7 @@ sealed class WeaponSetup
 		if ( !weapon.IsValid() || mount?.IsMounted != true ) return false;
 		var model = await ModelLoader.LoadAsync( definition.ResourcePath );
 		if ( !weapon.IsValid() || !model.IsValid() || model.IsError ) return false;
+		if ( weapon is Weapon current && current.Setup != this ) return false;
 		var worldModel = WorldModelPath( weapon );
 		Data ??= ReadData( weapon );
 		if ( Data is { } data )
@@ -200,6 +202,7 @@ sealed class WeaponSetup
 		ViewModel = model;
 		var clips = WeaponClips.Resolve( model, names, weapon is Weapon { UsesDeployedClips: true } deployed ? deployed.DeployedActivitySuffix : null );
 		float Duration( string clip ) => WeaponClips.Duration( model, clip );
+		EmptyTubeReadyTime = Duration( clips.EmptyTubeReady );
 		var draw = Duration( clips.Draw );
 		if ( mount is SourceGameMount { UseDrawSequenceDuration: true } && weapon.DeployTime > 0 && draw > 0 && names.DrawPlaybackRate > 0 )
 			weapon.DeployTime = draw / names.DrawPlaybackRate;
@@ -215,7 +218,7 @@ sealed class WeaponSetup
 		}
 		var reloadRate = names.ReloadPlaybackRate > 0 ? names.ReloadPlaybackRate : 1;
 		float ReloadDuration( string clip ) => Duration( clip ) / reloadRate;
-		var reload = ReloadDuration( clips.Incremental ? clips.ReloadInsert : clips.Reload );
+		var reload = clips.Incremental ? Data?.ShellInsertTime ?? ReloadDuration( clips.ReloadInsert ) : ReloadDuration( clips.Reload );
 		if ( reload > 0 && weapon.UsesAmmo )
 		{
 			weapon.ReloadTime = reload;

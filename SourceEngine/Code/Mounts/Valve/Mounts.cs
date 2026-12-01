@@ -116,8 +116,25 @@ public sealed class Portal2 : ValveGameMount
 	protected override string[] Updates => ["update", "portal2_dlc2", "portal2_dlc1"];
 }
 
-public sealed class Left4Dead : ValveGameMount
+public sealed partial class Left4Dead : ValveGameMount
 {
+	protected internal override bool UseDrawSequenceDuration => true;
+	internal override SourceModelWeaponData CreateWeaponData( VmtParameters script, VmtNode root ) => new L4d.WeaponData( script )
+	{
+		SeparateHandsModel = root.GetBlock( "CharacterViewmodelAddon" )?.Values.GetValueOrDefault( "NamVet" )
+	};
+
+	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) => ammo.ToUpperInvariant() switch
+	{
+		"AMMO_TYPE_SMG" => ("Submachine Gun Ammo", 480),
+		"AMMO_TYPE_ASSAULTRIFLE" => ("Assault Rifle Ammo", 360),
+		"AMMO_TYPE_BUCKSHOT" => ("Shotgun Shells", 128),
+		"AMMO_TYPE_MOLOTOV" => ("Molotov", 1),
+		"AMMO_TYPE_PIPEBOMB" => ("Pipe Bomb", 1),
+		"AMMO_TYPE_HUNTINGRIFLE" => ("Hunting Rifle Ammo", 150),
+		_ => base.AmmoDefaults( ammo )
+	};
+
 	internal override BspFormat CreateMapFormat() => new LaterMapFormat();
 	public override string Ident => "l4d";
 	public override string Title => "Left 4 Dead";
