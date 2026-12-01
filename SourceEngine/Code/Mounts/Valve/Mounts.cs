@@ -28,6 +28,16 @@ public abstract class ValveGameMount : SourceGameMount
 	}
 }
 
+public sealed class SourceFilmmaker : ValveGameMount
+{
+	public override string Ident => "sfm";
+	public override string Title => "Source Filmmaker";
+	public override long AppId => 1840;
+	protected override string ContentDirectory => "game/tf_movies";
+	protected override string[] SharedDirectories => ["game/tf", "game/hl2"];
+	internal override bool HasMixedVtxLayouts => true;
+}
+
 public sealed class HalfLifeSource : ValveGameMount
 {
 	public override string Ident => "hls";
