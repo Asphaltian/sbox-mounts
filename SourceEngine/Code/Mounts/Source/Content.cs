@@ -120,7 +120,7 @@ public abstract partial class SourceGameMount
 	private static string FindContentFile( FileIndex files, string path, string contentRoot = "" )
 	{
 		path = path.Replace( '\\', '/' );
-		while ( contentRoot.Length > 0 )
+		while ( contentRoot is { Length: > 0 } )
 		{
 			if ( files.Files.ContainsKey( $"{contentRoot}{path}" ) )
 				return $"{contentRoot}{path}";
