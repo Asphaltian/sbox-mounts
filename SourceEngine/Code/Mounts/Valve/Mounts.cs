@@ -34,7 +34,8 @@ public sealed class SourceFilmmaker : ValveGameMount
 	public override string Title => "Source Filmmaker";
 	public override long AppId => 1840;
 	protected override string ContentDirectory => "game/tf_movies";
-	protected override string[] SharedDirectories => ["game/tf", "game/hl2"];
+	// SFM's shared platform content includes the sync marks referenced by the released film sessions.
+	protected override string[] SharedDirectories => ["game/tf", "game/hl2", "game/platform"];
 	internal override bool HasMixedVtxLayouts => true;
 }
 
