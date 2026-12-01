@@ -108,8 +108,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 	{
 		if ( !shot.Hit || Sandbox.Mounting.Directory.Get( "hl1" ) is not HalfLifeMount mount ) return;
 		var flesh = HitFlesh( shot );
-		var sound = mount.GetBulletImpactSound( shot.Surface, flesh );
-		BulletEffects.ShowImpact( shot.HitPosition, shot.Normal, sound, flesh ? 0 : Game.Random.Int( 1, 5 ) );
+		BulletEffects.ShowWeaponImpact( mount, shot, flesh );
 	}
 
 	protected static bool HitFlesh( in ShotEffect shot ) => shot.HitObject.IsValid() &&
