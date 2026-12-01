@@ -878,7 +878,11 @@ public sealed class AnimationPlayer : IDisposable
 	static float Wrap( SourceModelSequenceData.BlendAxis axis, float value )
 	{
 		if ( axis.Loop > 0 )
-			value = axis.Min + ((value - axis.Min) % axis.Loop + axis.Loop) % axis.Loop;
+		{
+			// A periodic axis can have a much narrower authored range. Wrap around its midpoint before clamping.
+			var start = (axis.Min + axis.Max - axis.Loop) * 0.5f;
+			value -= axis.Loop * MathF.Floor( (value - start) / axis.Loop );
+		}
 		return Math.Clamp( value, axis.Min, axis.Max );
 	}
 
