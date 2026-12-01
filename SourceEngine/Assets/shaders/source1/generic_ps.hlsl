@@ -326,6 +326,9 @@ void SourceDetail( inout float4 color, float4 detail, inout float3 normal, out f
 }
 
 #include "source1/lighting.hlsl"
+#if S_SOURCE_MODEL_LIGHTING
+	#include "source1/model_lighting.hlsl"
+#endif
 
 float3 SourceRadiosityWeights( float3 normal )
 {
@@ -766,6 +769,9 @@ float4 MainPs( PixelInput i ) : SV_Target0
 			float3 specularAO = CalculateSpecularAmbientOcclusion( combiner, lighting );
 			lighting.vIndirectSpecular *= specularAO;
 			lighting.vSpecular *= lerp( float3( 1, 1, 1 ), specularAO, combiner.flAmbientOcclusionDirectSpecular );
+		#endif
+		#if S_SOURCE_MODEL_LIGHTING
+			SourceModelLighting( lighting, facing, normalWs.z, exponentTexel.a );
 		#endif
 		float3 result = lighting.vDiffuse * combiner.vDiffuseColor
 			#if S_SOURCE_LIGHTMAP

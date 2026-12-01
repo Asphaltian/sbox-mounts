@@ -156,6 +156,16 @@ internal sealed partial class SourceMaterialBuilder
 		Bind( detail, "g_tDetail", "g_flSourceHasDetail" );
 		Bind( selfIllumMask, "g_tSelfIllumMask", "g_flSourceHasSelfIllumMask" );
 		Bind( exponent, "g_tPhongExponent", "g_flSourceHasPhongExponent" );
+		if ( shader == "vertexlitgeneric" )
+		{
+			Bind( Load( "$lightwarptexture" ), "g_tSourceLightWarp", "g_flSourceHasLightWarp" );
+			if ( skin && parameters.Boolean( "$rimlight" ) )
+			{
+				material.Set( "g_flSourceRimExponent", Math.Max( 1, parameters.Float( "$rimlightexponent", 4 ) ) );
+				SetFloat( "g_flSourceRimBoost", "$rimlightboost", 1 );
+				material.Set( "g_flSourceRimMask", exponent != null && parameters.Boolean( "$rimmask" ) );
+			}
+		}
 		Bind( envMask, "g_tEnvMask", "g_flSourceHasEnvMask" );
 		Bind( sphere ? null : envTexture, "g_tEnvCube", "g_flSourceHasEnvCube" );
 		Bind( sphere ? envTexture : null, "g_tEnvSphere", "g_flSourceHasEnvSphere" );
@@ -245,10 +255,8 @@ internal sealed partial class SourceMaterialBuilder
 			Log.Trace( $"{name}: $phong is only implemented for VertexLitGeneric." );
 		if ( !modelSurface && parameters.Boolean( "$blendtintbybasealpha" ) )
 			Log.Trace( $"{name}: $blendtintbybasealpha is only implemented for VertexLitGeneric and UnlitGeneric." );
-		if ( parameters.Boolean( "$halflambert" ) || parameters.Boolean( "$rimlight" )
-			|| !string.IsNullOrWhiteSpace( parameters.String( "$lightwarptexture" ) )
-			|| !string.IsNullOrWhiteSpace( parameters.String( "$phongwarptexture" ) ) )
-			Log.Trace( $"{name}: native s&box lighting replaces Source Half-Lambert, light/specular warps and rim lighting." );
+		if ( parameters.Boolean( "$halflambert" ) || !string.IsNullOrWhiteSpace( parameters.String( "$phongwarptexture" ) ) )
+			Log.Trace( $"{name}: native s&box lighting replaces Source Half-Lambert and specular warp." );
 		return material;
 
 		SurfaceTexture Load( string key, string frameKey = null, bool cube = false )
