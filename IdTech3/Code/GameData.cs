@@ -25,9 +25,12 @@ public sealed class GameData
 		Mount = mount;
 		Dir = dir;
 		Fs = fs;
+		SkinsByDirectory = fs.FindFiles( "", ".skin" ).ToLookup( PathUtil.Directory, StringComparer.OrdinalIgnoreCase );
 		Profile = profile;
 		OwnSources = new HashSet<IFileSource>( ownSources );
 	}
+
+	internal ILookup<string, string> SkinsByDirectory { get; }
 
 	public string Ident => Mount.Ident;
 

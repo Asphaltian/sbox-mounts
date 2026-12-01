@@ -9,18 +9,17 @@ public abstract partial class IdTech3Mount
 {
 	static readonly string[] SkySuffixes = ["_bk", "_ft", "_lf", "_rt", "_up", "_dn"];
 
+	protected virtual void RegisterGameAssets( MountContext context, GameData game, IReadOnlyList<string> files ) { }
+
 	public static void RegisterAll( MountContext context, GameData game, List<IFileSource> ownSources )
 	{
 		var own = new HashSet<IFileSource>( ownSources );
 		var registered = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
 		var images = new List<string>();
 
-		foreach ( var path in game.Fs.Files.OrderBy( x => x, StringComparer.Ordinal ) )
+		var files = game.Fs.Files.Where( p => own.Contains( game.Fs.SourceOf( p ) ) ).Order( StringComparer.Ordinal ).ToArray();
+		foreach ( var path in files )
 		{
-			// only register what this directory provides (or overrides)
-			if ( !own.Contains( game.Fs.SourceOf( path ) ) )
-				continue;
-
 			var ext = PathUtil.Extension( path );
 			var full = $"{game.Dir}/{path}";
 
@@ -68,6 +67,8 @@ public abstract partial class IdTech3Mount
 					break;
 			}
 		}
+
+		game.Mount.RegisterGameAssets( context, game, files );
 
 		// shader scripts defined by this directory become materials, and their animMaps atlases
 		var shaderNames = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
