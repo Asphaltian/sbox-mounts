@@ -27,6 +27,10 @@ PixelInput MainVs( VertexInput v )
 			{
 				// Source projects onto the animated eye mesh, including its facial flex deltas.
 				float3 delta = o.vPositionWs - center.xyz;
+				#if S_SOURCE_EYE_REFRACT
+					// EyeRefract shades the cornea with a radial normal even when the socket flexes.
+					if ( dot( delta, delta ) > 1e-12 ) o.vNormalWs = normalize( delta );
+				#endif
 				o.vTextureCoords.zw = 0.5 + float2( dot( delta, worldU ), dot( delta, worldV ) ) / center.w;
 			}
 			#if S_SOURCE_EYE_REFRACT

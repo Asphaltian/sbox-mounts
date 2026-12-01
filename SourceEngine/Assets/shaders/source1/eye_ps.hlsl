@@ -1,5 +1,8 @@
 #define CULL_MODE_ALREADY_SET
 #include "common/pixel.hlsl"
+#if S_SOURCE_EYE_REFRACT && !S_MODE_DEPTH
+#include "common/classes/Light.hlsl"
+#endif
 BoolAttribute( renderbackfaces, F_RENDER_BACKFACES != 0 );
 SamplerState g_sSourceSclera < Attribute( "g_tSourceScleraSampler" ); Filter( ANISO ); AddressU( WRAP ); AddressV( WRAP ); >;
 SamplerState g_sSourceEye < Filter( ANISO ); AddressU( CLAMP ); AddressV( CLAMP ); >;
@@ -47,22 +50,42 @@ float4 MainPs( PixelInput i ) : SV_Target0
 		float2 dx = ddx( corneaUv ), dy = ddy( corneaUv );
 		float det = dx.x * dy.y - dx.y * dy.x;
 		float3 up = sign( det ) * (dy.x * ddx( material.WorldPosition ) - dx.x * ddy( material.WorldPosition ));
-		float3 tangent = cross( up, material.Normal );
+		float3 tangent = cross( i.vEyeCenterScale.w > 0 ? -i.vEyeWorldV : up, material.Normal );
+		float3 irisLighting = 0;
+		float noise = 0;
 		if ( dot( tangent, tangent ) > 1e-12 )
 		{
 			tangent = normalize( tangent );
 			float3 binormal = cross( material.Normal, tangent );
 			float3 ray = -CalculatePositionToCameraDirWs( material.WorldPosition );
 			float2 parallax = float2( -dot( tangent, ray ), dot( binormal, ray ) );
-			offset -= parallax * (cornea.b * g_flSourceParallax / max( 1e-4, 1 - dot( material.Normal, ray ) ));
-			float2 bump = (cornea.rg - 0.5) * g_flSourceCorneaBump;
+			parallax *= cornea.b * g_flSourceParallax / max( 1e-4, 1 - dot( material.Normal, ray ) );
+			noise = g_tSourceIris.Sample( g_sSourceEye, 0.5 + offset + 0.5 * parallax ).a * 0.1;
+			offset -= parallax;
+			float2 bump = (cornea.rg - 0.5) * g_flSourceCorneaBump + noise;
+			#if !S_MODE_DEPTH
+				float3 irisNormal = normalize( float3( bump, 1 ) );
+				irisNormal.xy *= -2.5;
+				float3 receiverNormal = ComputeShadowReceiverNormal( material.WorldPosition );
+				uint count = Light::Count( material.ScreenPosition );
+				for ( uint index = 0; index < count; index++ )
+				{
+					Light light = Light::From( material.WorldPosition, material.ScreenPosition, index, material.LightmapUV, receiverNormal );
+					float3 direction = float3( dot( tangent, light.Direction ), dot( binormal, light.Direction ), dot( material.Normal, light.Direction ) );
+					float3 refracted = normalize( float3( direction.xy * 0.5, max( -direction.z, 0.5 ) ) );
+					float facing = pow( abs( dot( irisNormal, refracted ) ), 6 ) * 0.5;
+					float cone = pow( 1 - saturate( (-direction.z - 0.25) / 0.75 ), 4 );
+					irisLighting += (cornea.a * facing * cone * light.Attenuation * light.Visibility) * light.Color;
+				}
+			#endif
 			material.Normal = normalize( material.Normal + tangent * bump.x + binormal * bump.y );
 		}
 		float radius = saturate( length( offset ) / 0.2 );
 		float dilation = saturate( g_flSourceDilation ) * 2.5 - 1.25;
 		float2 uv = 0.5 + offset * lerp( 1.0, radius, dilation );
 		// EyeRefract stores sclera in iris RGB; its alpha is corneal noise, not coverage.
-		material.Albedo = g_tSourceIris.Sample( g_sSourceEye, uv ).rgb * g_vSourceEyeTint;
+		material.Albedo = (g_tSourceIris.Sample( g_sSourceEye, uv ).rgb + noise) * g_vSourceEyeTint;
+		material.Emission = material.Albedo * irisLighting;
 		float3 occlusion = g_tSourceEyeOcclusion.Sample( g_sSourceEye, i.vTextureCoords.xy ).rgb;
 		material.Albedo *= lerp( g_vSourceEyeOcclusionColor, 1, occlusion );
 	#else
