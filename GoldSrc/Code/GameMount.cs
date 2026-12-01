@@ -294,7 +294,7 @@ public class DayOfDefeatMount : GameMount
 	public override IReadOnlyList<string> GameDirs => ["dod_hd", "dod"];
 }
 
-public class CryOfFearMount : GameMount
+public partial class CryOfFearMount : GameMount
 {
 	internal override bool IsPlayerStart( string name ) => name is "cof_coop_spawn1" or "cof_coop_spawn2" or "cof_coop_spawn3" or "cof_coop_spawn4";
 	public override string Ident => "cof";

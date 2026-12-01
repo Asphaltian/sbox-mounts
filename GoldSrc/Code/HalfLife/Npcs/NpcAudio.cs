@@ -5,11 +5,13 @@ namespace GoldSrc.HalfLife;
 [Library]
 internal sealed partial class NpcAudio
 {
+	readonly string _mountIdent;
 	readonly Dictionary<string, string> _files = new( StringComparer.OrdinalIgnoreCase );
 	readonly Dictionary<string, List<string>> _variants = new( StringComparer.OrdinalIgnoreCase );
 
 	internal NpcAudio( GameMount mount )
 	{
+		_mountIdent = mount.Ident;
 		var sounds = mount.GetAll( ResourceType.Sound ).OfType<WavSoundLoader>().ToArray();
 		foreach ( var dir in mount.GameDirs )
 		{
