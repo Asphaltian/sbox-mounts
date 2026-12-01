@@ -69,7 +69,7 @@ internal sealed partial class MdlFile
 			float deflection = BitConverter.ToSingle( attachment );
 			if ( deflection > 0 && deflection <= 1 ) MaxEyeDeflection = deflection;
 			if ( IlluminationAttachment > _header.NumLocalAttachments )
-				throw new InvalidDataException( "MDL illumination position references an invalid attachment." );
+				IlluminationAttachment = 0; // Movie models can omit the referenced attachment. Use their illumination position.
 		}
 		ValidateRange<StudioFlexDesc>( stream, _header.FlexDescOffset, _header.NumFlexDesc );
 		_mouths = ReadMouths( stream );
