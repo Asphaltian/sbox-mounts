@@ -10,7 +10,8 @@ internal sealed class HumanHoldRetarget
 	readonly int[] _sourceBones;
 	readonly int _sourcePelvis;
 	readonly int _weaponBone;
-	readonly int[] _armChild;
+	readonly int[] _limbChild;
+	readonly Rotation[] _bindFrames;
 	readonly Rotation _humanToSourceBind;
 
 	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone = null )
@@ -44,12 +45,14 @@ internal sealed class HumanHoldRetarget
 		_sourceBones = human.Bones.Select( bone => pairs.TryGetValue( bone.Name, out var name )
 			&& indices.TryGetValue( $"ValveBiped.Bip01_{name}", out var index ) ? index : -1 ).ToArray();
 
-		_armChild = new int[human.BoneCount];
-		System.Array.Fill( _armChild, -1 );
+		_limbChild = new int[human.BoneCount];
+		System.Array.Fill( _limbChild, -1 );
 		foreach ( var bone in human.Bones )
 		{
-			if ( bone.Name is "arm_lower_L" or "arm_lower_R" or "hand_L" or "hand_R" )
-				_armChild[bone.ParentIndex] = bone.Index;
+			if ( bone.Name is "arm_lower_L" or "arm_lower_R" or "hand_L" or "hand_R"
+				|| bone.Name.StartsWith( "finger_" ) && bone.ParentIndex >= 0 && _sourceBones[bone.Index] >= 0
+				&& _sourceBones[bone.ParentIndex] >= 0 && human.Bones[bone.ParentIndex].Name.StartsWith( "finger_" ) )
+				_limbChild[bone.ParentIndex] = bone.Index;
 		}
 
 		// Both clips play facing forward, but their reference skeletons can face different axes.
@@ -63,6 +66,26 @@ internal sealed class HumanHoldRetarget
 		var sourceFrame = BodyFrame( Source( "L_UpperArm" ), Source( "R_UpperArm" ), Source( "Head1" ), Source( "Pelvis" ) );
 		var humanFrame = BodyFrame( Human( "arm_upper_L" ), Human( "arm_upper_R" ), Human( "head" ), Human( "pelvis" ) );
 		_humanToSourceBind = sourceFrame * humanFrame.Inverse;
+		_bindFrames = Enumerable.Repeat( _humanToSourceBind, human.BoneCount ).ToArray();
+		foreach ( var side in new[] { "L", "R" } )
+		{
+			var wrist = human.Bones.First( b => b.Name == $"hand_{side}" ).Index;
+			var index = human.Bones.First( b => b.Name == $"finger_index_0_{side}" ).Index;
+			var pinky = human.Bones.First( b => b.Name == $"finger_pinky_0_{side}" ).Index;
+			if ( _sourceBones[index] < 0 || _sourceBones[pinky] < 0 ) continue;
+
+			// The fingers curl relative to the palm, whose bind orientation can differ from the body's.
+			Rotation Palm( Skeleton rig, int w, int i, int p )
+			{
+				var first = rig.Bones[i].Transform.Position - rig.Bones[w].Transform.Position;
+				var last = rig.Bones[p].Transform.Position - rig.Bones[w].Transform.Position;
+				return Rotation.LookAt( first + last, first.Cross( last ) );
+			}
+			var palm = Palm( source, _sourceBones[wrist], _sourceBones[index], _sourceBones[pinky] ) * Palm( human, wrist, index, pinky ).Inverse;
+			foreach ( var bone in human.Bones )
+				if ( bone.Index == wrist || bone.Name.StartsWith( "finger_" ) && bone.Name.EndsWith( $"_{side}" ) )
+					_bindFrames[bone.Index] = palm;
+		}
 	}
 
 	internal Clip BakePose( Clip clip, Clip idle = null, Clip relativeTo = null )
@@ -108,16 +131,16 @@ internal sealed class HumanHoldRetarget
 					// Carry the change from the source bind frame into the human bind frame.
 					// Keep the human's bone lengths and the local offsets of unmapped twist bones.
 					var delta = sourcePose[index].Rotation * _source.Bones[index].Transform.Rotation.Inverse;
-					var rotation = delta * _humanToSourceBind;
+					var rotation = delta * _bindFrames[bone.Index];
 					if ( bone.Name == "spine_0" )
 						rotation = hips.Inverse * rotation;
 					else if ( bone.Name == "spine_1" )
 						rotation = Rotation.Slerp( hips.Inverse, Rotation.Identity, 0.5f ) * rotation;
 					rotation *= bone.Transform.Rotation;
-					var child = _armChild[bone.Index];
+					var child = _limbChild[bone.Index];
 					if ( child >= 0 )
 					{
-						// A forearm can have a different bind axis even when its wrist faces the same way.
+						// Follow the animated segment direction while preserving the length of the target bone.
 						var direction = sourcePose[_sourceBones[child]].Position - sourcePose[index].Position;
 						rotation = Rotation.FromToRotation( rotation * _human.Bones[child].LocalTransform.Position.Normal, direction.Normal ) * rotation;
 					}
