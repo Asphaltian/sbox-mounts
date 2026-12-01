@@ -87,7 +87,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 	{
 		readonly ParticleEffect effect = root.AddComponent<ParticleEffect>();
 		readonly SourceParticleVelocity velocity = new();
-		readonly List<PcfFile.Element> alphaOps = new();
+		readonly List<SourceParticleAlphaOperator> alphaOperators = new();
 		readonly List<PcfFile.Element> radiusOps = new();
 		readonly List<PcfFile.Element> spinOps = new();
 		readonly List<PcfFile.Element> yawSpinOps = new();
@@ -100,9 +100,11 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		readonly List<Func<float, float?>> alpha2Graphs = new();
 		readonly Dictionary<int, Func<float, (float Min, float Max)>> timedFields = new();
 		PcfFile.Element sphere;
+		int? modelPoint;
 		SourceParticleSphereWarp sphereWarp;
 		PcfFile.Element box;
 		PcfFile.Element sequenceLifetime;
+		PcfFile.Element boneLock;
 		ParticleFloat trailLength;
 		int sequenceMin;
 		int sequenceMax;
@@ -141,6 +143,20 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 					CheckStrengthFade( op );
 					root.AddComponent<SourceParticleRandomForce>().Acceleration = VectorRange( Vector( op, "min force" ), Vector( op, "max force" ) );
 				}
+				else if ( Name( op ).ToLowerInvariant() is "pull towards control point" or "twist around axis" )
+				{
+					if ( !ControlPointZero( op, "control point number" ) ) continue;
+					var force = root.AddComponent<SourceParticleRadialForce>();
+					force.Twist = Name( op ).Equals( "twist around axis", StringComparison.OrdinalIgnoreCase );
+					force.Amount = op.Number( "amount of force" );
+					// The particle format evaluates distance powers in quarter steps.
+					force.Falloff = (int)(op.Number( "falloff power", 2 ) * 4) * 0.25f;
+					force.Axis = Vector( op, "twist axis", Vector3.Up );
+					force.LocalAxis = op.Boolean( "object local space axis 0/1" );
+					force.FadeIn = new( op.Number( "operator start fadein" ), op.Number( "operator end fadein" ) );
+					force.FadeOut = new( op.Number( "operator start fadeout" ), op.Number( "operator end fadeout" ) );
+					force.Period = op.Number( "operator fade oscillate" );
+				}
 				else Skip( op );
 			}
 			// Respawn's particles (Titanfall 2) without a decaying operator never die of age, as in Source; its lights and
@@ -149,7 +165,20 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				|| Name( op ).StartsWith( "cull", StringComparison.OrdinalIgnoreCase ) ) )
 				effect.Lifetime = 3600;
 
-			ApplyAlpha();
+			effect.Alpha = new ParticleFloat( alphaMin, alphaMax );
+			// Respawn's alpha graphs write across the whole lifetime after the fade operators.
+			if ( alphaGraphs.Count > 0 )
+			{
+				effect.ApplyAlpha = true;
+				effect.Alpha = new ParticleFloat
+				{
+					Type = ParticleFloat.ValueType.CurveRange,
+					Evaluation = ParticleFloat.EvaluationType.Life,
+					CurveA = SourceParticleMath.Timeline( alphaGraphs, alphaMin ),
+					CurveB = SourceParticleMath.Timeline( alphaGraphs, alphaMax )
+				};
+			}
+			else if ( alphaOperators.Count > 0 ) root.AddComponent<SourceParticleAlpha>().Operators = alphaOperators.ToArray();
 			ApplyRadius();
 			ApplyRotation();
 			ApplyColorFades();
@@ -157,6 +186,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 			foreach ( var op in Ops( "emitters" ) ) Emitter( op, delay );
 			foreach ( var op in Ops( "renderers" ) ) Renderer( op );
+			if ( boneLock is not null ) ApplyBoneLock( boneLock );
 		}
 
 		/// <summary>
@@ -165,7 +195,35 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		/// </summary>
 		IEnumerable<PcfFile.Element> Ops( string group ) => system.Elements( group ).Where( op => !op.Boolean( "mute" ) && op.Number( "operator end cap state", -1 ) != 1 );
 
-		static string Name( PcfFile.Element op ) => op.Text( "functionName", op.Name );
+		void ApplyBoneLock( PcfFile.Element op )
+		{
+			if ( modelPoint is null ) { Skip( op, "requires model particles" ); return; }
+			var end = op.Number( "lifetime fade end" );
+			if ( end <= 0 ) { effect.LocalSpace = 1; return; }
+
+			// Sequence-based lifetimes are known after the sprite sheet is loaded. Convert seconds to normalized age.
+			var life = effect.Lifetime;
+			if ( !life.IsConstant && !(life.Type == ParticleFloat.ValueType.Range && life.ConstantA == life.ConstantB) )
+			{
+				Skip( op, "fade in seconds with variable particle lifetimes" );
+				return;
+			}
+			var duration = life.ConstantA;
+			var start = op.Number( "lifetime fade start" );
+			if ( duration <= 0 || MathF.Min( start, end ) >= duration ) { effect.LocalSpace = 1; return; }
+			if ( start >= end )
+			{
+				effect.LocalSpace = new ParticleFloat { Type = ParticleFloat.ValueType.Curve, Evaluation = ParticleFloat.EvaluationType.Life,
+					CurveA = new Curve( new Curve.Frame( 0, 1 ) { Mode = Curve.HandleMode.Stepped }, new Curve.Frame( end / duration, 0 ) ) };
+				return;
+			}
+			float Weight( float time ) => ((end - time) / (end - start)).Clamp( 0, 1 );
+			var first = MathF.Max( 0, start );
+			var last = MathF.Min( duration, end );
+			effect.LocalSpace = LifeCurve( (0, Weight( 0 )), (first / duration, Weight( first )), (last / duration, Weight( last )), (1, Weight( duration )) );
+		}
+
+		static string Name( PcfFile.Element op ) => op.FunctionName;
 
 		void Skip( PcfFile.Element op, string detail = null )
 		{
@@ -188,10 +246,21 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 		void Initializer( PcfFile.Element op )
 		{
-			// The color initializer samples its range directly, independent of operator strength.
-			if ( !Name( op ).Equals( "color random", StringComparison.OrdinalIgnoreCase ) ) CheckStrengthFade( op );
-			switch ( Name( op ).ToLowerInvariant() )
+			var name = Name( op ).ToLowerInvariant();
+			if ( name is not ("color random" or "pre-age noise" or "lifetime pre-age noise") ) CheckStrengthFade( op );
+			switch ( name )
 			{
+				case "pre-age noise":
+				case "lifetime pre-age noise":
+					var age = root.AddComponent<SourceParticleAgeNoise>();
+					age.Range = new( op.Number( "start age minimum" ), op.Number( "start age maximum", 1 ) );
+					age.TimeScale = op.Number( "time noise coordinate scale", 1 );
+					age.TimeOffset = op.Number( "time coordinate offset" );
+					age.PositionScale = op.Number( "spatial noise coordinate scale", 1 );
+					age.PositionOffset = Vector( op, "spatial coordinate offset" );
+					age.Absolute = op.Boolean( "absolute value" );
+					age.Invert = op.Boolean( "invert absolute value" );
+					break;
 				case "lifetime random":
 					timedFields.Remove( LifetimeField );
 					effect.Lifetime = Range( op, "lifetime_min", "lifetime_max", 0, "lifetime_random_exponent" );
@@ -243,6 +312,11 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 					break;
 				case "velocity random":
 					if ( ControlPointZero( op, "control_point_number" ) ) velocity.AddRandom( op );
+					break;
+				case "random position on model":
+					modelPoint = (int)op.Number( "control_point_number" );
+					if ( op.Number( "hitbox scale", 1 ) != 1 || Vector( op, "direction bias" ) != Vector3.Zero )
+						Skip( op, "hitbox scale or direction bias" );
 					break;
 				case "position within sphere random":
 					sphere = op;
@@ -308,7 +382,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 		void ReadEmissionTiming()
 		{
-			var emitter = Ops( "emitters" ).FirstOrDefault( op => Name( op ) is "emit_continuously" or "emit_instantaneously" or "emit over distance" );
+			var emitter = Ops( "emitters" ).FirstOrDefault( op => Name( op ) is "emit_continuously" or "emit_instantaneously" or "emit over distance" or "emit noise" );
 			if ( emitter is null ) return;
 			if ( Name( emitter ) == "emit over distance" )
 			{
@@ -317,7 +391,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				return;
 			}
 			emissionStart = emitter.Number( "emission_start_time" );
-			if ( Name( emitter ) != "emit_continuously" ) return;
+			if ( Name( emitter ) == "emit_instantaneously" ) return;
 			emissionDuration = emitter.Number( "emission_duration" );
 			emissionForever = emissionDuration <= 0;
 		}
@@ -443,8 +517,10 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 		void Operator( PcfFile.Element op )
 		{
-			CheckStrengthFade( op );
-			switch ( Name( op ).ToLowerInvariant() )
+			var name = Name( op ).ToLowerInvariant();
+			if ( name is not ("rotation spin roll" or "distance to control points scale" or "remap distance to control point to scalar")
+				&& (name != "oscillate scalar" || (int)op.Number( "oscillation field", 7 ) != 7) ) CheckStrengthFade( op );
+			switch ( name )
 			{
 				case "movement basic":
 					effect.Force = true;
@@ -463,22 +539,50 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				case "alpha fade in random":
 				case "alpha fade out random":
 				case "alpha fade and decay":
-					alphaOps.Add( op );
+					AddAlphaFade( op );
 					break;
 				case "radius scale":
 					radiusOps.Add( op );
 					break;
 				case "rotation spin roll":
-					spinOps.Add( op );
+					var fadeIn = new Vector2( op.Number( "operator start fadein" ), op.Number( "operator end fadein" ) );
+					var fadeOut = new Vector2( op.Number( "operator start fadeout" ), op.Number( "operator end fadeout" ) );
+					if ( fadeIn == Vector2.Zero && fadeOut == Vector2.Zero ) spinOps.Add( op );
+					else
+					{
+						var spin = root.AddComponent<SourceParticleSpin>();
+						spin.FadeIn = fadeIn;
+						spin.FadeOut = fadeOut;
+						spin.Period = op.Number( "operator fade oscillate" );
+						spin.Rate = op.Number( "spin_rate_degrees" );
+						spin.Minimum = op.Number( "spin_rate_min" );
+						spin.StopTime = op.Number( "spin_stop_time" );
+					}
 					break;
 				case "rotation spin yaw":
 					yawSpinOps.Add( op );
 					break;
 				case "oscillate scalar":
-					if ( (int)op.Number( "oscillation field", 7 ) == 4 && op.Boolean( "proportional 0/1", true ) && op.Boolean( "start/end proportional", true ) )
+					if ( (int)op.Number( "oscillation field", 7 ) == 7 )
+						AddAlphaOscillation( op );
+					else if ( (int)op.Number( "oscillation field", 7 ) == 4 && op.Boolean( "proportional 0/1", true ) && op.Boolean( "start/end proportional", true ) )
 						rotationOscillations.Add( op );
 					else
 						Skip( op, "field other than rotation, or absolute time" );
+					break;
+				case "oscillate vector":
+					if ( (int)op.Number( "oscillation field" ) != 0 || !op.Boolean( "proportional 0/1", true ) || !op.Boolean( "start/end proportional", true ) || !effect.Force )
+					{
+						Skip( op, "requires position after basic movement and proportional time" );
+						break;
+					}
+					var oscillation = root.AddComponent<SourceParticlePositionOscillation>();
+					oscillation.Rate = VectorRange( Vector( op, "oscillation rate min" ), Vector( op, "oscillation rate max" ) );
+					oscillation.Frequency = VectorRange( Vector( op, "oscillation frequency min", Vector3.One ), Vector( op, "oscillation frequency max", Vector3.One ) );
+					oscillation.Start = new( op.Number( "start time min" ), op.Number( "start time max" ) );
+					oscillation.End = new( op.Number( "end time min", 1 ), op.Number( "end time max", 1 ) );
+					oscillation.Multiplier = op.Number( "oscillation multiplier", 2 );
+					oscillation.Phase = op.Number( "oscillation start phase", 0.5f );
 					break;
 				case "color fade":
 					colorFades.Add( op );
@@ -516,6 +620,29 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 						(fadeStart, fadeEnd) = (0, Math.Min( fadeEnd, range / speed / MathF.Max( 0.01f, effect.Lifetime.Evaluate( 0.5f, 0.5f ) ) ));
 					effect.LocalSpace = fadeStart >= 1 ? 1 : LifeCurve( (0, 1), (fadeStart, 1), (fadeEnd, 0) );
 					break;
+				case "lock to bone":
+				case "movement lock to bone":
+					boneLock = op;
+					break;
+				case "distance to control points scale":
+				case "remap distance to control point to scalar":
+					var point = (int)op.Number( "control point" );
+					if ( (int)op.Number( "output field", RadiusField ) != AlphaField || op.Boolean( "ensure line of sight" ) || (point != 0 && point != modelPoint) )
+					{
+						Skip( op, "requires alpha output and a bound point without a visibility trace" );
+						break;
+					}
+					var distance = AlphaOperator<SourceParticleAlphaDistance>();
+					distance.ModelOrigin = point != 0;
+					distance.Distance = new( op.Number( "distance minimum" ), op.Number( "distance maximum", 128 ) );
+					distance.Output = new( op.Number( "output minimum" ).Clamp( 0, 1 ), op.Number( "output maximum", 1 ).Clamp( 0, 1 ) );
+					distance.ScaleInitial = op.Boolean( "output is scalar of initial random range" );
+					distance.ScaleCurrent = op.Boolean( "output is scalar of current value" );
+					distance.OnlyInRange = op.Boolean( "only active within specified distance" );
+					distance.FadeIn = new( op.Number( "operator start fadein" ), op.Number( "operator end fadein" ) );
+					distance.FadeOut = new( op.Number( "operator start fadeout" ), op.Number( "operator end fadeout" ) );
+					distance.Period = op.Number( "operator fade oscillate" );
+					break;
 				default:
 					Skip( op );
 					break;
@@ -525,6 +652,32 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		void Constraint( PcfFile.Element op )
 		{
 			CheckStrengthFade( op );
+			if ( Name( op ).Equals( "Constrain distance to path between two control points", StringComparison.OrdinalIgnoreCase ) )
+			{
+				var path = root.AddComponent<SourceParticlePathConstraint>();
+				path.TravelTime = op.Number( "travel time", 10 );
+				path.Midpoint = op.Number( "mid point position", 0.5f );
+				path.Bulge = op.Number( "random bulge" );
+				path.BulgeControl = (int)op.Number( "bulge control 0=random 1=orientation of start pnt 2=orientation of end point" );
+				path.Minimum = op.Number( "minimum distance" );
+				var first = op.Number( "maximum distance", 100 );
+				var middle = op.Number( "maximum distance middle", -1 );
+				var end = op.Number( "maximum distance end", -1 );
+				if ( middle < 0 ) middle = first;
+				path.Radii = new( first, middle, end < 0 ? middle : end );
+				return;
+			}
+			if ( Name( op ).Equals( "Prevent passing through a plane", StringComparison.OrdinalIgnoreCase ) )
+			{
+				if ( !ControlPointZero( op, "control point number" ) ) return;
+				var plane = root.AddComponent<SourceParticlePlaneConstraint>();
+				plane.Point = Vector( op, "plane point" );
+				plane.Normal = Vector( op, "plane normal", Vector3.Up );
+				plane.GlobalPoint = op.Boolean( "global origin" );
+				plane.GlobalNormal = op.Boolean( "global normal" );
+				if ( system.Elements( "renderers" ).Any( r => Name( r ) == "render_sprite_trail" ) ) plane.RadiusScale = 1;
+				return;
+			}
 			if ( !Name( op ).Equals( "Collision via traces", StringComparison.OrdinalIgnoreCase ) )
 			{
 				Skip( op );
@@ -585,61 +738,63 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			offset.Offset = VectorRange( Vector( op, "offset min" ), Vector( op, "offset max" ), offset.ScaleWithSize ? 0.5f : 1 );
 		}
 
-		void ApplyAlpha()
+		T AlphaOperator<T>() where T : SourceParticleAlphaOperator, new()
 		{
-			var fadesA = new List<Func<float, float?>>();
-			var fadesB = new List<Func<float, float?>>();
-			var lifetime = effect.Lifetime;
-			var meanLifetime = MathF.Max( 0.001f, lifetime.Evaluate( 0.5f, 0.5f ) );
+			var controller = root.AddComponent<T>();
+			alphaOperators.Add( controller );
+			effect.ApplyAlpha = false;
+			return controller;
+		}
 
-			foreach ( var op in alphaOps )
+		void AddAlphaFade( PcfFile.Element op )
+		{
+			if ( Name( op ).Equals( "Alpha Fade and Decay", StringComparison.OrdinalIgnoreCase ) )
 			{
-				var name = Name( op ).ToLowerInvariant();
-				if ( name == "alpha fade and decay" )
-				{
-					var decay = SourceParticleMath.FadeAndDecay( op.Number( "start_alpha", 1 ), op.Number( "end_alpha" ),
-						op.Number( "start_fade_in_time" ), op.Number( "end_fade_in_time", 0.5f ),
-						op.Number( "start_fade_out_time", 0.5f ), op.Number( "end_fade_out_time", 1 ) );
-					fadesA.Add( decay );
-					fadesB.Add( decay );
-					continue;
-				}
-
-				var fadeIn = name == "alpha fade in random";
-				var prefix = fadeIn ? "fade in time" : "fade out time";
-				var min = op.Number( $"{prefix} min", 0.25f );
-				var max = op.Number( $"{prefix} max", 0.25f );
-				if ( op.Number( $"{prefix} exponent", 1 ) != 1 ) Skip( op, "random exponent" );
-				if ( !op.Boolean( "proportional 0/1", true ) )
-				{
-					// Seconds; exact only when the lifetime is constant.
-					if ( lifetime.Type != ParticleFloat.ValueType.Constant ) Skip( op, "seconds with a random lifetime, uses the mean lifetime" );
-					min /= meanLifetime;
-					max /= meanLifetime;
-				}
-
-				if ( fadeIn )
-				{
-					fadesA.Add( SourceParticleMath.FadeIn( min ) );
-					fadesB.Add( SourceParticleMath.FadeIn( max ) );
-					continue;
-				}
-
-				var ease = op.Boolean( "ease in and out", true );
-				var bias = op.Number( "fade bias", 0.5f );
-				fadesA.Add( SourceParticleMath.FadeOut( min, ease, bias ) );
-				fadesB.Add( SourceParticleMath.FadeOut( max, ease, bias ) );
+				var a = op.Number( "start_fade_in_time" );
+				var b = MathF.Max( a, op.Number( "end_fade_in_time", 0.5f ) );
+				var c = op.Number( "start_fade_out_time", 0.5f );
+				var d = MathF.Max( c, op.Number( "end_fade_out_time", 1 ) );
+				if ( a > c ) (a, c) = (c, a);
+				if ( b > d ) (b, d) = (d, b);
+				SetWindow( false, a, b - a, op.Number( "start_alpha", 1 ) );
+				SetWindow( true, 1 - d, d - c, op.Number( "end_alpha" ) );
+				return;
 			}
 
-			fadesA.AddRange( alphaGraphs );
-			fadesB.AddRange( alphaGraphs );
-			effect.Alpha = new ParticleFloat
+			var fadeOut = Name( op ).Equals( "Alpha Fade Out Random", StringComparison.OrdinalIgnoreCase );
+			var prefix = fadeOut ? "fade out time" : "fade in time";
+			var fade = SetWindow( fadeOut, 0, 0, 0 );
+			fade.Duration = new( op.Number( $"{prefix} min", 0.25f ), op.Number( $"{prefix} max", 0.25f ) );
+			fade.Exponent = op.Number( $"{prefix} exponent", 1 );
+			fade.Proportional = op.Boolean( "proportional 0/1", true );
+			fade.Ease = !fadeOut || op.Boolean( "ease in and out", true );
+			fade.Bias = op.Number( "fade bias", 0.5f );
+
+			SourceParticleAlphaFade SetWindow( bool outward, float offset, float duration, float edge )
 			{
-				Type = ParticleFloat.ValueType.CurveRange,
-				Evaluation = ParticleFloat.EvaluationType.Life,
-				CurveA = SourceParticleMath.Timeline( fadesA, alphaMin ),
-				CurveB = SourceParticleMath.Timeline( fadesB, alphaMax )
-			};
+				var controller = AlphaOperator<SourceParticleAlphaFade>();
+				controller.FadeOut = outward;
+				controller.Offset = offset;
+				controller.Duration = new( duration, duration );
+				controller.Edge = edge;
+				return controller;
+			}
+		}
+
+		void AddAlphaOscillation( PcfFile.Element op )
+		{
+			var osc = AlphaOperator<SourceParticleAlphaOscillation>();
+			osc.Start = new( op.Number( "start time min" ), op.Number( "start time max" ) );
+			osc.End = new( op.Number( "end time min", 1 ), op.Number( "end time max", 1 ) );
+			osc.Rate = new( op.Number( "oscillation rate min" ), op.Number( "oscillation rate max" ) );
+			osc.Frequency = new( op.Number( "oscillation frequency min", 1 ), op.Number( "oscillation frequency max", 1 ) );
+			osc.Phase = op.Number( "oscillation start phase", 0.5f );
+			osc.Multiplier = op.Number( "oscillation multiplier", 2 );
+			osc.Proportional = op.Boolean( "proportional 0/1", true );
+			osc.ProportionalWindow = op.Boolean( "start/end proportional", true );
+			osc.FadeIn = new( op.Number( "operator start fadein" ), op.Number( "operator end fadein" ) );
+			osc.FadeOut = new( op.Number( "operator start fadeout" ), op.Number( "operator end fadeout" ) );
+			osc.Period = op.Number( "operator fade oscillate" );
 		}
 
 		void ApplyRadius()
@@ -769,16 +924,17 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				if ( op.Number( "distance scale control point", -1 ) >= 0 ) Skip( op, "distance scale" );
 				return;
 			}
-			if ( name is not ("emit_continuously" or "emit_instantaneously") )
+			if ( name is not ("emit_continuously" or "emit noise" or "emit_instantaneously") )
 			{
 				Skip( op );
 				return;
 			}
 
-			var continuous = name == "emit_continuously";
+			var continuous = name != "emit_instantaneously";
+			var noisy = name == "emit noise";
 			var fadeIn = new Vector2( op.Number( "operator start fadein" ), op.Number( "operator end fadein" ) );
 			var fadeOut = new Vector2( op.Number( "operator start fadeout" ), op.Number( "operator end fadeout" ) );
-			var fade = continuous && (fadeIn != Vector2.Zero || fadeOut != Vector2.Zero) ? root.AddComponent<SourceParticleEmissionFade>() : null;
+			var fade = continuous && (noisy || fadeIn != Vector2.Zero || fadeOut != Vector2.Zero) ? root.AddComponent<SourceParticleEmissionFade>() : null;
 			if ( !continuous ) CheckStrengthFade( op );
 			var emitter = Shape();
 			var duration = op.Number( "emission_duration" );
@@ -789,6 +945,15 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			if ( fade is not null )
 			{
 				fade.Emitter = emitter;
+				if ( noisy )
+				{
+					fade.NoiseRange = new Vector2( op.Number( "emission minimum" ), op.Number( "emission maximum", 100 ) );
+					fade.TimeScale = op.Number( "time noise coordinate scale", 0.1f );
+					fade.WorldTimeScale = op.Number( "world time noise coordinate scale" );
+					fade.TimeOffset = op.Number( "time coordinate offset" );
+					fade.Absolute = op.Boolean( "absolute value" );
+					fade.Invert = op.Boolean( "invert absolute value" );
+				}
 				fade.Rate = emitter.Rate.ConstantValue;
 				fade.FadeIn = fadeIn;
 				fade.FadeOut = fadeOut;
@@ -799,6 +964,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 
 		ParticleEmitter Shape()
 		{
+			if ( modelPoint.HasValue ) return root.AddComponent<ParticleModelEmitter>();
 			if ( box is not null && sphere is null )
 			{
 				var min = Vector( box, "min" );
@@ -861,6 +1027,20 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			if ( string.IsNullOrWhiteSpace( material ) ) return;
 			if ( !loader.TryMaterial( material, out var source, out var parameters, out var sourceTexture ) ) return;
 
+			if ( name == "render_rope" && loader.Host.Ident != "r2" )
+			{
+				var rope = root.AddComponent<SourceParticleSplineRope>();
+				rope.MountName = loader.Host.Ident;
+				rope.MaterialName = System.IO.Path.ChangeExtension( VmtFile.NormalizePath( material, ".vmt" )["materials/".Length..], null );
+				rope.Additive = parameters.Boolean( "$additive" ) || parameters.Integer( "$spriterendermode", 0 ) == 5;
+				rope.Subdivisions = Math.Clamp( (int)op.Number( "subdivision_count", 3 ), 1, 64 );
+				var texelSize = op.Number( "texel_size", 4 );
+				rope.TextureScale = 1f / (sourceTexture.GetFrame( 0 ).Height * (texelSize > 0 ? texelSize : 1));
+				rope.ScrollRate = op.Number( "texture_scroll_rate" );
+				rope.Offset = op.Number( "texture_offset" );
+				return;
+			}
+
 			var trail = name == "render_sprite_trail";
 			var rateAsFps = op.Boolean( "use animation rate as FPS" );
 			if ( sourceTexture.Sheet is { } sheet )
@@ -868,15 +1048,17 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				sequenceMin = Math.Clamp( sequenceMin, 0, sheet.Sequences.Length - 1 );
 				sequenceMax = Math.Clamp( sequenceMax, sequenceMin, sheet.Sequences.Length - 1 );
 				effect.SheetSequence = true;
+				effect.SnapToFrame = source.ShaderName.Equals( "SpriteCard", StringComparison.OrdinalIgnoreCase ) && !parameters.Boolean( "$blendframes", true );
 				effect.SequenceTime = 0;
 				effect.SequenceId = new ParticleFloat( sequenceMin, sequenceMax + 0.999f );
 				effect.SequenceFitToLifetime = op.Boolean( "animation_fit_lifetime" );
-				var frames = sheet.Sequences[sequenceMin].Frames.Length;
+				var span = sheet.Sequences[sequenceMin].FrameSpan;
 				var rate = op.Number( "animation rate", trail ? 0.1f : 1 );
-				effect.SequenceSpeed = effect.SequenceFitToLifetime ? 1 : rateAsFps ? rate / frames : rate;
-				if ( sequenceLifetime is not null ) effect.Lifetime = frames / MathF.Max( 0.01f, sequenceLifetime.Number( "Frames Per Second", 30 ) );
-				var mixedFrameCounts = Enumerable.Range( sequenceMin, sequenceMax - sequenceMin + 1 ).Any( i => sheet.Sequences[i].Frames.Length != frames );
-				if ( mixedFrameCounts && (sequenceLifetime is not null || rateAsFps) ) Unsupported.Add( "sequences with different frame counts (timed from the first)" );
+				effect.SequenceSpeed = effect.SequenceFitToLifetime ? 1 : rateAsFps ? rate / span : rate;
+				if ( sequenceLifetime is not null ) effect.Lifetime = span / MathF.Max( 0.01f, sequenceLifetime.Number( "Frames Per Second", 30 ) );
+				if ( (sequenceLifetime is not null || rateAsFps && !effect.SequenceFitToLifetime)
+					&& Enumerable.Range( sequenceMin + 1, sequenceMax - sequenceMin ).Any( i => sheet.Sequences[i].FrameSpan != span ) )
+					Unsupported.Add( "sequences with different durations (timed from the first)" );
 			}
 
 			if ( source.ShaderName.Equals( "Refract", StringComparison.OrdinalIgnoreCase ) )
@@ -907,29 +1089,31 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			}
 
 			var renderer = AddRenderer( source, parameters, sourceTexture );
+			if ( SourceMaterialBuilder.SupportsAlpha( source.ShaderName.ToLowerInvariant() ) )
+				effect.Tint = effect.Tint.WithAlpha( Math.Clamp( parameters.Float( "$alpha", 1 ), 0, 1 ) );
 			// Respawn's systems carry an HDR color scale (Titanfall's bright energy glows) on top of the material's overbright.
 			var overbright = parameters.Float( "$overbrightfactor", 1 ) * system.Number( "color HDR scale", 1 );
 			if ( overbright != 1 ) effect.Brightness = overbright;
 
-			// SpriteCard $addself blends ONE, INVSRCALPHA: the alpha-blended sprite plus an additive copy of itself.
-			ParticleSpriteRenderer additiveSelf = null;
-			if ( parameters.Float( "$addself" ) != 0 && !renderer.Additive )
+			var addSelf = parameters.Float( "$addself" );
+			if ( addSelf != 0 && source.ShaderName.Equals( "SpriteCard", StringComparison.OrdinalIgnoreCase ) )
 			{
-				additiveSelf = AddRenderer( source, parameters, sourceTexture );
-				additiveSelf.Additive = true;
+				renderer.Additive = false;
+				root.GetOrAddComponent<SourceParticleSelfBlend>().Weight = overbright * addSelf;
 			}
+
+			// Source sorts translucent sprites back to front by default. Additive blending is order independent.
+			if ( !renderer.Additive && system.Boolean( "Sort particles", true ) )
+				renderer.SortMode = ParticleSpriteRenderer.ParticleSortMode.ByDistance;
 
 			if ( trail )
 			{
 				// Source draws a trail as wide as the radius, not the diameter.
 				effect.InitialScale = Scaled( effect.InitialScale, 0.5f );
-				foreach ( var r in new[] { renderer, additiveSelf }.Where( r => r is not null ) )
-				{
-					r.VelocityStretch = true;
-					r.StretchTime = trailLength;
-					r.StretchLengthLimits = new( op.Number( "min length" ), op.Number( "max length", 2000 ) );
-					r.StretchFadeIn = op.Number( "length fade in time" );
-				}
+				renderer.VelocityStretch = true;
+				renderer.StretchTime = trailLength;
+				renderer.StretchLengthLimits = new( op.Number( "min length" ), op.Number( "max length", 2000 ) );
+				renderer.StretchFadeIn = op.Number( "length fade in time" );
 				return;
 			}
 
@@ -951,7 +1135,6 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			}
 
 			renderer.Alignment = alignment;
-			if ( additiveSelf is not null ) additiveSelf.Alignment = alignment;
 		}
 
 		/// <summary>Respawn's model particles (shells, debris): a model per particle, scaled by its radius.</summary>
@@ -979,6 +1162,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 			renderer.Additive = parameters.Boolean( "$additive" ) || parameters.Integer( "$spriterendermode", 0 ) == 5;
 			renderer.Lighting = source.ShaderName.Equals( "VertexLitGeneric", StringComparison.OrdinalIgnoreCase );
 			renderer.DepthFeather = parameters.DepthFeather;
+			renderer.FogStrength = parameters.Boolean( "$nofog" ) ? 0 : 1;
 			return renderer;
 		}
 	}
@@ -1139,6 +1323,15 @@ internal static class SourceParticleMath
 
 	public static float SimpleSpline( float x ) => x * x * (3 - 2 * x);
 
+	internal static float Strength( float age, Vector2 fadeIn, Vector2 fadeOut, float period )
+	{
+		var time = period > 0 ? age / period % 1 : age;
+		if ( time < fadeIn.x || (fadeOut.y > 0 && time > fadeOut.y) ) return 0;
+		if ( time < fadeIn.y ) return RemapClamped( time, fadeIn.x, fadeIn.y, 0, 1 );
+		var start = MathF.Max( fadeIn.y, fadeOut.x );
+		return fadeOut.y > start ? RemapClamped( time, start, fadeOut.y, 1, 0 ) : 1;
+	}
+
 	/// <summary>Source's RemapValClamped.</summary>
 	public static float RemapClamped( float value, float inputMin, float inputMax, float outputMin, float outputMax )
 	{
@@ -1155,40 +1348,6 @@ internal static class SourceParticleMath
 	{
 		if ( life < start || life >= end ) return null;
 		return (life - start) / (end - start);
-	}
-
-	/// <summary>C_OP_FadeIn: alpha multiplier while the particle is younger than its fade time.</summary>
-	public static Func<float, float?> FadeIn( float time ) => life => life < time ? SimpleSpline( Math.Clamp( life / time, 0, 1 ) ) : null;
-
-	/// <summary>C_OP_FadeOut: alpha multiplier during the final <paramref name="time"/> of the particle's life.</summary>
-	public static Func<float, float?> FadeOut( float time, bool easeInAndOut, float bias )
-	{
-		time = MathF.Max( time, float.Epsilon );
-		var start = 1 - time;
-		return life =>
-		{
-			if ( life <= start ) return null;
-			var t = Math.Clamp( (life - start) / time, 0, 1 );
-			if ( easeInAndOut ) return MathF.Max( 0, 1 - SimpleSpline( t ) );
-			return 1 - Bias( t, bias == 0 ? 0.5f : bias );
-		};
-	}
-
-	/// <summary>C_OP_FadeAndKill, including its parameter validation.</summary>
-	public static Func<float, float?> FadeAndDecay( float startAlpha, float endAlpha, float startFadeIn, float endFadeIn, float startFadeOut, float endFadeOut )
-	{
-		endFadeIn = MathF.Max( endFadeIn, startFadeIn );
-		endFadeOut = MathF.Max( endFadeOut, startFadeOut );
-		if ( startFadeOut < startFadeIn ) (startFadeIn, startFadeOut) = (startFadeOut, startFadeIn);
-		if ( endFadeOut < endFadeIn ) (endFadeIn, endFadeOut) = (endFadeOut, endFadeIn);
-
-		return life =>
-		{
-			float? alpha = null;
-			if ( Window( life, startFadeIn, endFadeIn ) is { } fadeIn ) alpha = float.Lerp( startAlpha, 1, SimpleSpline( fadeIn ) );
-			if ( Window( life, startFadeOut, endFadeOut ) is { } fadeOut ) alpha = float.Lerp( 1, endAlpha, SimpleSpline( fadeOut ) );
-			return alpha;
-		};
 	}
 
 	/// <summary>C_OP_InterpolateRadius: radius multiplier within its window.</summary>
@@ -1220,7 +1379,14 @@ internal static class SourceParticleMath
 	public static float OscillationRate( float life, float rate, float frequency, float multiplier, float phase, float start, float end )
 	{
 		if ( life < start || life >= end ) return 0;
-		return rate.RadianToDegree() * MathF.Sin( MathF.Tau * (multiplier * life * frequency + phase) );
+		return rate.RadianToDegree() * OscillationWave( multiplier * life * frequency + phase );
+	}
+
+	// Source's oscillator uses alternating parabolic half-waves. A phase of 0.5 is the positive peak.
+	public static float OscillationWave( float phase )
+	{
+		var t = phase - 2 * MathF.Floor( phase * 0.5f );
+		return t < 1 ? 4 * t * (1 - t) : 4 * (t - 1) * (t - 2);
 	}
 
 	/// <summary>

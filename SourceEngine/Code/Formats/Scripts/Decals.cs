@@ -24,13 +24,16 @@ internal sealed class SourceDecalLibrary
 		{
 			if ( !block.IsBlock )
 				throw new InvalidDataException( $"{path}: decal definitions must be named blocks." );
-			if ( block.Name.Equals( "TranslationData", StringComparison.OrdinalIgnoreCase ) )
+			bool defaultTranslations = block.Name.Equals( "TranslationData", StringComparison.OrdinalIgnoreCase );
+			if ( defaultTranslations || block.Name.StartsWith( "TranslationData_", StringComparison.OrdinalIgnoreCase ) )
 			{
 				foreach ( var entry in block.Children )
 				{
 					if ( entry.IsBlock || entry.Name.Length != 1 )
 						throw new InvalidDataException( $"{path}: decal translations require single-character game materials." );
-					result.Translations[char.ToUpperInvariant( entry.Name[0] )] = entry.Value;
+					// Surface impact prefabs use the bullet table in games with separate damage types.
+					if ( defaultTranslations || block.Name.Equals( "TranslationData_Bullet", StringComparison.OrdinalIgnoreCase ) )
+						result.Translations[char.ToUpperInvariant( entry.Name[0] )] = entry.Value;
 				}
 				continue;
 			}

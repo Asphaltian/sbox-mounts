@@ -8,13 +8,21 @@ namespace Source1;
 /// Titanfall 2 saves them, whose string table has an int count and whose element types, names and string values are
 /// int indices into it rather than inline strings.
 /// </summary>
-internal sealed class PcfFile
+internal sealed partial class PcfFile
 {
 	internal sealed class Element( string type, string name )
 	{
 		public string Type { get; } = type;
 		public string Name { get; } = name;
 		public Dictionary<string, object> Attributes { get; } = new( StringComparer.OrdinalIgnoreCase );
+		public string FunctionName
+		{
+			get
+			{
+				var name = Text( "functionName", Name );
+				return OperatorAliases.GetValueOrDefault( name, name );
+			}
+		}
 		public string Text( string key, string fallback = "" ) => Attributes.GetValueOrDefault( key ) as string ?? fallback;
 		public float Number( string key, float fallback = 0 ) => Attributes.GetValueOrDefault( key ) switch { float f => f, int i => i, _ => fallback };
 		public bool Boolean( string key, bool fallback = false ) => Attributes.GetValueOrDefault( key ) is bool b ? b : fallback;
