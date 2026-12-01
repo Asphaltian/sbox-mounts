@@ -12,6 +12,20 @@ internal sealed partial class SourceMaterialBuilder
 		if ( !refract )
 			Bind( "$basetexture", "$frame", "g_tSourceSclera" );
 		Bind( "$iris", "$irisframe", "g_tSourceIris" );
+		if ( refract )
+		{
+			if ( !string.IsNullOrWhiteSpace( parameters.String( "$corneatexture" ) ) )
+			{
+				Bind( "$corneatexture", "$corneaframe", "g_tSourceCornea" );
+				material.Set( "g_flSourceParallax", parameters.Float( "$parallaxstrength", 0.25f ) );
+				material.Set( "g_flSourceCorneaBump", parameters.Float( "$corneabumpstrength", 1.0f ) );
+			}
+			if ( !string.IsNullOrWhiteSpace( parameters.String( "$ambientoccltexture" ) ) )
+			{
+				Bind( "$ambientoccltexture", "$ambientocclframe", "g_tSourceEyeOcclusion" );
+				material.Set( "g_vSourceEyeOcclusionColor", parameters.Vector( "$ambientocclcolor", new Vector3( 0.33f ) ) );
+			}
+		}
 		material.Set( "g_flSourceDilation", Math.Clamp( parameters.Float( "$dilation", 0.5f ), 0, 1 ) );
 		var tint = refract
 			? parameters.Vector( "$color", Vector3.One ) * parameters.Vector( "$color2", Vector3.One )
