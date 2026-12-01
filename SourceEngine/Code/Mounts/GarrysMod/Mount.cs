@@ -18,32 +18,6 @@ public sealed partial class Mount : SourceGameMount
 
 	internal const long SteamId = 4000;
 
-	private const string WorkshopCache = "garrysmod/cache/workshop/";
-
-	private protected override IEnumerable<ContentSource> FindContent( InitializeContext context )
-	{
-		if ( context.GetFileSystem( SteamId ) is not { } game ) return null;
-
-		// Cache entries can outlive the Workshop install. Add them only for matching installed legacy items.
-		var gameContent = ScanContent( game ).Where( source => !source.Path.StartsWith( WorkshopCache, StringComparison.OrdinalIgnoreCase ) );
-		return gameContent.Concat( WorkshopContent( game, context.GetInstalledWorkshopItems() ) );
-	}
-
-	static IEnumerable<ContentSource> WorkshopContent( BaseFileSystem game, IReadOnlyDictionary<ulong, BaseFileSystem> items )
-	{
-		foreach ( var (id, files) in items.OrderBy( item => item.Key ) )
-		{
-			var packages = files.FindFile( "", "*.gma" ).Order( StringComparer.OrdinalIgnoreCase ).ToArray();
-			foreach ( var package in packages )
-				yield return new( files, package, true );
-
-			// GMod unpacks legacy Workshop downloads into a seekable GMA named after the published file ID.
-			var cached = $"{WorkshopCache}{id}.gma";
-			if ( packages.Length == 0 && game.FileExists( cached ) && files.FindFile( "", "*_legacy.bin" ).Any() )
-				yield return new( game, cached, true );
-		}
-	}
-
 	// Garry's Mod's copy of the archives in a standalone game's shared hl2 folder.
 	internal static IEnumerable<ContentSource> SharedArchives( BaseFileSystem garrysMod ) =>
 		garrysMod.FindFile( "sourceengine", "hl2_*_dir.vpk" )
