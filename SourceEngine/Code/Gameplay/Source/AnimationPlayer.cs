@@ -328,7 +328,10 @@ public sealed class AnimationPlayer : IDisposable
 		var overlayParameters = new List<(string[] Keys, GraphBuilder.Node Id, GraphBuilder.Node Weight, GraphBuilder.Node[] Rates, GraphBuilder.Node Cycle, Dictionary<string, SourceModelSequenceData[]> Companions, bool Synchronized)>();
 		foreach ( var (name, list) in OverlayLayers )
 		{
-			var playable = list.Where( x => _sequences.Get( x ) is { Delta: false } && HasClip( x ) ).Distinct().ToArray();
+			var playable = list.Where( x => _sequences.Get( x ) is not null && HasClip( x ) ).Distinct().ToArray();
+			// One graph layer has one blend mode. Prefer absolute poses when the list mixes pose types.
+			if ( playable.Any( x => !_sequences.Get( x ).Delta ) )
+				playable = playable.Where( x => !_sequences.Get( x ).Delta ).ToArray();
 			if ( playable.Length == 0 )
 				continue;
 
@@ -527,10 +530,11 @@ public sealed class AnimationPlayer : IDisposable
 		{
 			// A two-slot machine per overlay layer, masked per clip by its sequence's weightlist; looping in the graph either way,
 			// as a one-shot fades out before its end and a caller may loop a non-looping clip.
-			// The inactive state must share the clips' parent space; ZeroPose is additive.
+			// The inactive state must use the same pose space as the clips.
+			var additive = _sequences.Get( ClipOf( overlay.Keys[1] ) ).Delta;
 			var machine = Selector( overlay.Id, overlay.Keys, i =>
 			{
-				if ( i == 0 ) return builder.ReferencePose();
+				if ( i == 0 ) return additive ? builder.ZeroPose() : builder.ReferencePose();
 				var clip = ClipOf( overlay.Keys[i] );
 				var unlayered = SourceAnimations.UnlayeredClip( clip );
 				if ( overlay.Companions[clip].Length > 0 && _model.AnimationClips().ContainsKey( unlayered ) )
@@ -538,7 +542,7 @@ public sealed class AnimationPlayer : IDisposable
 				if ( overlay.Cycle is not null ) return builder.TimeControlledClip( ResolveClip( clip ), overlay.Cycle, new() { SampleRootMotion = false } );
 				return builder.SpeedScale( builder.Clip( ResolveClip( clip ), new() { Looping = true, SampleRootMotion = false } ), overlay.Rates[SlotOf( overlay.Keys[i] )] );
 			}, ( from, to ) => from == 0 || to == 0 ? 0 : 0.15f );
-			layers.AddLayer( machine, new() { BlendMode = GraphBuilder.LayerBlendMode.Overlay, Synchronized = overlay.Synchronized, IgnoreEvents = true, Weight = overlay.Weight, BoneMask = OverlayMask( builder, overlay.Keys, overlay.Id ) } );
+			layers.AddLayer( machine, new() { BlendMode = additive ? GraphBuilder.LayerBlendMode.Additive : GraphBuilder.LayerBlendMode.Overlay, Synchronized = overlay.Synchronized, IgnoreEvents = true, Weight = overlay.Weight, BoneMask = OverlayMask( builder, overlay.Keys, overlay.Id ) } );
 
 			// A masked clip's additive layers (the spine of an arm gesture, an aim matrix) play beside it, keyed by the overlay's selection
 			// so they switch and restart with it, one layer per position in the clips' AdditiveLayers lists.
