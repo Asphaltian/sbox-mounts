@@ -38,6 +38,7 @@ public class NpcCorpse : Component
 		go.WorldTransform = npc.Renderer.WorldTransform;
 		renderer = go.AddComponent<SkinnedModelRenderer>();
 		renderer.Model = npc.Renderer.Model;
+		npc.AddCorpseEffects( go );
 
 		if ( npc.Definition.Gibs != GibSet.None )
 		{

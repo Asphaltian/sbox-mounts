@@ -2,13 +2,13 @@ using System;
 
 namespace GoldSrc.HalfLife;
 
-internal static partial class PersonnelRagdoll
+internal static partial class NpcRagdoll
 {
 	[ConVar( "hl1_ragdolls" )] public static bool Enabled { get; set; } = true;
 
 	record struct Shape( float Mass, Vector3 Center, Vector3 HalfSize, float Radius );
 	record struct Limit( Transform Frame, float? Swing, float MinTwist, float MaxTwist );
-	record struct Part( string Bone, bool Right, int Parent, Shape Shape, Limit Joint );
+	record struct Part( string Bone, int Parent, Shape Shape, Limit Joint );
 
 	// The solver measures twist about frame Z. The model's hinge axis is Z and its limb twist axis is X.
 	static readonly Transform HingeFrame = Transform.Zero;
@@ -19,12 +19,12 @@ internal static partial class PersonnelRagdoll
 	static Shape Box( float mass, Vector3 center, Vector3 halfExtents ) => new( mass, center, halfExtents, 0 );
 	static Shape Limb( float mass, float x, float y, float length, float radius ) => new( mass, new( x, y, 0 ), Vector3.Forward * (length / 2 - radius), radius );
 
-	static List<Part> Parts( Anatomy shape, bool hd, string chestBone )
+	static List<Part> Parts( Anatomy shape, string prefix, string chestBone, bool hd )
 	{
 		var parts = new List<Part>( 15 );
 		int Add( string bone, int parent, Shape body, Limit joint, bool right = false )
 		{
-			parts.Add( new( bone, right, parent, body, joint ) );
+			parts.Add( new( prefix + bone, parent, right ? body with { Center = body.Center.WithZ( -body.Center.z ) } : body, joint ) );
 			return parts.Count - 1;
 		}
 
@@ -49,28 +49,26 @@ internal static partial class PersonnelRagdoll
 
 	internal static bool Build( string path, ModelBuilder builder, Mdl.Bone[] bones, Transform[] poses, Surface surface )
 	{
-		var rig = path switch
+		var parts = path switch
 		{
-			"valve/models/scientist.mdl"    => (Scientist,   "Bip02 ", "Spine1", false),
-			"valve_hd/models/scientist.mdl" => (ScientistHd, "Bip01 ", "Spine1", true),
-			"valve/models/barney.mdl"       => (Barney,      "Bip01 ", "Spine2", false),
-			"valve_hd/models/barney.mdl"    => (BarneyHd,    "Bip01 ", "Spine1", true),
-			_ => default
+			"valve/models/scientist.mdl"    => Parts( Scientist,   "Bip02 ", "Spine1", false ),
+			"valve_hd/models/scientist.mdl" => Parts( ScientistHd, "Bip01 ", "Spine1", true ),
+			"valve/models/barney.mdl"       => Parts( Barney,      "Bip01 ", "Spine2", false ),
+			"valve_hd/models/barney.mdl"    => Parts( BarneyHd,    "Bip01 ", "Spine1", true ),
+			"valve/models/player.mdl"       => Parts( Player,      "Bip01 ", "Spine2", false ),
+			_ => CreatureParts( path )
 		};
-		var (anatomy, prefix, chest, hd) = rig;
-		if ( prefix is null ) return false;
-
-		var parts = Parts( anatomy, hd, chest );
-		var indices = parts.Select( p => Array.FindIndex( bones, b => b.Name == prefix + p.Bone ) ).ToArray();
+		if ( parts is null ) return false;
+		var indices = parts.Select( p => Array.FindIndex( bones, b => b.Name == p.Bone ) ).ToArray();
 		if ( indices.Contains( -1 ) ) return false;
 
 		for ( int i = 0; i < parts.Count; i++ )
 		{
-			var (_, right, parent, shape, joint) = parts[i];
+			var (_, parent, shape, joint) = parts[i];
 			int bone = indices[i];
 			var pose = poses[bone];
 			var body = builder.AddBody( shape.Mass, surface, bones[bone].Name ).SetBindPose( pose ).SetDamping( 0.1f, 0.6f );
-			var center = right ? shape.Center.WithZ( -shape.Center.z ) : shape.Center;
+			var center = shape.Center;
 			if ( shape.Radius > 0 ) body.AddCapsule( new Capsule( center - shape.HalfSize, center + shape.HalfSize, shape.Radius ) );
 			else body.AddBox( shape.HalfSize, new Transform( center ) );
 

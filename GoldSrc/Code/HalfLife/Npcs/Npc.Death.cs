@@ -75,13 +75,16 @@ public partial class Npc
 
 	protected sealed override GameObject CreateRagdoll() => _gibbed ? null : CreateCorpse();
 
+	internal virtual void AddCorpseEffects( GameObject go ) { }
 	internal virtual NpcCorpse AddCorpseComponent( GameObject go ) => go.AddComponent<NpcCorpse>();
 	internal virtual bool AnchoredCorpse => false;
 
+	protected virtual GameObject SpawnPhysicsCorpse() => NpcCorpse.SpawnRagdoll( this );
+
 	protected virtual GameObject CreateCorpse()
 	{
-		if ( PersonnelRagdoll.Enabled && !FadeCorpse && Renderer.Model?.Physics?.Joints.Count > 0 )
-			return NpcCorpse.SpawnRagdoll( this );
+		if ( NpcRagdoll.Enabled && !FadeCorpse && Renderer.Model?.Physics?.Joints.Count > 0 )
+			return SpawnPhysicsCorpse();
 		if ( DeathSequence is null ) return base.CreateRagdoll();
 		return NpcCorpse.Spawn( this, DeathSequence, AnchoredCorpse );
 	}

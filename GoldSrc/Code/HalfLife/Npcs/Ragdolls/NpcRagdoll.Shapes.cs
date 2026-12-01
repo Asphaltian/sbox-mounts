@@ -1,6 +1,6 @@
 namespace GoldSrc.HalfLife;
 
-internal static partial class PersonnelRagdoll
+internal static partial class NpcRagdoll
 {
 	record struct Anatomy( Shape Pelvis, Shape Chest, Shape Head, Shape Thigh, Shape Calf, Shape Foot, Shape UpperArm, Shape Forearm, Shape Hand );
 
@@ -44,4 +44,16 @@ internal static partial class PersonnelRagdoll
 		Chest = Box( 32.5f, new( 6.5f, 1, 0 ), new( 7, 6, 8 ) ),
 		UpperArm = Limb( 3.5f, 5.5f, -1, 12, 3 )
 	};
+
+	static readonly Anatomy Player = new(
+		Pelvis:   Box( 10, new( 0, 0.5f, 0 ), new( 4, 4.5f, 6 ) ),
+		Chest:    Box( 24, new( 3, 0, 0 ), new( 7, 5.5f, 7 ) ),
+		Head:     Box( 5, new( 4, 0.5f, 0 ), new( 4, 4, 3 ) ),
+		Thigh:    Limb( 8, 8.5f, 0, 17, 3.2f ),
+		Calf:     Limb( 4, 8.5f, 0, 17, 2.6f ),
+		Foot:     Box( 1.5f, new( 1.5f, 3, 0 ), new( 2, 4.7f, 2.2f ) ),
+		UpperArm: Limb( 3, 5, 0.5f, 12, 2.3f ),
+		Forearm:  Limb( 2, 5, 0.5f, 10, 2 ),
+		Hand:     Box( 0.8f, new( 1.5f, 0, 0 ), new( 1.5f, 1.3f, 2.4f ) )
+	);
 }
