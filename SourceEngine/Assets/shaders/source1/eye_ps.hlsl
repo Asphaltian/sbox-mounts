@@ -18,6 +18,8 @@ CreateInputTexture2D( SourceEyeOcclusion, Srgb, 8, "None", "_occl", "Source 1", 
 Texture2D g_tSourceEyeOcclusion < Channel( RGBA, Box( SourceEyeOcclusion ), Srgb ); OutputFormat( DXT5 ); SrgbRead( true ); >;
 float g_flSourceParallax < Default( 0 ); >;
 float g_flSourceCorneaBump < Default( 0 ); >;
+float g_flSourceEyeRadius < Default( 0 ); >;
+float g_flSourceEyeClip < Default( 0 ); >;
 float3 g_vSourceEyeOcclusionColor < Default3( 1, 1, 1 ); >;
 #endif
 
@@ -28,6 +30,17 @@ float4 MainPs( PixelInput i ) : SV_Target0
 	material.Roughness = 0.15;
 	#if S_SOURCE_EYE_REFRACT
 		float2 corneaUv = i.vTextureCoords.zw;
+		float sphereRadius = g_flSourceEyeRadius * i.vEyeCenterScale.w;
+		if ( sphereRadius > 0 )
+		{
+			float3 ray = -CalculatePositionToCameraDirWs( material.WorldPosition );
+			float3 delta = material.WorldPosition - i.vEyeCenterScale.xyz;
+			float3 perpendicular = delta - dot( delta, ray ) * ray;
+			float thickness = sphereRadius * sphereRadius - dot( perpendicular, perpendicular );
+			if ( g_flSourceEyeClip > 0 ) clip( thickness );
+			float3 hit = thickness > 0 ? perpendicular - ray * sqrt( max( 0, thickness ) ) : material.Normal * sphereRadius;
+			corneaUv = 0.5 + float2( dot( hit, i.vEyeWorldU ), dot( hit, i.vEyeWorldV ) ) / i.vEyeCenterScale.w;
+		}
 		float4 cornea = g_tSourceCornea.Sample( g_sSourceEye, corneaUv );
 		float2 offset = corneaUv * 0.5 - 0.25;
 		// Use the projected iris axes, which rotate independently of the socket's mesh UVs.

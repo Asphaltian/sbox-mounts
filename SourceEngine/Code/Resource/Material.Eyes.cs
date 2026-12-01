@@ -14,6 +14,9 @@ internal sealed partial class SourceMaterialBuilder
 		Bind( "$iris", "$irisframe", "g_tSourceIris" );
 		if ( refract )
 		{
+			material.Set( "g_flSourceEyeRadius", parameters.Boolean( "$raytracesphere" )
+				? parameters.Float( "$eyeballradius", 0.5f ) : 0 );
+			material.Set( "g_flSourceEyeClip", parameters.Boolean( "$spheretexkillcombo" ) ? 1f : 0f );
 			if ( !string.IsNullOrWhiteSpace( parameters.String( "$corneatexture" ) ) )
 			{
 				Bind( "$corneatexture", "$corneaframe", "g_tSourceCornea" );
