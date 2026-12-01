@@ -26,9 +26,14 @@ static partial class WeaponEffects
 	/// <summary>
 	/// Handgun and shotgun particles are emitted in world space.
 	/// </summary>
-	public static void MuzzleFlash( string type, GameObject attachment, bool firstPerson, string mount, float scale = 1 )
+	public static void MuzzleFlash( string type, GameObject attachment, bool firstPerson, string mount, float scale = 1, string particle = null )
 	{
 		if ( Application.IsDedicatedServer || !attachment.IsValid() ) return;
+		if ( particle is not null )
+		{
+			MountedEffects.Attach( particle, attachment, mount );
+			return;
+		}
 		if ( Sandbox.Mounting.Directory.Get( mount ) is SourceGameMount source && source.DrawMuzzleFlash( type, attachment, firstPerson, scale ) ) return;
 		if ( !firstPerson && type is ("AR2" or "COMBINE") )
 		{

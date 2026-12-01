@@ -72,7 +72,7 @@ public class MeleeWeapon : Weapon
 		ShootBullet( tr, damage, Damage * DamageForce.ImpulsePerDamage, hitboxTags: false );
 	}
 
-	SceneTraceResult TraceSwing( Ray aim )
+	protected SceneTraceResult TraceSwing( Ray aim )
 	{
 		// Source swings use MASK_SHOT_HULL, which hits the player hull without hitgroups.
 		var trace = Scene.Trace.Ray( aim, Range ).IgnoreGameObjectHierarchy( AimIgnoreRoot );

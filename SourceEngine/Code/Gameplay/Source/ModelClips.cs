@@ -19,7 +19,6 @@ public sealed class ModelClips : IReadOnlyDictionary<string, Clip>
 	readonly Dictionary<string, Clip> _loaded = new( StringComparer.OrdinalIgnoreCase );
 	Skeleton _skeleton;
 	bool _skeletonLoaded;
-	Graph _pickupPose;
 	Dictionary<string, Graph> _sequenceGraphs;
 	List<PlaybackGraph> _playbackGraphs;
 
@@ -66,18 +65,6 @@ public sealed class ModelClips : IReadOnlyDictionary<string, Clip>
 		builder.WithSkeleton( Skeleton );
 		var playback = builder.Clip( clip, new() { Looping = sequence.Looping, SampleRootMotion = false } );
 		return _sequenceGraphs[sequence.Name] = builder.Create( playback, sequence.Name );
-	}
-
-	// Dropped weapons use the first frame of their world model's default sequence.
-	internal Graph PickupPose( Model model )
-	{
-		if ( _pickupPose is not null ) return _pickupPose;
-		var sequence = ModelSequences.Of( model ).All.FirstOrDefault();
-		if ( !TryGetValue( sequence?.Name, out var clip ) || Skeleton is null ) return null;
-
-		var builder = Graph.Builder;
-		builder.WithSkeleton( Skeleton );
-		return _pickupPose = builder.Create( builder.Pose( clip, new GraphBuilder.PoseSettings() ), "Weapon pickup pose" );
 	}
 
 	public bool TryGetValue( string key, out Clip value )

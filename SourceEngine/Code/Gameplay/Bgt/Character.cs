@@ -5,7 +5,31 @@ namespace Source1.Bgt;
 [Title( "Bloody Good Time Character" )]
 public sealed class Character : CreatureNpc
 {
-	bool Contestant => Voice is not null and not "Guard";
+	[Sync( SyncFlags.FromHost )] internal TimeUntil SleepUntil { get; private set; }
+	[Sync( SyncFlags.FromHost )] internal TimeUntil GluedUntil { get; private set; }
+	readonly HashSet<Tazer> _tazers = new();
+	internal bool Tazered => _tazers.Count > 0;
+
+	internal void SetTazered( Tazer weapon, bool active )
+	{
+		if ( !active ) { _tazers.Remove( weapon ); return; }
+		if ( !_tazers.Add( weapon ) || !Networking.IsHost ) return;
+		EndCurrentSchedule();
+		Movement?.Stop();
+	}
+
+	internal void Restrain( bool asleep, float duration = 10 )
+	{
+		if ( asleep ) SleepUntil = System.MathF.Max( SleepUntil, duration );
+		else GluedUntil = duration;
+		EndCurrentSchedule();
+		Movement?.Stop();
+	}
+
+	protected override Sandbox.Npcs.Schedules.BaseSchedule SelectSchedule() =>
+		SleepUntil > 0 || GluedUntil > 0 || Tazered ? null : base.SelectSchedule();
+
+	internal bool Contestant => Voice is not null and not "Guard";
 	private protected override (string Idle, string Walk, string Run) LocomotionClips( ModelSequences sequences )
 	{
 		Renderer.BodyGroups = Renderer.Model.Parts.DefaultMask;

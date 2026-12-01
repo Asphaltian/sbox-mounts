@@ -11,7 +11,7 @@ namespace Source1;
 [Alias( "Source1.SourceProjectile", "SourceProjectile" )]
 public abstract partial class Projectile : Component
 {
-	public enum Kinds { Bolt, Rocket, Grenade, ContactGrenade, EnergyBall, Bugbait, HeGrenade, Flashbang, SmokeGrenade, DodSmoke, DodFrag }
+	public enum Kinds { Bolt, Rocket, Grenade, ContactGrenade, EnergyBall, Bugbait, HeGrenade, Flashbang, SmokeGrenade, DodSmoke, DodFrag, BgtBolt, BgtRocket, BgtDart, BgtFlare, BgtRemoteMine, BgtMolotov, BgtGlue, BgtSheep, BgtRoboRat, BgtPowder, BgtFlame }
 
 	const float ConvergeTime = 0.15f;
 	[Property] public string MountName { get; set; }
@@ -32,6 +32,7 @@ public abstract partial class Projectile : Component
 	protected virtual float? Physical => null;
 	/// <summary>False for projectiles Source draws entirely in code, such as the combine ball.</summary>
 	protected virtual bool DrawModel => true;
+	protected virtual bool HostOnly => false;
 	protected virtual string InitialModelPath => ModelPath;
 	protected TimeSince Age;
 	protected GameObject Visual { get; private set; }
@@ -82,7 +83,7 @@ public abstract partial class Projectile : Component
 		var projectile = (Projectile)go.Components.Create( type );
 		projectile.MountName = mount;
 		projectile.ModelPath = model;
-		projectile.TrailParticle = trail;
+		projectile.TrailParticle = trail ?? projectile.TrailParticle;
 		projectile.Damage = damage;
 		projectile.Radius = radius;
 		projectile.Weapon = weapon;
@@ -99,8 +100,9 @@ public abstract partial class Projectile : Component
 			body.AngularVelocity = spin ?? projectile.Spin;
 			if ( weapon.IsValid() ) go.AddComponent<PhysicsFilter>().Body = weapon.GameObject;
 		}
+		if ( projectile.HostOnly ) go.NetworkMode = NetworkMode.Never;
 		go.Enabled = true;
-		go.NetworkSpawn();
+		if ( !projectile.HostOnly ) go.NetworkSpawn();
 		return projectile;
 	}
 
@@ -233,7 +235,7 @@ public abstract partial class Projectile : Component
 	protected virtual bool IsBlastUnderwater() => SourceWaterMap.IsUnderwater( Scene, WorldPosition )
 		&& SourceWaterMap.IsUnderwater( Scene, WorldPosition + Vector3.Up * 24 );
 
-	protected void Explode( bool playPrefabSound = false, string particle = null, Rotation rotation = default )
+	protected void Explode( bool playPrefabSound = false, string particle = null, Rotation rotation = default, string sound = null )
 	{
 		var prefab = MountContent.Prefab( MountName, "explosion" );
 		var depth = SourceWaterMap.ExplosionDepth( Scene, WorldPosition ) ?? -1;
@@ -250,14 +252,14 @@ public abstract partial class Projectile : Component
 		}.Spawn( playPrefabSound, playPrefabParticle: depth < 0 && particle is null, applyDamage: Blast == BlastMode.PropFalloff );
 		if ( Blast != BlastMode.PropFalloff ) ApplyBlast();
 
-		if ( (prefab is not null || particle is not null) && blast.IsValid() ) ExplosionEffects( WorldPosition, MountName, depth, Damage, particle, rotation );
+		if ( (prefab is not null || particle is not null) && blast.IsValid() ) ExplosionEffects( WorldPosition, MountName, depth, Damage, particle, rotation, sound );
 		GameObject.Destroy();
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void ExplosionEffects( Vector3 position, string mountName, float depth, float magnitude, string particle = null, Rotation rotation = default )
+	internal static void ExplosionEffects( Vector3 position, string mountName, float depth, float magnitude, string particle = null, Rotation rotation = default, string soundName = null )
 	{
-		var name = "BaseExplosionEffect.Sound";
+		var name = soundName ?? "BaseExplosionEffect.Sound";
 		if ( depth >= 0 )
 		{
 			// Beyond the 512-unit surface trace, Source places the splash at the blast itself.
@@ -284,13 +286,17 @@ public abstract partial class Projectile : Component
 		WeaponEffects.PlaceDecal( prefab, target, local );
 	}
 
-	protected void PlayImpact( SceneTraceResult tr, string sound, bool impactEffect = true ) =>
-		Impact( new BaseCombatWeapon.ShotEffect( tr.HitPosition, tr.Hit, tr.Normal, tr.GameObject, tr.Surface ), Velocity.Normal, sound, impactEffect, MountName );
+	protected void PlayImpact( SceneTraceResult tr, string sound, bool impactEffect = true, bool surfaceSound = true ) =>
+		Impact( new BaseCombatWeapon.ShotEffect( tr.HitPosition, tr.Hit, tr.Normal, tr.GameObject, tr.Surface ), Velocity.Normal, sound, impactEffect, surfaceSound, MountName );
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	static void Impact( BaseCombatWeapon.ShotEffect shot, Vector3 direction, string sound, bool impactEffect, string mountName )
+	static void Impact( BaseCombatWeapon.ShotEffect shot, Vector3 direction, string sound, bool impactEffect, bool surfaceSound, string mountName )
 	{
-		if ( impactEffect && shot.Hit ) BaseCombatWeapon.ImpactEffect( shot, direction );
+		if ( impactEffect && shot.Hit )
+		{
+			if ( surfaceSound ) BaseCombatWeapon.ImpactEffect( shot, direction );
+			else BaseCombatWeapon.ImpactPrefab( shot.HitObject, shot.Surface, shot.HitPosition, shot.Normal, direction );
+		}
 		if ( Sounds.Sound( sound, mountName ) is { } soundEvent ) Sound.Play( soundEvent, shot.HitPosition );
 	}
 }

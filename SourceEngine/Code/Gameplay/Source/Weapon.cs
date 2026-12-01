@@ -48,9 +48,12 @@ public abstract class Weapon : BaseCombatWeapon
 	TimeUntil _nextEmptyClick;
 	TimeUntil _deployUntil;
 	protected internal bool IsDeploying => _deployUntil > 0;
+	[Property] public string HolsterSequence { get; set; }
+	TimeUntil? _putAwayAt;
 
 	protected override void OnEquipped()
 	{
+		_putAwayAt = null;
 		ViewModelPrefab = RefreshPrefab( ViewModelPrefab );
 		WorldModelPrefab = RefreshPrefab( WorldModelPrefab );
 		// A late-joining client can receive the weapon before its mounted model prefabs.
@@ -70,6 +73,28 @@ public abstract class Weapon : BaseCombatWeapon
 		// Drawing sets the earliest attack time, including any shot or swing still on cooldown.
 		if ( primary > (float)NextPrimaryFire ) NextPrimaryFire = primary;
 		if ( secondary > (float)NextSecondaryFire ) NextSecondaryFire = secondary;
+	}
+
+	protected override bool OnHolstering( BaseInventoryItem next )
+	{
+		if ( !base.OnHolstering( next ) ) return false;
+		if ( next is not null || string.IsNullOrEmpty( HolsterSequence ) || !Setup.ViewModel.IsValid() ) return true;
+		var duration = WeaponClips.Duration( Setup.ViewModel, HolsterSequence );
+		if ( duration <= 0 ) return true;
+		if ( Networking.IsHost && _putAwayAt is null ) BeginPutAway( duration );
+		return false;
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	void BeginPutAway( float duration )
+	{
+		_putAwayAt = duration;
+		if ( WeaponModel is ViewModel view ) view.PlaySequence( HolsterSequence );
+	}
+
+	protected override void OnControl()
+	{
+		if ( _putAwayAt is null ) base.OnControl();
 	}
 
 	protected override void OnDestroy()
@@ -92,6 +117,7 @@ public abstract class Weapon : BaseCombatWeapon
 
 	internal virtual string BrassForEvent( SourceModelSequenceData.Event e ) => null;
 	internal virtual string SelectAttackClip( WeaponClips clips ) => null;
+	[Property] public string MuzzleFlashParticle { get; set; }
 	internal virtual string WorldMuzzleAttachment => null;
 	internal virtual bool UsesDeployedClips => false;
 	internal virtual float ViewModelFovOffset => 0;
@@ -156,7 +182,7 @@ public abstract class Weapon : BaseCombatWeapon
 	/// <summary>Random roll of the first-person view punch per attack (min, max degrees).</summary>
 	[Property, Group( "Camera" )] public Vector2 PunchRoll { get; set; } = new( 0.5f, 0.5f );
 
-	public enum PunchResponses { Oscillate, AddImpulse, ResetImpulse }
+	public enum PunchResponses { Oscillate, AddImpulse, ResetImpulse, AddAngle }
 
 	[Property, Group( "Camera" )] public PunchResponses PunchResponse { get; set; }
 
@@ -264,6 +290,8 @@ public abstract class Weapon : BaseCombatWeapon
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
+		if ( Networking.IsHost && _putAwayAt is { } end && end <= 0 && Inventory.IsValid() && Inventory.ActiveItem == this )
+			Inventory.ForceHolster();
 		ShowStandalone();
 		// The initial inventory snapshot can equip the proxy before its holder has a renderer.
 		if ( IsProxy && !WorldModel.IsValid() && IsActive && WorldModelPrefab.IsValid() && HolderRenderer.IsValid() )
@@ -307,6 +335,10 @@ public abstract class Weapon : BaseCombatWeapon
 		if ( PunchResponse == PunchResponses.Oscillate )
 		{
 			if ( punch != Angles.Zero ) Scene.Camera?.AddPunch( punch, PunchFrequency, PunchDuration );
+		}
+		else if ( PunchResponse == PunchResponses.AddAngle )
+		{
+			if ( punch != Angles.Zero ) ViewPunch.AddAngle( Owner, punch );
 		}
 		else ViewPunch.Apply( Owner, punch, PunchResponse == PunchResponses.ResetImpulse );
 
@@ -363,11 +395,11 @@ public abstract class Weapon : BaseCombatWeapon
 		PostWeaponEvent( WeaponEvents.Attack );
 	}
 
-	internal void MeleeHit( SceneTraceResult trace, float damage, float force, string sound )
+	internal void MeleeHit( SceneTraceResult trace, float damage, float force, string sound, TagSet tags = null )
 	{
 		trace.Direction = AimRay.Forward;
 		MeleeImpactEffects( new ShotEffect( trace.HitPosition, true, trace.Normal, trace.GameObject, ImpactSurface( trace ), AimRay.Position ), sound );
-		ShootBullet( trace, damage, force, [DamageTags.Melee], hitboxTags: false );
+		ShootBullet( trace, damage, force, tags ?? [DamageTags.Melee], hitboxTags: false );
 	}
 
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]

@@ -20,6 +20,13 @@ public sealed class WeaponWorldModel : BaseWeaponModel
 	Model _unsilencedModel;
 	TimeUntil _pumpAt;
 	GameObject _leftHand;
+	Transform _prefabGrip;
+
+	protected override void OnStart()
+	{
+		base.OnStart();
+		_prefabGrip = Renderer.IsValid() ? Renderer.LocalTransform : global::Transform.Zero;
+	}
 
 	/// <summary>The weapon it shows, which a held copy isn't parented under.</summary>
 	internal BaseCombatWeapon Weapon => _weapon;
@@ -36,6 +43,11 @@ public sealed class WeaponWorldModel : BaseWeaponModel
 		base.OnAttack( hitPoint, origin );
 		if ( _weapon is not BulletWeapon weapon )
 		{
+			if ( _weapon is Weapon { MuzzleFlashParticle: { } particle } )
+			{
+				MountedEffects.Attach( particle, NextMuzzle(), MountContent.Of( Renderer.Model ) );
+				return;
+			}
 			foreach ( var (flashType, attachment) in _projectileFlashes )
 				WeaponEffects.MuzzleFlash( flashType, Renderer.GetAttachmentObject( attachment ), false, MountContent.Of( Renderer.Model ) );
 			return;
@@ -43,7 +55,7 @@ public sealed class WeaponWorldModel : BaseWeaponModel
 		// World models rarely author their own flash; the viewmodel's AE_MUZZLEFLASH names the weapon's.
 		var type = _ownFlashType ?? weapon.Setup.FlashType ?? "SMG1";
 		var mount = MountContent.Of( Renderer.Model );
-		if ( !weapon.Silenced ) WeaponEffects.MuzzleFlash( type, NextMuzzle(), false, mount, weapon.Setup.FlashScale );
+		if ( !weapon.Silenced ) WeaponEffects.MuzzleFlash( type, NextMuzzle(), false, mount, weapon.Setup.FlashScale, weapon.MuzzleFlashParticle );
 		if ( alternate && weapon.AlternateProjectile == Projectile.Kinds.ContactGrenade ) return;
 		// weapon_shotgun's Pump plays its sound for everyone; the owner's viewmodel plays it with the pump clip.
 		if ( weapon.Setup.PumpDelay is { } delay )
@@ -126,7 +138,7 @@ public sealed class WeaponWorldModel : BaseWeaponModel
 	{
 		_alignedModel = Renderer.Model;
 		ReleaseLeftHand();
-		Renderer.LocalTransform = global::Transform.Zero;
+		Renderer.LocalTransform = _prefabGrip;
 		// Counter-Strike's dual Elites carry their second gun on the left hand bone.
 		if ( Renderer.Model.Bones.GetBone( "ValveBiped.Bip01_L_Hand" ) is { } left && Renderer.GetBoneObject( left ) is { } leftObject )
 		{

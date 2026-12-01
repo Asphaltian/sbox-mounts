@@ -142,7 +142,7 @@ public abstract partial class SourceGameMount : BaseGameMount
 		MountGameSounds( context, current.Weapons.Values.SelectMany( x => x ).Distinct() );
 		MountSpeech( context, current );
 		MountParticles( context, current );
-		MountEntities( context );
+		MountEntities( context, current );
 		try
 		{
 			MountSurfaces( context, current );

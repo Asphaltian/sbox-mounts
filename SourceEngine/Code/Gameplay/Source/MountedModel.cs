@@ -70,7 +70,7 @@ public sealed class MountedModel : Component
 			foreach ( var (part, choice) in SourceMount?.GetWeaponData( ResolvedModelPath )?.FirstOrDefault( x => x.BodyGroups.Count > 0 )?.BodyGroups ?? [] )
 				if ( model.Parts.Get( part ) is not null ) Renderer.SetBodyGroup( part, choice );
 			var weapon = GetComponentInParent<BaseCombatWeapon>();
-			if ( weapon is Weapon pickup && pickup.DroppedGameObject == GameObject && ModelClips.Of( model ).PickupPose( model ) is { } pose )
+			if ( weapon is Weapon pickup && pickup.DroppedGameObject == GameObject && Sandbox.Animation.Graph.Load( $"{model.ResourcePath}/{PickupPoseLoader.FileName}" ) is { } pose )
 			{
 				Renderer.Animation.Graph = pose;
 				Renderer.UseAnimGraph = true;

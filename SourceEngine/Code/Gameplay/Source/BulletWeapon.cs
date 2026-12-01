@@ -426,7 +426,7 @@ public class BulletWeapon : Weapon
 
 	protected virtual bool UseSpreadDisk => false;
 
-	protected static Vector2 SpreadDegrees( float cone ) =>
+	protected internal static Vector2 SpreadDegrees( float cone ) =>
 		Vector2.One * (2 * MathF.Asin( Math.Clamp( cone, 0, 1 ) ).RadianToDegree());
 
 	void FireBullets()

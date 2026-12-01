@@ -64,6 +64,24 @@ internal sealed class SourceAnimations
 	public static string ClipFolder( string model ) => model;
 }
 
+// Dropped weapons use the first frame of their world model's default sequence.
+internal sealed class PickupPoseLoader : ResourceLoader<SourceGameMount>
+{
+	internal const string FileName = "pickup.ag";
+
+	protected override object Load()
+	{
+		var model = Model.Load( Parent.Path );
+		if ( !model.IsValid() || model.IsError ) return null;
+		var clips = ModelClips.Of( model );
+		var sequence = ModelSequences.Of( model ).All.FirstOrDefault();
+		if ( !clips.TryGetValue( sequence?.Name, out var clip ) || clips.Skeleton is null ) return null;
+		var builder = Sandbox.Animation.Graph.Builder;
+		builder.WithSkeleton( clips.Skeleton );
+		return builder.Create( builder.Pose( clip, new Sandbox.Animation.GraphBuilder.PoseSettings() ), Path );
+	}
+}
+
 internal sealed class SkeletonLoader : ResourceLoader<SourceGameMount>
 {
 	protected override object Load()

@@ -90,10 +90,10 @@ public static class Entities
 		return PrefabFile.Load( entity.Path );
 	}
 
-	internal static List<EntityDefinition> Available( string game, Func<string, bool> hasModel )
+	internal static List<EntityDefinition> Available( string game, Func<string, bool> hasModel, IEnumerable<EntityDefinition> scripted )
 	{
-		var available = All.Where( e => e.Game.Equals( game, StringComparison.OrdinalIgnoreCase )
-			&& (e.ModelPath is null || hasModel( e.ModelPath ) || (e.FallbackModel is not null && hasModel( e.FallbackModel )))
+		var definitions = All.Where( e => e.Game.Equals( game, StringComparison.OrdinalIgnoreCase ) ).Concat( scripted );
+		var available = definitions.Where( e => (e.ModelPath is null || hasModel( e.ModelPath ) || (e.FallbackModel is not null && hasModel( e.FallbackModel )))
 			&& (e.PreviewModel is null || hasModel( e.PreviewModel )) ).ToList();
 		while ( true )
 		{

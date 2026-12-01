@@ -87,7 +87,7 @@ sealed class WeaponSetup
 		return setup.Data?.PrimaryAmmo ?? weapon.PrimaryAmmoType?.Title;
 	}
 
-	static SourceModelWeaponData ReadData( BaseCombatWeapon weapon )
+	internal static SourceModelWeaponData ReadData( BaseCombatWeapon weapon )
 	{
 		var definition = weapon.ViewModelPrefab?.GetComponentInChildren<MountedModel>();
 		if ( !definition.IsValid() ) return null;
@@ -184,7 +184,7 @@ sealed class WeaponSetup
 			Motion = source.ViewModelMovement;
 			source.ApplyWeaponDefaults( weapon, this, worldModel );
 		}
-		Brass = BrassOf( model, mount as SourceGameMount );
+		Brass = Data?.ShotBrass ?? BrassOf( model, mount as SourceGameMount );
 		if ( weapon is BulletWeapon gun )
 		{
 			if ( Data?.Bullets is null && gun.PelletCountSetting is { Length: > 0 } setting

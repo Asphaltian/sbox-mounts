@@ -32,6 +32,7 @@ public static class Characters
 				if ( voice is null ) npc.Locomotion = CreatureNpc.Locomotions.Stationary;
 				else
 				{
+					p.Root.AddComponent<RestrainedPose>();
 					p.Navigation( radius: 16, height: 72, walk: 100, run: 220, opensDoors: true );
 					p.Root.GetComponent<Rigidbody>( true ).MotionEnabled = true;
 				}

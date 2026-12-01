@@ -115,7 +115,7 @@ sealed record WeaponClips
 			Raise = Find( "ACT_VM_LOWERED_TO_IDLE", null ),
 			Draw = draw,
 			EmptyDraw = Find( "ACT_VM_DRAW_EMPTY", null ),
-			EmptyIdle = Find( "ACT_VM_IDLE_EMPTY", null ) ?? (lookup.Get( "idle_empty" ) is { } empty ? empty.Name : null),
+			EmptyIdle = Find( "ACT_VM_IDLE_EMPTY", names.EmptyIdle ) ?? (lookup.Get( "idle_empty" ) is { } empty ? empty.Name : null),
 			Fire = throws ? release.Name : Find( "ACT_VM_PULLPIN", fire ),
 			DryFire = lastShot is null ? dryFire : null,
 			LastShot = Find( "ACT_VM_PRIMARYATTACK_EMPTY", lastShot ),

@@ -68,6 +68,12 @@ internal sealed class ModelLoader( string fullPath ) : ResourceLoader<SourceGame
 			return new SkeletonLoader();
 		}
 
+		if ( name.Equals( PickupPoseLoader.FileName, StringComparison.OrdinalIgnoreCase ) )
+		{
+			type = ResourceType.AnimationGraph;
+			return new PickupPoseLoader();
+		}
+
 		if ( !name.EndsWith( ".anim", StringComparison.OrdinalIgnoreCase ) )
 			return null;
 

@@ -102,6 +102,7 @@ public sealed class PhysGunInteractions
 [Sandbox.ModelEditor.GameData( "weapon_data", AllowMultiple = true ), Hide]
 public class SourceModelWeaponData
 {
+	internal virtual ShellEjection ShotBrass => null;
 	public float? ViewModelFov { get; set; }
 	public Vector3 ViewModelOffset { get; set; }
 	public Vector3? IronSightOffset { get; set; }
@@ -123,6 +124,8 @@ public class SourceModelWeaponData
 	public string PrintName { get; set; }
 	/// <summary>Mounted HUD icon texture, white on transparent, when the script's TextureData weapon entry resolves.</summary>
 	public string Icon { get; set; }
+	internal SourceHudTexture CrosshairTexture { get; private set; }
+	internal virtual void ReadCrosshairs( VmtNode root ) => CrosshairTexture = SourceHudTexture.Read( root, "crosshair" );
 	public int ClipSize { get; set; } = -1;
 	public int? DefaultClip { get; set; }
 	public int? SecondaryDefaultClip { get; set; }

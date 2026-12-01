@@ -36,6 +36,7 @@ public sealed class ViewModel : BaseWeaponModel
 	[Property] public float RecoilResetTime { get; set; }
 	[Property] public string DryFire { get; set; } = "dryfire";
 	[Property] public string Reload { get; set; } = "reload";
+	[Property] public string EmptyIdle { get; set; }
 	[Property] public bool UseEmptyReload { get; set; }
 	[Property] public string ReloadInsert { get; set; }
 	[Property] public string ReloadEnd { get; set; }
@@ -43,6 +44,10 @@ public sealed class ViewModel : BaseWeaponModel
 	[Property] public string SecondaryFire { get; set; }
 	/// <summary>Reloads shell by shell. A hint for models whose sequences carry no activities; resolved from the model once it loads.</summary>
 	[Property] public bool IsIncremental { get; set; }
+	[Property] public int? WeaponBodyGroup { get; set; }
+	[Property] public string MuzzleAttachment { get; set; }
+	[Property] public string ShellAttachment { get; set; }
+	[Property] public string CameraBone { get; set; } = "camera";
 
 	/// <summary>Whether this viewmodel takes the <see cref="HandsModel"/> arms, when a game sets one.</summary>
 	[Property] public bool ReplaceHands { get; set; } = true;
@@ -124,6 +129,7 @@ public sealed class ViewModel : BaseWeaponModel
 		_effectAnchors.Clear();
 		_muzzleFlashes.Clear();
 		_configuredModel = model;
+		if ( WeaponBodyGroup is { } group ) Renderer.SetBodyGroup( "weapons", group );
 		_weapon = GetComponentInParent<BaseCombatWeapon>();
 		_attachmentsResolved = false;
 		// Flashes, tracers and shells are rebuilt from HL2's code; see WeaponEffects.
@@ -162,7 +168,7 @@ public sealed class ViewModel : BaseWeaponModel
 			.. _hitSwings.Concat( _missSwings ).Concat( _primaryAttacks ).Concat( _burstAttacks ).Concat( _silencedAttacks ).Select( s => (s.Name, false) )];
 		if ( _weapon is ProjectileWeapon { Kind: Projectile.Kinds.Rocket } )
 			_choices = [.. _choices, (_clips.LoweredIdle, true), (_clips.Lower, false), (_clips.Raise, false)];
-		if ( _weapon is Weapon mounted ) _choices = [.. mounted.AdditionalViewSequences, .. _choices];
+		if ( _weapon is Weapon mounted ) _choices = [.. mounted.AdditionalViewSequences, (mounted.HolsterSequence, false), .. _choices];
 		_muzzleEventClips.Clear();
 		foreach ( var sequence in sequences )
 			if ( sequence.Events.Any( AnimEvents.IsMuzzleFlash ) ) _muzzleEventClips.Add( sequence.Name );
@@ -314,7 +320,7 @@ public sealed class ViewModel : BaseWeaponModel
 		foreach ( var (attachment, anchor) in _effectAnchors )
 			PlaceEffectAnchor( attachment, anchor );
 		foreach ( var flash in _muzzleFlashes )
-			WeaponEffects.MuzzleFlash( flash.Type, flash.Anchor, true, _mount, flash.Scale );
+			WeaponEffects.MuzzleFlash( flash.Type, flash.Anchor, true, _mount, flash.Scale, (_weapon as Weapon)?.MuzzleFlashParticle );
 		_muzzleFlashes.Clear();
 		LensApplied?.Invoke( view, stretch );
 	}
@@ -357,9 +363,9 @@ public sealed class ViewModel : BaseWeaponModel
 
 	void MuzzleFlash( GameObject attachment, string type )
 	{
-		var weapon = GetComponentInParent<BulletWeapon>();
+		var weapon = _weapon as Weapon;
 		// Counter-Strike hides the viewmodel and its flash while scoped.
-		if ( !weapon.IsValid() || weapon.Silenced || GameObject.Tags.Has( "sniper_scoped" ) ) return;
+		if ( !weapon.IsValid() || (weapon is not BulletWeapon && weapon.MuzzleFlashParticle is null) || weapon is BulletWeapon { Silenced: true } || GameObject.Tags.Has( "sniper_scoped" ) ) return;
 		attachment ??= _muzzle;
 		type ??= _flashType ?? weapon.Setup.FlashType;
 		if ( !attachment.IsValid() ) return;
@@ -404,9 +410,9 @@ public sealed class ViewModel : BaseWeaponModel
 	{
 		if ( _attachmentsResolved ) return;
 		_attachmentsResolved = true;
-		// Source's default muzzle is attachment 1; muzzle events may name another. Respawn names its ports.
-		_muzzle = Renderer.GetAttachmentObject( "muzzle_flash" ) ?? AttachmentObject( 0 );
-		ShellEjectGameObject = Renderer.GetAttachmentObject( "shell" ) ?? AttachmentObject( 1 );
+		// Source's default muzzle is attachment 1; muzzle events may name another.
+		_muzzle = MuzzleAttachment is null ? (NamedAttachment( "muzzle_flash" ) ?? AttachmentObject( 0 )) : Renderer.GetAttachmentObject( MuzzleAttachment );
+		ShellEjectGameObject = ShellAttachment is null ? (NamedAttachment( "shell" ) ?? AttachmentObject( 1 )) : Renderer.GetAttachmentObject( ShellAttachment );
 	}
 
 	/// <summary>The only entry point for the replacement hands; they configure themselves whenever the model changes.</summary>
@@ -617,6 +623,7 @@ public sealed class ViewModel : BaseWeaponModel
 		// Later rounds of an authored burst are already in its clip.
 		if ( clip is null ) return;
 		FlashUnlessAuthored( clip );
+		if ( _weapon is BulletWeapon gun && gun.Setup.Data?.ShotBrass is { } brass ) EjectShell( brass, ShellEjectGameObject );
 		Play( clip );
 	}
 
@@ -769,7 +776,7 @@ public sealed class ViewModel : BaseWeaponModel
 	{
 		if ( !Renderer.IsValid() ) return;
 
-		if ( Renderer.TryGetBoneTransformLocal( "camera", out var bone ) )
+		if ( !string.IsNullOrEmpty( CameraBone ) && Renderer.TryGetBoneTransformLocal( CameraBone, out var bone ) )
 		{
 			var scale = 0.5f;
 			view.Position += view.Rotation * bone.Position * scale;

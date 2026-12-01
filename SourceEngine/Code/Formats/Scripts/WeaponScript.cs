@@ -32,13 +32,14 @@ internal static class WeaponScript
 
 		var p = new VmtParameters( root.Values, path );
 		var weaponClass = Path.GetFileNameWithoutExtension( path );
-		var primaryAmmo = AmmoName( p.String( "primary_ammo" ) );
+		var data = mount?.CreateWeaponData( p ) ?? new SourceModelWeaponData();
+		var primaryAmmo = AmmoName( p.String( "primary_ammo" ) ) ?? data.PrimaryAmmo;
 		var secondaryAmmo = AmmoName( p.String( "secondary_ammo" ) );
 		var damage = p.Contains( "Damage" ) ? p.Float( "Damage" ) : (float?)null;
 		var clip = p.Integer( "clip_size", -1 );
 		var clip2 = p.Integer( "clip2_size", -1 );
-		var data = mount?.CreateWeaponData( p ) ?? new SourceModelWeaponData();
 		data.ClassName = weaponClass;
+		data.ReadCrosshairs( root );
 		data.ViewModel = ModelPath( p, "viewmodel" );
 		data.WorldModel = ModelPath( p, "playermodel" );
 		data.DroppedModel = ModelPath( p, "DroppedModel" );
