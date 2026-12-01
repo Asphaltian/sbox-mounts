@@ -1,6 +1,6 @@
 namespace Source1.Dods;
 
-public sealed class Mount : SourceGameMount
+public sealed partial class Mount : SourceGameMount
 {
 	protected override string ContentDirectory => "dod";
 	internal override IEnumerable<string> PlayerStartClasses => ["info_player_allies", "info_player_axis"];

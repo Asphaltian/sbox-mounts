@@ -4,10 +4,11 @@ namespace Source1;
 
 internal sealed class WavSoundLoader( string fullPath ) : ResourceLoader<SourceGameMount>
 {
-	protected override object Load() => FromWav( Path, Host.GetFileBytes( fullPath ) );
+	protected override object Load() => FromWav( Path, Host, fullPath );
 
-	internal static SoundFile FromWav( string name, byte[] data, int? channel = null )
+	internal static SoundFile FromWav( string name, SourceGameMount host, string path, int? channel = null )
 	{
+		var data = host.GetFileBytes( path );
 		using var stream = new MemoryStream( data, writable: false );
 		var wave = SourceWave.Read( stream, loadSentence: true );
 		var options = new SoundFile.LoadOptions { Channel = channel };
@@ -28,6 +29,8 @@ internal sealed class WavSoundLoader( string fullPath ) : ResourceLoader<SourceG
 			file.Subtitles = sentence.CreateSubtitles();
 			if ( sentence.Phonemes.Length > 0 ) WaveSentence.BySound.AddOrUpdate( file, sentence );
 		}
+		if ( file.IsValid() && file.Subtitles is null && host.SpeechCaption( path ) is { } text )
+			file.Subtitles = SubtitleTrack.FromText( text, wave.Duration );
 		return file;
 	}
 }
