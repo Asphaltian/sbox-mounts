@@ -80,6 +80,8 @@ public partial class Npc
 
 	protected virtual GameObject CreateCorpse()
 	{
-		return DeathSequence is null ? base.CreateRagdoll() : NpcCorpse.Spawn( this, DeathSequence, AnchoredCorpse );
+		if ( DeathSequence is null || (PersonnelRagdoll.Enabled && !FadeCorpse && Renderer.Model?.Physics?.Joints.Count > 0) )
+			return base.CreateRagdoll();
+		return NpcCorpse.Spawn( this, DeathSequence, AnchoredCorpse );
 	}
 }

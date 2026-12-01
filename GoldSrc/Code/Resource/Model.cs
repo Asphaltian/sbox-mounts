@@ -375,6 +375,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 		var hitboxSet = mdlFile.Header.NumHitBoxes > 0 ? builder.AddHitboxSet() : null;
 		var flesh = npc is null ? null : Host.GetSurfaceBindingName( 'F' );
 		var metal = npc is null ? null : Host.GetSurfaceBindingName( 'M' );
+		var jointed = Host is HalfLifeMount && HalfLife.PersonnelRagdoll.Build( fullPath.Replace( '\\', '/' ), builder, mdlBones, boneTransforms, Host.GetSurface( 'F' ) );
 		var hitboxIndex = 0;
 		foreach ( var hb in mdlFile.HitBoxes )
 		{
@@ -392,7 +393,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 			// NPCs apply their own GoldSrc hitgroup multiplier. Sandbox doubles hits tagged "head".
 			if ( npc is null && hb.Group == 1 )
 				hitbox.AddTag( "head" );
-			if ( useMeshHull ) continue;
+			if ( useMeshHull || jointed ) continue;
 			var localCenter = (hb.Min + hb.Max) * 0.5f;
 			var halfExtents = (hb.Max - hb.Min) * 0.5f;
 			var worldCenter = boneTransforms[b].PointToWorld( localCenter );
