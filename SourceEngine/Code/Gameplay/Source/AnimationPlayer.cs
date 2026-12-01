@@ -409,6 +409,8 @@ public sealed class AnimationPlayer : IDisposable
 		var fade = builder.AddControlParameter( "sequenceFade", GraphBuilder.NodeKind.Float, new() { Max = 4 } );
 		var speeds = Enumerable.Range( 0, SlotNames.Length ).Select( slot => builder.AddControlParameter( $"rate{slot}", GraphBuilder.NodeKind.Float,
 			new() { DefaultFloat = 1, Min = 0, Max = 4 } ) ).ToArray();
+		var aimFrames = targetSkeleton is null && retarget is null && UseBlendGrids && MountContent.Of( _model ) == "hl2dm"
+			? Hl2.CharacterWeaponAim.Frames( _model, _sequences, names ) : null;
 		var poseLayers = (_model.GetData<SourceModelPoseLayerData[]>() ?? []).Where( p => p.Clips.Length >= 2 && p.Clips.Length == p.Positions.Length
 			&& p.Clips.All( HasClip ) ).ToArray();
 		var poseParameters = poseLayers.GroupBy( p => p.Parameter ).ToDictionary( g => g.Key,
@@ -434,6 +436,12 @@ public sealed class AnimationPlayer : IDisposable
 		var clipLayers = available.Select( x => _sequences.Get( x.Name ) )
 			.Where( s => UseBlendGrids && s is { Delta: false, AdditiveLayers.Length: > 0 } )
 			.ToDictionary( s => s.Name, s => s.AdditiveLayers.Select( _sequences.Get ).Where( layer => layer is { Delta: true } && HasGrid( layer ) ).ToArray(), StringComparer.OrdinalIgnoreCase );
+		if ( aimFrames is { Count: > 0 } )
+		{
+			// The blend grids saturate at their end cells. The wrist correction still needs the full requested angle.
+			Parameter( new() { Parameter = "aim_pitch", Min = -90, Max = 90 } );
+			Parameter( new() { Parameter = "aim_yaw", Min = -180, Max = 180 } );
+		}
 		foreach ( var axis in gridded.Concat( clipLayers.Values.SelectMany( layers => layers ).Distinct() ).SelectMany( s => s.BlendAxes ) )
 			Parameter( axis );
 		_gestures = Gestures.Where( x => _sequences.Get( x ) is { Delta: true } && HasClip( x ) ).Distinct().ToArray();
@@ -547,6 +555,8 @@ public sealed class AnimationPlayer : IDisposable
 				layered.AddLayer( grid, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive, IgnoreEvents = true } );
 			}
 			GraphBuilder.Node result = layered;
+			if ( aimFrames is not null && aimFrames.TryGetValue( name, out var frame ) )
+				result = Hl2.CharacterWeaponAim.Apply( builder, result, frame, poseParameters["aim_pitch"], poseParameters["aim_yaw"] );
 			var targets = companions.SelectMany( companion => companion.IkTargets ).DistinctBy( target => target.Bone );
 			foreach ( var target in targets.Concat( _sequences.Get( name ).IkTargets ) )
 				result = builder.TwoBoneIK( result, target.Bone, builder.BoneTarget( target.TargetBone ), new() { WorldSpace = false, BlendTime = 0 } );
