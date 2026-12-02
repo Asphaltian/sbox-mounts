@@ -13,7 +13,7 @@ public class ViewModel : BaseWeaponModel
 
 	/// <summary>
 	/// A first-person arms model to draw in place of the gloves Source viewmodels are authored with, such as
-	/// models/first_person/v_first_person_arms_human.vmdl, or nothing to keep the gloves. It needs the skeleton of the
+	/// weapons/shared/first_person/v_first_person_arms_human.vmdl, or nothing to keep the gloves. It needs the skeleton of the
 	/// citizen first-person arms, which the hands are fitted to. Anyone can set it, so it's only used through <see cref="HandsModel"/>.
 	/// </summary>
 	[ConVar( HandsVariable, Help = "First-person arms model (a .vmdl path) drawn in place of the gloves of mounted Source viewmodels; empty keeps the gloves." )]
@@ -131,15 +131,20 @@ public class ViewModel : BaseWeaponModel
 	string _mount;
 	SourceGameMount _sourceMount;
 
+	protected virtual string ActionLayerActivity( string activity ) => null;
 	protected virtual bool UsesIdleGrid( SourceModelSequenceData idle ) => false;
 
 	void ConfigureSequences()
 	{
 		var model = Renderer.Model;
 		if ( _configuredModel == model ) return;
-		foreach ( var anchor in _effectAnchors.Values ) anchor.Destroy();
-		_effectAnchors.Clear();
-		_muzzleFlashes.Clear();
+		// Held effects can attach before the first animation update. Discard them only when replacing a model.
+		if ( _configuredModel is not null )
+		{
+			foreach ( var anchor in _effectAnchors.Values ) anchor.Destroy();
+			_effectAnchors.Clear();
+			_muzzleFlashes.Clear();
+		}
 		_configuredModel = model;
 		if ( WeaponBodyGroup is { } group ) Renderer.SetBodyGroup( "weapons", group );
 		_weapon = GetComponentInParent<BaseCombatWeapon>();
@@ -150,10 +155,11 @@ public class ViewModel : BaseWeaponModel
 		TracerEffect = null;
 		_mount = MountContent.Of( model );
 		_sourceMount = Sandbox.Mounting.Directory.Get( _mount ) as SourceGameMount;
-		var sequences = ModelSequences.Of( model ).All;
+		var lookup = ModelSequences.Of( model );
+		var sequences = lookup.All;
 		var clips = model.AnimationClips();
 		SourceModelSequenceData[] Activities( string activity ) =>
-			sequences.Where( s => !s.Delta && s.Activity == activity && clips.ContainsKey( s.Name ) ).ToArray();
+			lookup.WithActivity( activity ).Where( s => !s.Delta && clips.ContainsKey( s.Name ) ).ToArray();
 		_hitSwings = _weapon is MeleeWeapon ? Activities( "ACT_VM_HITCENTER" ) : [];
 		_missSwings = _weapon is MeleeWeapon ? Activities( "ACT_VM_MISSCENTER" ) : [];
 		_flashType = WeaponEffects.FlashType( sequences );
@@ -167,7 +173,6 @@ public class ViewModel : BaseWeaponModel
 		_silencedClips = _plainClips.AttachSilencer is null ? null : WeaponClips.Resolve( model, this, "_SILENCED" );
 		_silencedAttacks = _silencedClips is null ? [] : Activities( "ACT_VM_PRIMARYATTACK_SILENCED" );
 		_clips = _plainClips;
-		var lookup = ModelSequences.Of( model );
 		var suffix = (_weapon as Weapon)?.DeployedActivitySuffix ?? "_DEPLOYED";
 		_deployedFire = lookup.FindActivity( "ACT_VM_PRIMARYATTACK" + suffix );
 		_deployClip = lookup.FindActivity( (_weapon as Weapon)?.DeployActivity ?? "ACT_VM_DEPLOY" );
@@ -204,6 +209,13 @@ public class ViewModel : BaseWeaponModel
 		var deltaBase = lookup.FindActivity( "ACT_VM_ADS_IN" );
 		// Titanfall's viewmodels blend their idles and shots by ads_blend and their draws and reloads' run_layer by velocity.
 		_animation = new() { DeltaBase = deltaBase, DeltaBaseCrouch = lookup.FindActivity( "ACT_VM_ADS_IN", Crouch ), UseBlendGrids = deltaBase is not null || UsesIdleGrid( lookup.Get( _clips.Idle ) ), UseDeltaGrids = deltaBase is not null };
+		foreach ( var (name, _) in _choices )
+			if ( lookup.Get( name )?.Activity is { } activity && ActionLayerActivity( activity ) is { } layer )
+			{
+				var variants = lookup.WithActivity( layer ).Where( s => clips.ContainsKey( s.Name ) ).ToArray();
+				if ( variants.Length > 0 ) _animation.ActionLayers[name] = variants;
+			}
+		_animation.ActionBase = _clips.Idle;
 		_animation.EventFired += OnSequenceEvent;
 		Renderer.RenderOptions.Overlay = true;
 		UpdateHands();
@@ -438,7 +450,8 @@ public class ViewModel : BaseWeaponModel
 		if ( !_animation.IsReady || string.IsNullOrEmpty( played ) ) return;
 		var rate = !redraw && !_reloading && (name == _clips.Draw || name == _clips.EmptyDraw) ? DrawPlaybackRate : 1f;
 		var weapon = _weapon;
-		if ( _reloading && weapon.IsValid() && Renderer.Model.AnimationClips().TryGetValue( played, out var clip ) )
+		// The weapon times shell insertion. Its independently authored action layer plays at its own rate.
+		if ( _reloading && weapon.IsValid() && !_animation.ActionLayers.ContainsKey( played ) && Renderer.Model.AnimationClips().TryGetValue( played, out var clip ) )
 		{
 			if ( name == _clips.Reload && weapon is BulletWeapon { AutomaticPump: false } && ReloadPlaybackRate > 0 )
 				rate = ReloadPlaybackRate;
@@ -473,26 +486,24 @@ public class ViewModel : BaseWeaponModel
 		// Arms set or cleared switch between the handless model and the gloved fallback.
 		if ( GetComponentInChildren<MountedModel>() is { } mounted && Renderer?.Model is { } loaded && loaded.ResourcePath != mounted.ResourcePath )
 			mounted.ChangeModel( mounted.ModelPath );
-		if ( !ReplaceHands || string.IsNullOrWhiteSpace( HandsModel ) )
-		{
-			GetComponent<ViewModelHands>()?.Destroy();
-			return;
-		}
-		// Hide the mounted glove on the model's first visible frame, before the hands have loaded.
-		ViewModelHands.HideOriginalHands( Renderer );
-		GetOrAddComponent<ViewModelHands>().Source = Renderer;
+		if ( ReplaceHands && HandsModel.Length > 0 )
+			GetOrAddComponent<ViewModelHands>().Source = Renderer;
 	}
 
 	// Games with c_hands author the weapon and arms on the same skeleton.
-	void UpdateSeparateHands()
+	void UpdateSeparateHands( string path, bool visible )
 	{
-		var path = WeaponSetup.Of( _weapon )?.Data?.SeparateHandsModel;
-		if ( _separateHands.IsValid() && (_separateHands.ModelPath != path || _separateHands.Renderer.BoneMergeTarget != Renderer) )
+		if ( _separateHands.IsValid() )
 		{
+			if ( !string.IsNullOrEmpty( path ) && _separateHands.Renderer.BoneMergeTarget == Renderer )
+			{
+				if ( _separateHands.ModelPath != path ) _separateHands.ChangeModel( path, keepVisible: true );
+				return;
+			}
 			_separateHands.GameObject.Destroy();
 			_separateHands = null;
 		}
-		if ( string.IsNullOrEmpty( path ) || _separateHands.IsValid() ) return;
+		if ( string.IsNullOrEmpty( path ) ) return;
 
 		var go = new GameObject( Renderer.GameObject, false, "Mounted first-person hands" );
 		go.NetworkMode = NetworkMode.Never;
@@ -500,8 +511,8 @@ public class ViewModel : BaseWeaponModel
 		arms.UseAnimGraph = false;
 		arms.BoneMergeTarget = Renderer;
 		arms.RenderType = ModelRenderer.ShadowRenderType.Off;
-		arms.RenderOptions.Game = Renderer.RenderOptions.Game;
-		arms.RenderOptions.Overlay = Renderer.RenderOptions.Overlay;
+		arms.RenderOptions.Game = visible && Renderer.RenderOptions.Game;
+		arms.RenderOptions.Overlay = visible && Renderer.RenderOptions.Overlay;
 
 		_separateHands = go.AddComponent<MountedModel>();
 		_separateHands.MountName = _mount;
@@ -532,10 +543,24 @@ public class ViewModel : BaseWeaponModel
 		if ( !Renderer.IsValid() || !Renderer.SceneModel.IsValid() ) return;
 		ConfigureSequences();
 		UpdateMirror();
-		UpdateSeparateHands();
+		var data = WeaponSetup.Of( _weapon )?.Data;
 		if ( _configuredHands != (ReplaceHands ? Hands : null) ) UpdateHands();
 		var hands = GetComponent<ViewModelHands>();
-		if ( hands.IsValid() && !hands.Prepare() ) return;
+		var replacing = ReplaceHands && HandsModel.Length > 0;
+		if ( replacing && hands.IsValid() && !hands.Prepare( !string.IsNullOrEmpty( data?.SeparateHandsModel ) ) ) return;
+		var retiring = !replacing && hands.IsValid();
+		UpdateSeparateHands( replacing && hands?.HasReplacement == true ? null : data?.HandsFor( _weapon.Holder?.Renderer?.Model ), !retiring );
+		if ( retiring && (!_separateHands.IsValid() || _separateHands.Renderer.SceneModel.IsValid() && _separateHands.Renderer.Enabled) )
+		{
+			// Keep animating the current pair until the survivor mesh can take its place.
+			hands.Destroy();
+			hands = null;
+			if ( _separateHands.IsValid() )
+			{
+				_separateHands.Renderer.RenderOptions.Game = Renderer.RenderOptions.Game;
+				_separateHands.Renderer.RenderOptions.Overlay = Renderer.RenderOptions.Overlay;
+			}
+		}
 		var ready = _animation.IsReady || _animation.Ensure( Renderer, _choices, Stance( _pending ?? IdleClip ) );
 		_animation.HideWhilePreparing( GameObject );
 		if ( !ready ) return;
@@ -849,6 +874,8 @@ public class ViewModel : BaseWeaponModel
 			return;
 		}
 		_reloading = false;
+		// A magazine can be ready while the action layer is still returning the hand to the grip.
+		if ( !_clips.Incremental && _animation?.Current is { } current && _animation.ActionLayers.ContainsKey( current ) ) return;
 		Play( ReloadStages.End ?? IdleClip );
 	}
 

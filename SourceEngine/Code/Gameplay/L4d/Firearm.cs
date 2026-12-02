@@ -15,8 +15,24 @@ internal sealed class WeaponData : SourceModelWeaponData
 	public Vector2 PelletScatter { get; }
 	public float VerticalPunch { get; }
 
-	public WeaponData( VmtParameters script )
+	readonly IReadOnlyDictionary<string, string> _survivorArms;
+
+	internal override string HandsFor( Model wearer )
 	{
+		var survivor = wearer?.Name switch
+		{
+			"mount://l4d/models/survivors/survivor_teenangst.mdl.vmdl" => "TeenGirl",
+			"mount://l4d/models/survivors/survivor_manager.mdl.vmdl" => "Manager",
+			"mount://l4d/models/survivors/survivor_biker.mdl.vmdl" => "Biker",
+			_ => null
+		};
+		return survivor is null ? SeparateHandsModel : _survivorArms?.GetValueOrDefault( survivor ) ?? SeparateHandsModel;
+	}
+
+	public WeaponData( VmtParameters script, IReadOnlyDictionary<string, string> survivorArms )
+	{
+		_survivorArms = survivorArms;
+		SeparateHandsModel = survivorArms?.GetValueOrDefault( "NamVet" );
 		Standing = script.Float( "MinStandingSpread" );
 		Crouching = script.Float( "MinDuckingSpread" );
 		Airborne = script.Float( "MinInAirSpread" );
@@ -39,6 +55,36 @@ public class Firearm : BulletWeapon
 	float _lastSpread;
 	TimeSince _sinceShot;
 	bool _emptyTube, _heldThroughChamber;
+
+	internal virtual string WorldShellAttachment => "shell";
+
+	internal override bool PerPelletTracers => true;
+
+	protected override void DrawTracer( Vector3 start, Vector3 end ) =>
+		MountedEffects.Spawn( "weapon_tracers", new Transform( start ), "l4d", end );
+
+	protected override void OnShootEffects( ShotEffect shot )
+	{
+		base.OnShootEffects( shot );
+		if ( shot.NoEvents || Application.IsDedicatedServer || WeaponModel is not WeaponWorldModel world ) return;
+		var casing = Setup.Data?.PrimaryAmmo switch
+		{
+			"AMMO_TYPE_PISTOL" or "AMMO_TYPE_SMG" => "weapon_shell_casing_9mm",
+			"AMMO_TYPE_ASSAULTRIFLE" or "AMMO_TYPE_HUNTINGRIFLE" => "weapon_shell_casing_rifle",
+			"AMMO_TYPE_BUCKSHOT" => "weapon_shell_casing_shotgun",
+			_ => null
+		};
+		if ( casing is not null && world.Renderer.GetAttachment( WorldShellAttachment ) is { } port )
+			MountedEffects.Spawn( casing, port, "l4d" );
+	}
+
+	internal override void OnViewModelSequenceEvent( ViewModel model, SourceModelSequenceData.Event e )
+	{
+		if ( e.Name != "AE_CL_CREATE_PARTICLE_BRASS" || string.IsNullOrWhiteSpace( e.Options ) ) return;
+		var args = e.Options.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+		if ( model.Renderer.GetAttachment( args.Length >= 3 ? args[2] : "shell" ) is { } port )
+			MountedEffects.Spawn( args[0], new Transform( model.DrawnPoint( port.Position ), port.Rotation ), "l4d" );
+	}
 
 	protected override void OnReloadStarted()
 	{

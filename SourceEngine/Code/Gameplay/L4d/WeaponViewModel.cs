@@ -5,14 +5,35 @@ public sealed class WeaponViewModel : ViewModel
 {
 	protected override bool InsertEndsWithAmmo => true;
 	protected override bool UsesIdleGrid( SourceModelSequenceData idle ) => idle?.BlendAxes.Any( axis => axis.Parameter == "move_x" ) == true;
+	protected override string ActionLayerActivity( string activity ) => LayerActivity( activity );
+
+	internal static string LayerActivity( string activity )
+	{
+		const string primary = "ACT_VM_PRIMARYATTACK";
+		if ( activity?.StartsWith( "ACT_VM_" ) != true || activity.StartsWith( "ACT_VM_IDLE" ) || activity.EndsWith( "_LAYER" ) ) return null;
+		return (activity == primary || activity.StartsWith( primary + "_" ) ? "ACT_VM_SHOOT" + activity[primary.Length..] : activity) + "_LAYER";
+	}
+
+	readonly JiggleBones _jiggle = new();
 	float _stride;
 	float _pitch;
-	float? _laggedYaw;
+	float? _previousYaw;
 
 	protected override void OnUpdate()
 	{
+		if ( GetComponentInParent<PlayerController>() is { } owner ) UpdatePose( owner );
 		base.OnUpdate();
-		if ( GetComponentInParent<PlayerController>() is not { } owner ) return;
+		_jiggle.Update( Renderer );
+	}
+
+	protected override void OnDisabled()
+	{
+		_jiggle.Clear();
+		base.OnDisabled();
+	}
+
+	void UpdatePose( PlayerController owner )
+	{
 		UpdateAim( owner );
 		var velocity = owner.Velocity.WithZ( 0 );
 		var speed = velocity.Length;
@@ -45,8 +66,8 @@ public sealed class WeaponViewModel : ViewModel
 		_pitch = _pitch.Approach( pitch, 10 * Time.Delta );
 		SetPoseParameter( "ver_aims", _pitch );
 
-		var yawDelta = Angles.NormalizeAngle( eyes.yaw - (_laggedYaw ?? eyes.yaw) );
-		_laggedYaw = Angles.NormalizeAngle( eyes.yaw - yawDelta * 0.85f );
+		var yawDelta = Angles.NormalizeAngle( eyes.yaw - (_previousYaw ?? eyes.yaw) );
+		_previousYaw = eyes.yaw;
 		SetPoseParameter( "hor_aims", (yawDelta / 90f).Clamp( -1, 1 ) );
 	}
 }

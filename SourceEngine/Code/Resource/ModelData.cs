@@ -4,6 +4,9 @@ namespace Source1;
 
 // Stored on imported models through ModelBuilder.WithData; game code reads them into its own types with the same GameData names.
 
+[Sandbox.ModelEditor.GameData( "source_jiggle_bone", AllowMultiple = true ), Hide]
+public sealed record SourceJiggleBone( string Bone, float Length, float TipMass, Vector2 Stiffness, Vector2 Damping, float AngleLimit );
+
 [Sandbox.ModelEditor.GameData( "source_entity_hull" ), Hide]
 public sealed class EntityHull
 {
@@ -171,6 +174,7 @@ public class SourceModelWeaponData
 	public string MuzzleFlashStyle { get; set; }
 	public string WorldMuzzleParticle { get; set; }
 	public string SeparateHandsModel { get; set; }
+	internal virtual string HandsFor( Model wearer ) => SeparateHandsModel;
 	public string MagazineModel { get; set; }
 	public Vector3 MagazineEjectForce { get; set; }
 	public float? MuzzleFlashScale { get; set; }
