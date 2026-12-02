@@ -22,9 +22,10 @@ public sealed class MinigunOperatorPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 		var yaw = builder.FloatParameter( "aim_body_yaw", -180, 180 );
 		var left = builder.TargetParameter( "ik.hand_left" );
 		var right = builder.TargetParameter( "ik.hand_right" );
-		var height = builder.FloatParameter( "scale_height", 0, 2 );
-		var heel = builder.FloatParameter( "scale_heel", -1, 1 );
+		builder.AddControlParameter( "scale_height", GraphBuilder.NodeKind.Float, new() { Min = 0, Max = 2, DefaultFloat = 1 } );
+		builder.FloatParameter( "scale_heel", -1, 1 );
 
+		builder.AddControlParameter( "b_grounded", GraphBuilder.NodeKind.Bool, new() { DefaultBool = true } );
 		var idleClip = source.Clips[idle];
 		var rest = ClipLoader.BuildClip( skeleton, source, source.BakeStack( [idle], [], idleClip.FrameCount ), idleClip.FrameRate, false );
 		var neutral = retarget.BakePose( rest );
@@ -43,18 +44,19 @@ public sealed class MinigunOperatorPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 		}
 
 		var aim = SourceBlendGrid.Build( builder, grid, axis => axis.Parameter == "body_pitch" ? pitch : yaw, Sample );
-		// Keep the human's dressed proportions before solving the wrists onto the gun.
-		GraphBuilder.Node Appearance( string clip, float time = 0 ) => builder.Pose(
-			Clip.Load( $"models/citizen_human/animations/clips/{clip}.anim" ), new GraphBuilder.PoseSettings { FixedTime = time } );
-		var stature = builder.BlendSpace( builder.Switch( builder.Compare( height, GraphBuilder.FloatComparison.GreaterThan, 0f ), height, builder.Constant( 1f ) ), looping: false );
-		stature.Add( 0.5f, Appearance( "scale_half_delta" ) ).Add( 1, builder.ZeroPose() ).Add( 2, Appearance( "scale_twice_delta" ) );
-		var shoes = builder.BlendSpace( heel, looping: false );
-		shoes.Add( -1, Appearance( "heellayer_delta", 1 ) ).Add( 0, builder.ZeroPose() ).Add( 1, Appearance( "heellayer_delta", 0.5f ) );
-		var layered = builder.Layers( builder.Clip( neutral, new() { Looping = true, SampleRootMotion = false } ) );
-		layered.AddLayer( aim, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive } );
-		layered.AddLayer( shoes, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive } );
-		layered.AddLayer( stature, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive } );
-		GraphBuilder.Node pose = layered;
+		var operatorBody = builder.Layers( builder.Clip( neutral, new() { Looping = true, SampleRootMotion = false } ) );
+		operatorBody.AddLayer( aim, new() { BlendMode = GraphBuilder.LayerBlendMode.Additive } );
+
+		// Keep the human's face and foot targets while the operator shifts weight to reach the grips.
+		var standing = builder.Layers( builder.ReferencedGraph( "models/citizen_human/animgraphs/human.ag" ) );
+		foreach ( var mask in new[] { "human_shuffle_pelvis", "human_airborne_spine", "human_seated_arms" } )
+			standing.AddLayer( operatorBody, new() { BoneMask = builder.BoneMask( mask ) } );
+		GraphBuilder.Node pose = builder.FootIK( standing, "ankle_L", "ankle_R", new()
+		{
+			LeftTarget = builder.BoneTarget( "foot_L_IK_target" ),
+			RightTarget = builder.BoneTarget( "foot_R_IK_target" ),
+			BlendTime = 0
+		} );
 
 		foreach ( var (hand, target) in new[] { ("hand_L", left), ("hand_R", right) } )
 		{

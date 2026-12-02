@@ -24,7 +24,6 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 	[Sync( SyncFlags.FromHost )] MotorState Motor { get; set; }
 	MotorState _presented;
 	SkinnedModelRenderer _operatorBody;
-	Sandbox.Animation.Graph _previousGraph;
 	SoundHandle _sound;
 	GameObject _flash, _casings, _smoke;
 	float _barrelAngle;
@@ -65,13 +64,11 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		base.UpdatePlayerAnimator( controller, renderer );
 		if ( OperatorPose is not { IsValid: true, IsError: false } || renderer.Model?.ResourcePath != "models/citizen_human/human.vmdl" ) return;
 
-		if ( _operatorBody != renderer )
-		{
-			ReleaseOperator();
-			_previousGraph = renderer.Animation.Graph;
-			_operatorBody = renderer;
-			renderer.Animation.Graph = OperatorPose;
-		}
+		if ( !renderer.SceneModel.IsValid() ) return;
+		if ( _operatorBody != renderer ) ReleaseOperator();
+		_operatorBody = renderer;
+		// Only override the live pose. Late joiners must receive the player's normal graph in their snapshot.
+		if ( renderer.SceneModel.Animation.Graph != OperatorPose ) renderer.SceneModel.Animation.Graph = OperatorPose;
 		var parameters = renderer.Animation.Parameters;
 		if ( Renderer.GetAttachment( "Hand_L" ) is { } left ) parameters.TrySet( "ik.hand_left", renderer.WorldTransform.ToLocal( left ) );
 		if ( Renderer.GetAttachment( "Hand_R" ) is { } right ) parameters.TrySet( "ik.hand_right", renderer.WorldTransform.ToLocal( right ) );
@@ -79,9 +76,8 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 
 	void ReleaseOperator()
 	{
-		if ( _operatorBody.IsValid() && _operatorBody.Animation.Graph == OperatorPose )
-			_operatorBody.Animation.Graph = _previousGraph;
-		_previousGraph = null;
+		if ( _operatorBody.IsValid() && _operatorBody.SceneModel.IsValid() && _operatorBody.SceneModel.Animation.Graph == OperatorPose )
+			_operatorBody.SceneModel.Animation.Graph = _operatorBody.Animation.Graph;
 		_operatorBody = null;
 	}
 
