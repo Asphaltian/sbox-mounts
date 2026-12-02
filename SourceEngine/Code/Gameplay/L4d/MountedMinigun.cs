@@ -29,7 +29,8 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 	float _barrelAngle;
 	PlayerController _triggerOwner;
 	bool _sentTrigger;
-	float _speed, _heat;
+	float _speed;
+	[Sync( SyncFlags.FromHost ), Change( nameof( OnHeatChanged ) )] float Heat { get; set; }
 	bool _overheated;
 	TimeUntil _nextShot;
 
@@ -132,6 +133,11 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		}
 	}
 
+	void OnHeatChanged( float previous, float heat )
+	{
+		if ( !Application.IsDedicatedServer && Renderer.IsValid() ) Renderer.Attributes.Set( "SourceEntityHeat", heat );
+	}
+
 	float SpinSpeed( bool powered, float dt ) => _speed.Approach( powered ? 15 : 0, (powered ? 15 : 4) * dt );
 
 	[Rpc.Host]
@@ -152,9 +158,9 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		Motor = _overheated ? MotorState.Overheated : firing ? MotorState.Firing : powered ? MotorState.Winding : MotorState.Idle;
 		if ( firing != wasFiring && (firing ? OnFireStart : OnFireStop) is { } output )
 			RunDoo( output, context => context.SetArgument( "user", GameObject ) );
-		_heat = _heat.Approach( firing ? 1 : 0, Time.Delta / (firing ? 20 : 3) );
-		if ( _heat >= 1 ) _overheated = true;
-		if ( _heat <= 0 ) _overheated = false;
+		Heat = Heat.Approach( firing ? 1 : 0, Time.Delta / (firing ? 20 : 3) );
+		if ( Heat >= 1 ) _overheated = true;
+		if ( Heat <= 0 ) _overheated = false;
 		if ( !firing )
 		{
 			_nextShot = 0;
