@@ -12,9 +12,9 @@ public sealed class MountedMinigun : BaseChair
 	static readonly TagSet BulletTags = new( [DamageTags.Bullet] );
 	public enum MotorState { Idle, Winding, Firing, Overheated }
 	[Sync( SyncFlags.FromHost )] MotorState Motor { get; set; }
-	MotorState _audible;
+	MotorState _presented;
 	SoundHandle _sound;
-	GameObject _smoke;
+	GameObject _flash, _casings, _smoke;
 	float _barrelAngle;
 	PlayerController _triggerOwner;
 	bool _sentTrigger;
@@ -31,6 +31,7 @@ public sealed class MountedMinigun : BaseChair
 			{
 				p.Root.NetworkMode = NetworkMode.Object;
 				p.AddModel( p.Root );
+				p.Renderer.CreateAttachments = true;
 				p.Model.Collider = p.Root.AddComponent<ModelCollider>();
 				var gun = p.Root.AddComponent<MountedMinigun>();
 				gun.Renderer = p.Renderer;
@@ -60,16 +61,23 @@ public sealed class MountedMinigun : BaseChair
 			_sentTrigger = pressed;
 			if ( operatorPlayer.IsValid() && !operatorPlayer.IsProxy ) SetTrigger( operatorPlayer, pressed );
 		}
-		if ( !Application.IsDedicatedServer && Motor != _audible )
+		if ( !Application.IsDedicatedServer && Motor != _presented )
 		{
 			_sound?.Stop();
 			var cue = Motor switch { MotorState.Winding => "SpinUp", MotorState.Firing => "Fire", _ => "SpinDown" };
-			if ( (_audible != MotorState.Overheated || Motor != MotorState.Idle) && Sounds.Sound( "Minigun." + cue, "l4d" ) is { } sound )
+			if ( (_presented != MotorState.Overheated || Motor != MotorState.Idle) && Sounds.Sound( "Minigun." + cue, "l4d" ) is { } sound )
 				_sound = GameObject.PlaySound( sound );
-			_smoke?.Destroy();
-			if ( Motor == MotorState.Overheated )
-				_smoke = MuzzleEffect( "minigun_overheat_smoke" );
-			_audible = Motor;
+			StopEmission();
+			if ( Motor == MotorState.Firing )
+			{
+				_flash = Attach( "weapon_muzzle_flash_minigun", "muzzle_flash" );
+				_casings = Attach( "weapon_shell_casing_minigun", "Shell" );
+			}
+			else if ( Motor == MotorState.Overheated )
+			{
+				_smoke = Attach( "minigun_overheat_smoke", "muzzle_flash" );
+			}
+			_presented = Motor;
 		}
 		if ( !_animation.Ensure( Renderer, Sequences, "idle" ) ) return;
 		if ( operatorPlayer.IsValid() )
@@ -80,7 +88,6 @@ public sealed class MountedMinigun : BaseChair
 		}
 		_animation.Tick();
 		if ( !Networking.IsHost ) _speed = SpinSpeed( Motor is MotorState.Winding or MotorState.Firing, Time.Delta );
-		if ( _smoke.IsValid() && Renderer.GetAttachment( "muzzle_flash" ) is { } muzzle ) _smoke.WorldTransform = muzzle;
 		if ( Renderer.Model.Bones.GetBone( "ValveBiped.Barrels" ) is { } barrel && Renderer.TryGetBoneTransformAnimation( barrel, out var animated ) )
 		{
 			_barrelAngle = (_barrelAngle + _speed.RadianToDegree() * Time.Delta) % 360;
@@ -130,16 +137,24 @@ public sealed class MountedMinigun : BaseChair
 	{
 		if ( Application.IsDedicatedServer ) return;
 		BaseCombatWeapon.ImpactEffect( shot, (shot.HitPosition - shot.Origin.Value).Normal );
-		MuzzleEffect( "weapon_muzzle_flash_minigun" );
+		MountedEffects.Spawn( "weapon_tracers", new Transform( shot.Origin.Value ), "l4d", shot.HitPosition );
 	}
 
-	GameObject MuzzleEffect( string name ) => Renderer.GetAttachment( "muzzle_flash" ) is { } muzzle
-		? MountedEffects.Attach( name, GameObject, "l4d", WorldTransform.ToLocal( muzzle ) ) : null;
+	GameObject Attach( string effect, string attachment ) => Renderer.GetAttachmentObject( attachment ) is { IsValid: true } anchor
+		? MountedEffects.Attach( effect, anchor, "l4d" ) : null;
+
+	void StopEmission()
+	{
+		if ( _flash.IsValid() ) ITemporaryEffect.DisableLoopingEffects( _flash );
+		if ( _casings.IsValid() ) ITemporaryEffect.DisableLoopingEffects( _casings );
+		if ( _smoke.IsValid() ) ITemporaryEffect.DisableLoopingEffects( _smoke );
+		_flash = _casings = _smoke = null;
+	}
 
 	protected override void OnDestroy()
 	{
 		_sound?.Stop();
-		_smoke?.Destroy();
+		StopEmission();
 		_animation.Dispose();
 	}
 }
