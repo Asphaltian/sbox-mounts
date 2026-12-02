@@ -62,9 +62,17 @@ public sealed class SurvivorShove : Component
 		if ( player.IsValid() || actor.IsValid() && actor.GetDisposition( _weapon.AimIgnoreRoot ) == Disposition.Friendly ) return;
 
 		var hitActor = actor.IsValid();
-		if ( hitActor ) Npcs.Knockback( target, aim.Forward * 300 );
+		var push = aim.Forward.WithZ( System.MathF.Max( aim.Forward.z, 0.1f ) ).Normal;
+		if ( hitActor ) Npcs.Knockback( target, push * 300 );
 		var body = hit.GameObject.GetComponentInParent<Rigidbody>();
-		var force = !actor.IsValid() && body.IsValid() ? body.Mass * 25 : 0;
+		var force = 0f;
+		if ( !hitActor && body is { MotionEnabled: true } && body.Mass <= 400 )
+		{
+			// The club hit acts at contact. The extra shove adds linear velocity at the center of mass.
+			force = DamageForce.FromDamage( 10 );
+			using var recipient = Rpc.FilterInclude( body.Network.Owner ?? Connection.Local );
+			PropDamage.ApplyImpulseAt( body.GameObject, body.WorldTransform.PointToWorld( body.MassCenter ), push * (body.Mass * 25) );
+		}
 		var prop = hit.GameObject.GetComponentInParent<Prop>();
 		var damage = 10 * (prop?.Model?.GetData<PropDamageModifiers>()?.Club ?? 1);
 		hit.Direction = aim.Forward;
