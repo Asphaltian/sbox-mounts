@@ -118,6 +118,20 @@ public sealed class Portal2 : ValveGameMount
 
 public sealed partial class Left4Dead : ValveGameMount
 {
+	internal override void ConfigureSequenceEvents( SourceModelSequenceData[] sequences )
+	{
+		// L4D plays reload sounds on the viewmodel's matching action layer.
+		var reloads = sequences.Where( s => s.Activity?.StartsWith( "ACT_VM_RELOAD", StringComparison.Ordinal ) == true ).ToArray();
+		foreach ( var sequence in reloads )
+		{
+			var layerActivity = sequence.Activity + "_LAYER";
+			var layer = Array.Find( reloads, s => s.Activity == layerActivity );
+			if ( layer?.Events is not { Length: > 0 } events || !events.Any( Sounds.IsSoundEvent ) ) continue;
+			sequence.Events = (sequence.Events ?? []).Where( e => !Sounds.IsSoundEvent( e ) )
+				.Concat( events.Where( Sounds.IsSoundEvent ) ).OrderBy( e => e.Cycle ).ToArray();
+		}
+	}
+
 	protected internal override bool UseDrawSequenceDuration => true;
 	internal override SourceModelWeaponData CreateWeaponData( VmtParameters script, VmtNode root ) => new L4d.WeaponData( script )
 	{
