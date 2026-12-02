@@ -136,7 +136,7 @@ public abstract partial class SourceGameMount : BaseGameMount
 				context.Add( ResourceType.Scene, $"{resource.Path}_skybox", new RespawnMapLoader( resource.Path, skybox: true ) );
 		}
 
-		PlayerStarts = PlayerStartClasses.ToHashSet( StringComparer.OrdinalIgnoreCase );
+		PlayerStarts = CommonPlayerStarts.Concat( PlayerStartClasses ).ToHashSet( StringComparer.OrdinalIgnoreCase );
 		MountDecals( context, current );
 		MountSoundscapes( context, current );
 		MountSoundEvents( context, current );

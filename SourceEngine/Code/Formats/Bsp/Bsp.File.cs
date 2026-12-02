@@ -27,7 +27,7 @@ internal partial class BspFile
 	public Vector3[] VertNormals;
 	public ushort[] VertNormalIndices;
 	public int[] FaceVertexNormalOffsets;
-	public BspFile( Stream stream, BspFormat format = null )
+	public BspFile( Stream stream, BspFormat format = null, IReadOnlySet<string> playerStarts = null )
 	{
 		var header = new BspHeader( stream, format );
 		var fileStart = header.Start;
@@ -64,7 +64,7 @@ internal partial class BspFile
 		if ( format?.MultiblendLump is int multiblend )
 			DisplacementBlends = ReadDisplacementBlends( stream, fileStart, lumps[multiblend] );
 		Entities = ReadEntities( ReadRaw( stream, fileStart, lumps[0] ) );
-		ReadSkyboxAreas( stream, fileStart, lumps );
+		ReadSkyboxAreas( stream, fileStart, lumps, playerStarts );
 		ReadLeafAmbient( stream, fileStart, lumps );
 		ReadWater( stream, fileStart, lumps );
 		StaticProps = ReadStaticProps( stream, fileStart, lumps[35], format );

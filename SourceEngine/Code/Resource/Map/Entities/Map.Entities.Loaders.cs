@@ -10,7 +10,6 @@ partial class MapLoader
 		{
 			"worldspawn" => new WorldEntityLoader(),
 			"move_rope" or "keyframe_rope" => new RopeEntityLoader(),
-			"info_player_start" or "info_player_deathmatch" or "info_player_counterterrorist" or "info_player_terrorist" or "info_player_teamspawn" => new SpawnEntityLoader(),
 			"prop_static" or "prop_ragdoll_attached" or "prop_detail" or "prop_vehicle"
 				or "prop_vehicle_driveable" or "prop_vehicle_jeep" or "prop_vehicle_airboat" or "prop_vehicle_prisoner_pod" => new PropEntityLoader(),
 			"prop_door_rotating" or "prop_door_rotating_checkpoint" or "dz_door" => new PropDoorLoader(),
@@ -57,7 +56,7 @@ partial class MapLoader
 			"infodecal" => new DecalEntityLoader(),
 			"info_projecteddecal" => new ProjectedDecalEntityLoader(),
 			"env_soundscape" => new SoundscapeEntityLoader(),
-			var spawn when mount?.PlayerStarts?.Contains( spawn ) == true => new SpawnEntityLoader(),
+			var spawn when (mount?.PlayerStarts ?? SourceGameMount.CommonPlayerStarts).Contains( spawn ) => new SpawnEntityLoader(),
 			_ => null
 		};
 
@@ -94,7 +93,7 @@ partial class MapLoader
 			{
 				if ( skybox && !loader.SupportsSkybox )
 					continue;
-				if ( !loader.IsWorld && (skybox ? !bsp.IsActiveSkyboxPosition( entity.Vector( "origin" ) ) : bsp.IsSkyboxPosition( entity.Vector( "origin" ) )) )
+				if ( !loader.IsWorld && (skybox ? !bsp.IsActiveSkyboxEntity( entity, loader.ReadAngles ) : bsp.IsSkyboxEntity( entity, loader.ReadAngles )) )
 					continue;
 				loader.Load( builder, entity );
 			}
@@ -106,6 +105,7 @@ partial class MapLoader
 			{
 				var path = entity.Get( "model" );
 				if ( path?.StartsWith( '*' ) != true || !int.TryParse( path.AsSpan( 1 ), out var index ) || index <= 0 || index >= bsp.Models.Length ) continue;
+				if ( bsp.IsSkyboxEntity( entity, e => e.Angles ) ) continue;
 				var trigger = new GameObject( world, false, entity.Get( "targetname", className ) );
 				trigger.LocalTransform = new Transform( entity.Vector( "origin" ), Rotation.From( entity.Angles ) );
 				BuildWorldPhysics( bsp, trigger, modelIndex: index );
