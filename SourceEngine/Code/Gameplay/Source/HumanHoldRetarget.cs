@@ -10,12 +10,14 @@ internal sealed class HumanHoldRetarget
 	readonly int[] _sourceBones;
 	readonly int _sourcePelvis;
 	readonly int _weaponBone;
+	readonly bool _leftHandWeapon;
 	readonly int[] _limbChild;
 	readonly Rotation[] _bindFrames;
 	readonly Rotation _humanToSourceBind;
 
-	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone = null )
+	internal HumanHoldRetarget( Skeleton source, Skeleton human, string weaponBone, bool leftHandWeapon )
 	{
+		_leftHandWeapon = leftHandWeapon;
 		_source = source;
 		_human = human;
 		var pairs = new Dictionary<string, string>
@@ -102,6 +104,8 @@ internal sealed class HumanHoldRetarget
 		var wrist = _human.Bones[hold.ParentIndex];
 		var wristInHold = hold.Transform.PointToLocal( wrist.Transform.Position );
 		var leftWrist = _human.Bones.First( b => b.Name == "hand_L" );
+		var leftHold = _human.Bones.First( b => b.Name == "hold_L" );
+		var leftWristInHold = leftHold.Transform.PointToLocal( leftWrist.Transform.Position );
 		var leftTarget = _human.Bones.First( b => b.Name == "hand_L_to_R_ikrule" );
 
 		for ( int i = 0; i < clip.FrameCount; i++ )
@@ -159,6 +163,12 @@ internal sealed class HumanHoldRetarget
 						grip = anchor.WithPosition( parent.Position + anchor.Position - sourcePose[_sourceBones[wrist.Index]].Position );
 					}
 					local = parent.ToLocal( grip );
+				}
+				if ( _leftHandWeapon && bone.Index == leftHold.Index )
+				{
+					// Dual-pistol models skin the second pistol directly to the donor's left wrist.
+					var rotation = sourcePose[_sourceBones[leftWrist.Index]].Rotation;
+					local = parent.ToLocal( new Transform( parent.Position - rotation * leftWristInHold, rotation ) );
 				}
 				frame[bone.Index] = local;
 				humanPose[bone.Index] = parent.ToWorld( local );

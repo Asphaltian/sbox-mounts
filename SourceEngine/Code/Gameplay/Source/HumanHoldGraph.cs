@@ -10,14 +10,14 @@ internal static class HumanHoldGraph
 	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
 
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? sighted = null, (string Idle, string Moving)? alternateAttack = null )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? sighted = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
 		var clips = donor.AnimationClips();
 		if ( !clips.TryGetValue( idleName, out var idle ) ) return null;
 
-		var retarget = new HumanHoldRetarget( clips.Skeleton, human, weaponBone );
+		var retarget = new HumanHoldRetarget( clips.Skeleton, human, weaponBone, leftHandWeapon );
 		var builder = Graph.Builder.WithSkeleton( human );
 		var attack = builder.BoolParameter( "b_attack" );
 		var reload = builder.BoolParameter( "b_reload" );
