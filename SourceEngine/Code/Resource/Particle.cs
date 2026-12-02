@@ -89,6 +89,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 		readonly ParticleEffect effect = root.AddComponent<ParticleEffect>();
 		readonly SourceParticleVelocity velocity = new();
 		readonly List<SourceParticleInitializer> initializers = new();
+		readonly Dictionary<(int Point, int Group), SourceParticleWorldRepulsion> repulsionOutputs = new();
 		readonly List<SourceParticleAlphaOperator> alphaOperators = new();
 		readonly List<PcfFile.Element> radiusOps = new();
 		readonly List<PcfFile.Element> spinOps = new();
@@ -343,6 +344,9 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				case "lifetime from sequence":
 					sequenceLifetime = op;
 					break;
+				case "velocity repulse from world":
+					AddWorldRepulsion( op );
+					break;
 				case "velocity noise":
 					if ( ControlPointZero( op, "Control Point Number" ) ) velocity.AddNoise( op );
 					break;
@@ -379,6 +383,13 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 					travel.MaxSpeed = maxSpeed;
 					travel.StartOffset = op.Number( "start offset" );
 					travel.EndOffset = op.Number( "end offset" );
+					break;
+				case "position from parent particles":
+					var parent = AddInitializer<SourceParticleParentPosition>();
+					parent.Source = parentImport?.effect;
+					parent.RandomParent = op.Boolean( "Random Parent Particle Distribution" );
+					parent.Increment = (int)op.Number( "Particle Increment Amount", 1 );
+					parent.VelocityScale = op.Number( "Inherited Velocity Scale" );
 					break;
 				case "position along path sequential":
 					if ( !TryLocalPoint( (int)op.Number( "start control point number" ), out var start )
@@ -1022,6 +1033,42 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, PcfFile.Ele
 				Evaluation = ParticleGradient.EvaluationType.Life,
 				GradientA = new Gradient( frames )
 			};
+		}
+
+		void AddWorldRepulsion( PcfFile.Element op )
+		{
+			var point = (int)op.Number( "control_point_number" );
+			var offset = Vector3.Zero;
+			SourceParticleWorldRepulsion source = null;
+			if ( op.Boolean( "Per Particle World Collision Tests" ) )
+			{
+				Skip( op, "per-particle collision probes" );
+				return;
+			}
+			if ( op.Boolean( "Inherit from Parent" ) )
+			{
+				if ( parentImport is null || !parentImport.repulsionOutputs.TryGetValue( (point, (int)system.Number( "group id" )), out source ) )
+				{
+					Skip( op, "unresolved repulsion control points" );
+					return;
+				}
+			}
+			else if ( !TryLocalPoint( point, out offset ) )
+			{
+				Skip( op, "unresolved probe origin" );
+				return;
+			}
+
+			var probe = AddInitializer<SourceParticleWorldRepulsion>();
+			probe.Source = source;
+			probe.Offset = offset;
+			probe.Distance = op.Number( "Trace Length", 64 );
+			probe.Minimum = Vector( op, "minimum velocity" );
+			probe.Maximum = Vector( op, "maximum velocity", Vector3.One );
+			probe.OffsetOnly = op.Boolean( "Offset instead of accelerate" );
+			probe.ScaleWithRadius = op.Boolean( "Offset proportional to radius 0/1" );
+			var output = (int)op.Number( "control points to broadcast to children (n + 1)", -1 );
+			if ( source is null && output >= 0 ) repulsionOutputs[(output, (int)op.Number( "Child Group ID to affect" ))] = probe;
 		}
 
 		void ApplyVelocity()
