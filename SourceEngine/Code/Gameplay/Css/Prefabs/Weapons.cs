@@ -115,7 +115,7 @@ public static class Weapons
 				w.DisplayName = "CS:S Knife";
 				w.Handedness = BaseCombatWeapon.WeaponHandedness.Right;
 				w.HoldType = "knife";
-				w.PreferredSlot = 2;
+				w.PreferredSlot = Rules.SlotOf( "Knife" );
 				w.Npc = w.Npc with { MinRange = 0, MaxRange = 75 };
 				w.Value = 10;
 			}, fallback: "models/weapons/v_knife_t.mdl" );
@@ -246,7 +246,7 @@ public static class Weapons
 				w.DeployTime = 0.2f;
 				w.DisplayName = $"CS:S {title}";
 				w.HoldType = "throwable";
-				w.PreferredSlot = 3;
+				w.PreferredSlot = Rules.SlotOf( "Grenade" );
 				w.PrimaryAutomatic = false;
 				w.PrimaryDelay = 0.8f;
 				w.ReloadTime = 0.5f;
@@ -309,7 +309,6 @@ public static class Weapons
 	static IEnumerable<EntityDefinition> Pistol( string name, string title, string model, Action<Firearm> configure = null ) =>
 		Gun( name, title, model, w =>
 		{
-			w.PreferredSlot = 1;
 			w.HoldType = "pistol";
 			w.ShotPunch = 2;
 			w.Ballistics = w.Ballistics with { Damage = 25, Force = 300, SpreadBase = new( 0.2f, 0.2f ), SpreadGrowth = new( 1, 1 ) };
@@ -358,6 +357,7 @@ public static class Weapons
 				w.TracerFrequency = 0;
 				w.Ballistics = w.Ballistics with { Radius = 0 };
 				w.SecondaryDelay = Rules.ToggleDelay;
+				w.PreferredSlot = Rules.SlotOf( Rules.WeaponTypeOf( $"w_{model}" ) );
 				configure( w );
 			}, fallback: $"models/weapons/v_{model}.mdl" );
 }

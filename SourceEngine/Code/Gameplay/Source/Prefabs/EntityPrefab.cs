@@ -33,7 +33,7 @@ internal sealed class EntityPrefab( GameObject root, SourceGameMount mount, Enti
 					p.Model.ModelPath = dropped;
 					p.Model.FallbackModelPath = worldModel;
 				}
-				WeaponSetup.ApplyInventoryData( weapon, script );
+				WeaponSetup.ApplyInventoryData( weapon, script, p.Mount );
 				if ( p.Mount.WeaponHoldName( name, script ) is { } hold )
 					weapon.HoldGraph = Sandbox.Animation.Graph.Load( $"mount://{game}/animations/holds/{hold}.ag" );
 			}
@@ -134,6 +134,7 @@ internal sealed class EntityPrefab( GameObject root, SourceGameMount mount, Enti
 		Renderer.RenderOptions.Overlay = false;
 		Renderer.RenderType = ModelRenderer.ShadowRenderType.Off;
 		view.Renderer = Renderer;
+		view.FieldOfView = Mount.ViewModelFov;
 		view.MuzzleEffect = view.TracerEffect = null;
 		return view;
 	}

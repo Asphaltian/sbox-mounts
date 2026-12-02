@@ -98,11 +98,14 @@ sealed class WeaponSetup
 			weapon.ViewModelPrefab.GetComponentInChildren<ViewModel>()?.WeaponClass );
 	}
 
-	internal static void ApplyInventoryData( BaseCombatWeapon weapon, SourceModelWeaponData data )
+	internal static void ApplyInventoryData( BaseCombatWeapon weapon, SourceModelWeaponData data, SourceGameMount mount )
 	{
 		if ( data is null ) return;
-		weapon.PreferredSlot = data.Bucket;
-		if ( data.BucketPosition is { } position ) weapon.SlotOrder = position;
+		if ( mount?.UseScriptBuckets != false )
+		{
+			weapon.PreferredSlot = data.Bucket;
+			if ( data.BucketPosition is { } position ) weapon.SlotOrder = position;
+		}
 		if ( data.Weight is { } weight ) weapon.Value = weight;
 		if ( data.PrimaryAmmoResource is { } primary ) weapon.PrimaryAmmoType = GameResource.Load<BaseAmmoResource>( primary );
 		if ( data.SecondaryAmmoResource is { } secondary ) weapon.SecondaryAmmoType = GameResource.Load<BaseAmmoResource>( secondary );
@@ -118,7 +121,7 @@ sealed class WeaponSetup
 	static void ApplyAmmo( BaseCombatWeapon weapon, SourceModelWeaponData data )
 	{
 		if ( data is null ) return;
-		ApplyInventoryData( weapon, data );
+		ApplyInventoryData( weapon, data, Sandbox.Mounting.Directory.Get( MountContent.OfWeapon( weapon ) ) as SourceGameMount );
 		if ( weapon.DisplayIcon is null && data.Icon is { } icon && Sandbox.Mounting.Directory.Get( MountContent.Of( icon ) )?.GetByPath( icon ) is not null )
 			weapon.DisplayIcon = Texture.Load( icon );
 		// Counter-Strike scripts carry fire rate and ballistics; HL2 keeps them in code, so its catalog supplies them.
