@@ -9,7 +9,7 @@ internal sealed class JiggleBones
 	{
 		readonly float _cosLimit = MathF.Cos( rule.AngleLimit );
 		readonly float _maxDeflection = rule.Length * MathF.Sin( rule.AngleLimit );
-		Vector3 _tip, _velocity, _lastLeft;
+		Vector3 _tip, _velocity;
 
 		public void Reset()
 		{
@@ -30,7 +30,6 @@ internal sealed class JiggleBones
 			{
 				_tip = wanted;
 				_velocity = default;
-				_lastLeft = x;
 				bone.Flags |= GameObjectFlags.ProceduralBone;
 			}
 
@@ -49,9 +48,8 @@ internal sealed class JiggleBones
 			_tip = goal.Position + axis * rule.Length;
 			_velocity -= axis * _velocity.Dot( axis );
 			var left = y.Cross( axis ).Normal;
-			if ( left.IsNearZeroLength ) left = _lastLeft;
-			if ( left.Dot( _lastLeft ) < 0 ) left = -left;
-			_lastLeft = left;
+			// Keep roll relative to the moving parent when the view turns between frames.
+			if ( left.IsNearZeroLength ) left = x;
 			bone.LocalRotation = bone.Parent.WorldRotation.Inverse * Rotation.LookAt( left, axis );
 		}
 	}
