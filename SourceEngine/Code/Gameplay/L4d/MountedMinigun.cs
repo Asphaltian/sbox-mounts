@@ -3,16 +3,28 @@ using System;
 namespace Source1.L4d;
 
 [Title( "Mounted Minigun" ), Category( "Left 4 Dead" )]
-public sealed class MountedMinigun : BaseChair
+public sealed class MountedMinigun : BaseChair, IMapOutputs
 {
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
+	[Property] public Sandbox.Animation.Graph OperatorPose { get; set; }
 	[Property] public bool StartDisabled { get; set; }
+	[Property] public Doo OnFireStart { get; set; }
+	[Property] public Doo OnFireStop { get; set; }
+
+	void IMapOutputs.Wire( Func<string, bool, Doo> output )
+	{
+		OnFireStart = output( "OnFireStart", true );
+		OnFireStop = output( "OnFireStop", true );
+	}
+
 	readonly AnimationPlayer _animation = new();
 	static readonly (string, bool)[] Sequences = [("idle", true)];
 	static readonly TagSet BulletTags = new( [DamageTags.Bullet] );
 	public enum MotorState { Idle, Winding, Firing, Overheated }
 	[Sync( SyncFlags.FromHost )] MotorState Motor { get; set; }
 	MotorState _presented;
+	SkinnedModelRenderer _operatorBody;
+	Sandbox.Animation.Graph _previousGraph;
 	SoundHandle _sound;
 	GameObject _flash, _casings, _smoke;
 	float _barrelAngle;
@@ -35,6 +47,7 @@ public sealed class MountedMinigun : BaseChair
 				p.Model.Collider = p.Root.AddComponent<ModelCollider>();
 				var gun = p.Root.AddComponent<MountedMinigun>();
 				gun.Renderer = p.Renderer;
+				gun.OperatorPose = Sandbox.Animation.Graph.Load( "mount://l4d/animations/holds/minigun.ag" );
 				gun.SeatPosition = new GameObject( p.Root, true, "Operator" ) { LocalPosition = Vector3.Backward * 36 };
 				gun.SitPose = AnimatorSitPose.Standing;
 				gun.TooltipTitle = "Use Minigun";
@@ -46,6 +59,31 @@ public sealed class MountedMinigun : BaseChair
 
 	public override bool CanEnter( PlayerController player ) => !StartDisabled && base.CanEnter( player );
 
+	public override void UpdatePlayerAnimator( PlayerController controller, SkinnedModelRenderer renderer )
+	{
+		base.UpdatePlayerAnimator( controller, renderer );
+		if ( OperatorPose is not { IsValid: true, IsError: false } || renderer.Model?.ResourcePath != "models/citizen_human/human.vmdl" ) return;
+
+		if ( _operatorBody != renderer )
+		{
+			ReleaseOperator();
+			_previousGraph = renderer.Animation.Graph;
+			_operatorBody = renderer;
+			renderer.Animation.Graph = OperatorPose;
+		}
+		var parameters = renderer.Animation.Parameters;
+		if ( Renderer.GetAttachment( "Hand_L" ) is { } left ) parameters.TrySet( "ik.hand_left", renderer.WorldTransform.ToLocal( left ) );
+		if ( Renderer.GetAttachment( "Hand_R" ) is { } right ) parameters.TrySet( "ik.hand_right", renderer.WorldTransform.ToLocal( right ) );
+	}
+
+	void ReleaseOperator()
+	{
+		if ( _operatorBody.IsValid() && _operatorBody.Animation.Graph == OperatorPose )
+			_operatorBody.Animation.Graph = _previousGraph;
+		_previousGraph = null;
+		_operatorBody = null;
+	}
+
 	public override Transform CalculateEyeTransform( PlayerController player )
 	{
 		var eye = base.CalculateEyeTransform( player );
@@ -55,6 +93,7 @@ public sealed class MountedMinigun : BaseChair
 	protected override void OnUpdate()
 	{
 		var operatorPlayer = GetOccupant();
+		if ( _operatorBody.IsValid() && operatorPlayer?.Renderer != _operatorBody ) ReleaseOperator();
 		var pressed = operatorPlayer.IsValid() && !operatorPlayer.IsProxy && !Application.IsDedicatedServer && Input.Down( "attack1" );
 		if ( pressed != _sentTrigger )
 		{
@@ -112,7 +151,10 @@ public sealed class MountedMinigun : BaseChair
 		var powered = _triggerOwner.IsValid() && !_overheated;
 		_speed = SpinSpeed( powered, Time.Delta );
 		var firing = powered && _speed >= 15;
+		var wasFiring = Motor == MotorState.Firing;
 		Motor = _overheated ? MotorState.Overheated : firing ? MotorState.Firing : powered ? MotorState.Winding : MotorState.Idle;
+		if ( firing != wasFiring && (firing ? OnFireStart : OnFireStop) is { } output )
+			RunDoo( output, context => context.SetArgument( "user", GameObject ) );
 		_heat = _heat.Approach( firing ? 1 : 0, Time.Delta / (firing ? 20 : 3) );
 		if ( _heat >= 1 ) _overheated = true;
 		if ( _heat <= 0 ) _overheated = false;
@@ -151,10 +193,15 @@ public sealed class MountedMinigun : BaseChair
 		_flash = _casings = _smoke = null;
 	}
 
-	protected override void OnDestroy()
+	protected override void OnDisabled()
 	{
+		_presented = MotorState.Idle;
+		_sentTrigger = false;
+		_triggerOwner = null;
 		_sound?.Stop();
 		StopEmission();
-		_animation.Dispose();
+		ReleaseOperator();
 	}
+
+	protected override void OnDestroy() => _animation.Dispose();
 }
