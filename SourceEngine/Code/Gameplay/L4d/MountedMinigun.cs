@@ -26,6 +26,8 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 	SkinnedModelRenderer _operatorBody;
 	SoundHandle _sound;
 	GameObject _flash, _casings, _smoke;
+	GameObject _barrel;
+	Rotation _barrelRest;
 	float _barrelAngle;
 	PlayerController _triggerOwner;
 	bool _sentTrigger;
@@ -44,6 +46,7 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 				p.Root.NetworkMode = NetworkMode.Object;
 				p.AddModel( p.Root );
 				p.Renderer.CreateAttachments = true;
+				p.Renderer.CreateBoneObjects = true;
 				p.Model.Collider = p.Root.AddComponent<ModelCollider>();
 				p.Model.Collider.GameObject.Tags.Add( "weapon" );
 				var gun = p.Root.AddComponent<MountedMinigun>();
@@ -125,12 +128,16 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		}
 		_animation.Tick();
 		if ( !Networking.IsHost ) _speed = SpinSpeed( Motor is MotorState.Winding or MotorState.Firing, Time.Delta );
-		if ( Renderer.Model.Bones.GetBone( "ValveBiped.Barrels" ) is { } barrel && Renderer.TryGetBoneTransformAnimation( barrel, out var animated ) )
+		if ( !_barrel.IsValid() )
 		{
-			_barrelAngle = (_barrelAngle + _speed.RadianToDegree() * Time.Delta) % 360;
-			var pose = Renderer.WorldTransform.ToLocal( animated );
-			Renderer.SetBoneTransform( barrel, pose.WithRotation( pose.Rotation * Rotation.FromYaw( _barrelAngle ) ) );
+			_barrel = Renderer.GetBoneObject( "ValveBiped.Barrels" );
+			if ( !_barrel.IsValid() ) return;
+			_barrelRest = _barrel.LocalRotation;
+			_barrel.Flags |= GameObjectFlags.ProceduralBone;
 		}
+		// Spin in parent space so the animated pitch and yaw also move the axle this frame.
+		_barrelAngle = (_barrelAngle + _speed.RadianToDegree() * Time.Delta) % 360;
+		_barrel.LocalRotation = _barrelRest * Rotation.FromYaw( _barrelAngle );
 	}
 
 	void OnHeatChanged( float previous, float heat )
@@ -182,7 +189,9 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 	{
 		if ( Application.IsDedicatedServer ) return;
 		BaseCombatWeapon.ImpactEffect( shot, (shot.HitPosition - shot.Origin.Value).Normal );
-		MountedEffects.Spawn( "weapon_tracers", new Transform( shot.Origin.Value ), "l4d", shot.HitPosition );
+		// The observer may already be displaying a newer aim pose when this shot arrives.
+		var muzzle = Renderer.GetAttachment( "muzzle_flash" )?.Position ?? shot.Origin.Value;
+		MountedEffects.Spawn( "weapon_tracers", new Transform( muzzle ), "l4d", shot.HitPosition );
 	}
 
 	GameObject Attach( string effect, string attachment ) => Renderer.GetAttachmentObject( attachment ) is { IsValid: true } anchor
@@ -198,6 +207,12 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 
 	protected override void OnDisabled()
 	{
+		if ( _barrel.IsValid() )
+		{
+			_barrel.LocalRotation = _barrelRest;
+			_barrel.Flags &= ~GameObjectFlags.ProceduralBone;
+		}
+		_barrel = null;
 		_presented = MotorState.Idle;
 		_sentTrigger = false;
 		_triggerOwner = null;
