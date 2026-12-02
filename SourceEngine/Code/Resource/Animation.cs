@@ -76,7 +76,11 @@ internal sealed class PickupPoseLoader : ResourceLoader<SourceGameMount>
 		var model = Model.Load( Parent.Path );
 		if ( !model.IsValid() || model.IsError ) return null;
 		var clips = ModelClips.Of( model );
-		var sequence = ModelSequences.Of( model ).All.FirstOrDefault();
+		var sequences = ModelSequences.Of( model );
+		var sequence = sequences.All.FirstOrDefault();
+		// Some carryable props put their first-person hold first. The loose prop uses its world idle.
+		if ( sequence?.Activity?.StartsWith( "ACT_VM_", StringComparison.OrdinalIgnoreCase ) == true )
+			sequence = sequences.Get( "idle" ) ?? sequence;
 		if ( !clips.TryGetValue( sequence?.Name, out var clip ) || clips.Skeleton is null ) return null;
 		var builder = Sandbox.Animation.Graph.Builder;
 		builder.WithSkeleton( clips.Skeleton );
