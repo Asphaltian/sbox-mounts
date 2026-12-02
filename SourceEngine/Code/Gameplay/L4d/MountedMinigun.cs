@@ -45,6 +45,7 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 				p.AddModel( p.Root );
 				p.Renderer.CreateAttachments = true;
 				p.Model.Collider = p.Root.AddComponent<ModelCollider>();
+				p.Model.Collider.GameObject.Tags.Add( "weapon" );
 				var gun = p.Root.AddComponent<MountedMinigun>();
 				gun.Renderer = p.Renderer;
 				gun.OperatorPose = Sandbox.Animation.Graph.Load( "mount://l4d/animations/holds/minigun.ag" );
