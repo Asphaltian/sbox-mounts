@@ -48,6 +48,7 @@ sealed record WeaponClips
 	public string Burst { get; init; }
 	/// <summary>Primary and secondary clips flash different muzzles, like Counter-Strike's dual Elites.</summary>
 	public bool Alternates { get; init; }
+	public bool PrimaryFiresRight { get; init; }
 	public string AttachSilencer { get; init; }
 	public string DetachSilencer { get; init; }
 	/// <summary>One shell per insert, inferred from ACT_SHOTGUN_RELOAD_START.</summary>
@@ -131,6 +132,7 @@ sealed record WeaponClips
 			LastShot = Find( "ACT_VM_PRIMARYATTACK_EMPTY", names.LastShot ?? lastShot ),
 			LastShotLeft = Find( "ACT_VM_DRYFIRE_LEFT", null ),
 			SecondaryFire = secondaryFire,
+			PrimaryFiresRight = lookup.Get( fire )?.Events.Any( e => e.Name == "AE_CL_CREATE_PARTICLE_BRASS" && e.Options?.EndsWith( " shell_r", StringComparison.OrdinalIgnoreCase ) == true ) == true,
 			Burst = burst,
 			Alternates = burst is null && MuzzleOf( fire ) is { } primary && MuzzleOf( secondaryFire ) is { } other && primary != other,
 			AttachSilencer = Find( "ACT_VM_ATTACH_SILENCER", null ),

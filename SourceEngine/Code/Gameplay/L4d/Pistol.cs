@@ -59,7 +59,7 @@ public class Pistol : Firearm
 	}
 
 	internal override string SelectAttackClip( WeaponClips clips ) => HasPair
-		? FiringLeft ? clips.Fire : clips.SecondaryFire
+		? FiringLeft == clips.PrimaryFiresRight ? clips.SecondaryFire : clips.Fire
 		: base.SelectAttackClip( clips );
 
 	internal override string TracerAttachment => HasPair && FiringLeft ? "muzzle_flash2" : null;
