@@ -91,8 +91,7 @@ public class Firearm : BulletWeapon
 		if ( e.Name != "AE_CL_CREATE_PARTICLE_BRASS" || string.IsNullOrWhiteSpace( e.Options ) ) return;
 		var args = e.Options.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
 		var attachment = args.Length >= 3 ? args[2] : args.Length == 2 ? args[1] : "shell";
-		if ( model.Renderer.GetAttachment( attachment ) is { } port )
-			MountedEffects.Spawn( args[0], new Transform( model.DrawnPoint( port.Position ), port.Rotation ), MountContent.OfWeapon( this ) );
+		model.EjectParticle( args[0], attachment );
 	}
 
 	protected override void OnReloadStarted()
