@@ -57,6 +57,8 @@ partial class MapLoader
 			"info_projecteddecal" => new ProjectedDecalEntityLoader(),
 			"env_soundscape" => new SoundscapeEntityLoader(),
 			"weapon_ammo_spawn" when mount is Valve.Left4Dead2 => new AmmoPileLoader(),
+			"weapon_smg_spawn" or "weapon_smg_silenced_spawn" or "weapon_smg_mp5_spawn" when mount is Valve.Left4Dead2 =>
+				new SmgRackLoader( mount, className.ToLowerInvariant()[..^6] ),
 			var spawn when (mount?.PlayerStarts ?? SourceGameMount.CommonPlayerStarts).Contains( spawn ) => new SpawnEntityLoader(),
 			_ => null
 		};
