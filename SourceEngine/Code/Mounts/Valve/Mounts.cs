@@ -118,12 +118,14 @@ public sealed class Portal2 : ValveGameMount
 
 public sealed partial class Left4Dead : ValveGameMount
 {
-	internal override void ConfigureSequenceEvents( SourceModelSequenceData[] sequences )
+	internal override void ConfigureSequenceEvents( SourceModelSequenceData[] sequences ) => CopyActionEvents( sequences, L4d.WeaponViewModel.LayerActivity );
+
+	internal static void CopyActionEvents( SourceModelSequenceData[] sequences, Func<string, string> layerActivity )
 	{
 		// Gameplay selects the full activity. L4D puts its sounds, flash and brass on the viewmodel action layer.
 		foreach ( var sequence in sequences )
 		{
-			if ( sequence.Delta || L4d.WeaponViewModel.LayerActivity( sequence.Activity ) is not { } activity ) continue;
+			if ( sequence.Delta || layerActivity( sequence.Activity ) is not { } activity ) continue;
 			var layer = Array.Find( sequences, s => s.Activity == activity );
 			if ( layer?.Events is not { Length: > 0 } events ) continue;
 			bool FromLayer( SourceModelSequenceData.Event e ) => Sounds.IsSoundEvent( e ) || AnimEvents.IsMuzzleFlash( e ) || e.Name == "AE_CL_CREATE_PARTICLE_BRASS";
@@ -170,7 +172,7 @@ public sealed partial class Left4Dead : ValveGameMount
 	protected override string[] SharedDirectories => ["hl2"];
 }
 
-public sealed class Left4Dead2 : ValveGameMount
+public sealed partial class Left4Dead2 : ValveGameMount
 {
 	internal override BspFormat CreateMapFormat() => new LaterMapFormat( versionFirst: true );
 	public override string Ident => "l4d2";
