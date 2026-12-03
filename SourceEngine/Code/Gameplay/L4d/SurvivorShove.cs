@@ -24,6 +24,7 @@ public sealed class SurvivorShove : Component
 	internal void Swing()
 	{
 		_weapon ??= GetComponent<Weapon>();
+		if ( !Networking.IsHost && !TryShove() ) return;
 		_weapon.DelayPrimaryFire( Interval );
 		if ( !Networking.IsHost ) PlaySwing( _weapon );
 		BeginSwing();
@@ -36,12 +37,16 @@ public sealed class SurvivorShove : Component
 	{
 		_weapon ??= GetComponent<Weapon>();
 		if ( !_weapon.IsActive || _weapon.IsDeploying || _ready > 0 ) return;
+		if ( !TryShove() ) return;
 		_ready = Interval;
 		_swing = Window;
 		_struck.Clear();
 		SwingEffects( predictedBy );
 		CheckContact();
 	}
+
+	bool TryShove() => MountContent.OfWeapon( _weapon ) != "l4d2" || !_weapon.Owner.IsValid()
+		|| _weapon.Owner.GetOrAddComponent<L4d2.ShoveFatigue>().TryShove( _weapon, Interval );
 
 	protected override void OnFixedUpdate()
 	{
