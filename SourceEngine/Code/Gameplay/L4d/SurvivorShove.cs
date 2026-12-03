@@ -102,7 +102,9 @@ public sealed class SurvivorShove : Component
 	{
 		if ( weapon.WeaponModel is ViewModel view && view.Renderer?.Model is { } model
 			&& ModelSequences.Of( model ).FindActivity( "ACT_VM_MELEE" + view.ActivitySuffix ) is { } clip )
-			view.OnThrow( clip );
+		{
+			if ( view is not L4d2.WeaponViewModel || !view.TryInterruptReload( clip ) ) view.OnThrow( clip );
+		}
 		if ( Sounds.Sound( "Weapon.Swing", MountContent.OfWeapon( weapon ) ) is { } sound ) GameObject.PlaySound( sound );
 	}
 

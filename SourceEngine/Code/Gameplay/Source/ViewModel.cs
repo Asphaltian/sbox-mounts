@@ -796,6 +796,7 @@ public class ViewModel : BaseWeaponModel
 	public void OnSqueeze() => Play( _clips?.SecondaryFire );
 
 	public void OnThrow( string clip ) => Play( clip );
+	internal bool TryInterruptReload( string clip ) => _reloading && _animation?.TryInterruptAction( Stance( clip ) ) == true;
 	internal void PlaySequence( string clip ) => Play( clip, restart: false, blend: true );
 
 	void BeginAttack()
