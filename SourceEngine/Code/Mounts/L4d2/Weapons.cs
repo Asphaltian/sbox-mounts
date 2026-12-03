@@ -1,5 +1,3 @@
-using System;
-
 namespace Source1.Valve;
 
 public sealed partial class Left4Dead2
@@ -57,8 +55,18 @@ public sealed partial class Left4Dead2
 			gun.MuzzleFlashParticle = data.FirstPersonFlash;
 	}
 
-	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
-		ammo.Equals( "AMMO_TYPE_SMG", StringComparison.OrdinalIgnoreCase ) ? ("Submachine Gun Ammo", 650) : base.AmmoDefaults( ammo );
+	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) => ammo.ToUpperInvariant() switch
+	{
+		"AMMO_TYPE_SMG" => ("Submachine Gun Ammo", 650),
+		"AMMO_TYPE_ASSAULTRIFLE" => ("Assault Rifle Ammo", 360),
+		"AMMO_TYPE_SHOTGUN" => ("Pump Shotgun Shells", 72),
+		"AMMO_TYPE_AUTOSHOTGUN" => ("Automatic Shotgun Shells", 90),
+		"AMMO_TYPE_HUNTINGRIFLE" => ("Hunting Rifle Ammo", 150),
+		"AMMO_TYPE_SNIPERRIFLE" => ("Sniper Rifle Ammo", 180),
+		"AMMO_TYPE_GRENADELAUNCHER" => ("Grenade Launcher Ammo", 30),
+		"AMMO_TYPE_M60" => ("M60 Ammo", 0),
+		_ => base.AmmoDefaults( ammo )
+	};
 
 	internal override string WeaponHoldName( string name, SourceModelWeaponData script ) => name == "smg_silenced" ? "smg" : null;
 }
