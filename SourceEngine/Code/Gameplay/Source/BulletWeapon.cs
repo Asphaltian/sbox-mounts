@@ -461,8 +461,10 @@ public class BulletWeapon : Weapon
 		_burstRemaining = burst.Rounds - 1;
 		_burstAttacker = Attacker;
 		_burstAt = burst.Interval;
-		SetNextFire( burst.Cycle );
+		SetBurstCooldown( burst );
 	}
+
+	protected virtual void SetBurstCooldown( BurstSettings burst ) => SetNextFire( burst.Cycle );
 
 	void UpdateBurst()
 	{

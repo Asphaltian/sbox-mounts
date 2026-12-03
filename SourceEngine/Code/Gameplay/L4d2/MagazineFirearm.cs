@@ -10,19 +10,19 @@ public class MagazineFirearm : L4d.Firearm
 
 	public override bool CanPrimaryAttack() => _nextBurst <= 0 && base.CanPrimaryAttack();
 
+	protected override void SetBurstCooldown( BurstSettings burst )
+	{
+		base.SetBurstCooldown( burst );
+		// Reload is available one round interval after the final shot, before the next burst.
+		_nextBurst = burst.Cycle;
+		SetNextPrimaryFire( burst.Rounds * burst.Interval );
+	}
+
 	public override void PrimaryAttack()
 	{
 		var clip = Clip1;
 		base.PrimaryAttack();
-		if ( Clip1 >= clip ) return;
-		if ( UsesBurstFire )
-		{
-			// Reload is available one round interval after the final shot, before the next burst.
-			_nextBurst = Burst.Cycle;
-			SetNextPrimaryFire( Burst.Rounds * Burst.Interval );
-			return;
-		}
-		if ( !PrimaryAutomatic ) return;
+		if ( !PrimaryAutomatic || UsesBurstFire || Clip1 >= clip ) return;
 
 		// Keep the authored cadence when a shot lands between simulation ticks.
 		var now = Time.NowDouble;
