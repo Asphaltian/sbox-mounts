@@ -3,15 +3,26 @@ namespace Source1.L4d2;
 public class MagazineFirearm : L4d.Firearm
 {
 	double _nextShot;
+	TimeUntil _nextBurst;
 	int _packedReserve;
 
 	internal override bool UsesBurstFire => Burst is { Rounds: > 1 };
+
+	public override bool CanPrimaryAttack() => _nextBurst <= 0 && base.CanPrimaryAttack();
 
 	public override void PrimaryAttack()
 	{
 		var clip = Clip1;
 		base.PrimaryAttack();
-		if ( !PrimaryAutomatic || UsesBurstFire || Clip1 >= clip ) return;
+		if ( Clip1 >= clip ) return;
+		if ( UsesBurstFire )
+		{
+			// Reload is available one round interval after the final shot, before the next burst.
+			_nextBurst = Burst.Cycle;
+			SetNextPrimaryFire( Burst.Rounds * Burst.Interval );
+			return;
+		}
+		if ( !PrimaryAutomatic ) return;
 
 		// Keep the authored cadence when a shot lands between simulation ticks.
 		var now = Time.NowDouble;
