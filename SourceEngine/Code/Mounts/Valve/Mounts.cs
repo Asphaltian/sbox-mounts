@@ -174,6 +174,7 @@ public sealed class Left4Dead2 : ValveGameMount
 {
 	internal override BspFormat CreateMapFormat() => new LaterMapFormat( versionFirst: true );
 	public override string Ident => "l4d2";
+	internal override float ViewModelFov => 51;
 	public override string Title => "Left 4 Dead 2";
 	public override long AppId => 550;
 	protected override string ContentDirectory => "left4dead2";
