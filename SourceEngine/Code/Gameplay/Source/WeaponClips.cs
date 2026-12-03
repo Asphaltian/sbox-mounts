@@ -74,6 +74,8 @@ sealed record WeaponClips
 		SourceModelSequenceData.Event[] Muzzles( string clip ) => sequences.FirstOrDefault( s => s.Name == clip )?.Events.Where( AnimEvents.IsMuzzleFlash ).ToArray() ?? [];
 		string MuzzleOf( string clip ) => Muzzles( clip ).Select( e => $"{e.Id} {e.Options}" ).FirstOrDefault();
 		var reloadStart = Find( "ACT_SHOTGUN_RELOAD_START", null ) ?? Find( "ACT_VM_RELOAD_START", null );
+		var reloadLoop = Find( "ACT_VM_RELOAD_LOOP", null );
+		if ( reloadLoop is not null ) reloadStart ??= Find( "ACT_VM_RELOAD", names.Reload );
 		var incremental = names.IsIncremental || reloadStart is not null;
 		var fire = Find( "ACT_VM_PRIMARYATTACK", names.Fire );
 		var draw = Find( "ACT_VM_DRAW", null ) ?? Find( "ACT_VM_DEPLOY", names.Draw );
@@ -137,8 +139,8 @@ sealed record WeaponClips
 			// Respawn spells it ACT_VM_RELOADEMPTY, and loops its segmented reloads on their own activity.
 			EmptyReload = names.UseEmptyReload ? Find( "ACT_VM_RELOAD_EMPTY", null ) ?? Find( "ACT_VM_RELOADEMPTY", null ) : null,
 			Reload = throws ? draw : incremental ? reloadStart ?? names.Reload : Find( "ACT_VM_RELOAD", names.Reload ),
-			ReloadInsert = incremental ? Find( "ACT_VM_SEGMENTEDRELOAD_LOOP", null ) ?? Find( "ACT_VM_RELOAD_INSERT", null ) ?? Find( "ACT_VM_RELOAD", names.ReloadInsert ) : names.ReloadInsert,
-			ReloadEnd = Find( "ACT_SHOTGUN_RELOAD_FINISH", null ) ?? Find( "ACT_VM_RELOAD_NOPUMP", names.ReloadEnd ),
+			ReloadInsert = incremental ? reloadLoop ?? Find( "ACT_VM_SEGMENTEDRELOAD_LOOP", null ) ?? Find( "ACT_VM_RELOAD_INSERT", null ) ?? Find( "ACT_VM_RELOAD", names.ReloadInsert ) : names.ReloadInsert,
+			ReloadEnd = Find( "ACT_SHOTGUN_RELOAD_FINISH", null ) ?? Find( "ACT_VM_RELOAD_END", null ) ?? Find( "ACT_VM_RELOAD_NOPUMP", names.ReloadEnd ),
 			EmptyTube = incremental && names.UseEmptyReload
 				? (Find( "ACT_VM_RELOAD_EMPTY_START", null ), Find( "ACT_VM_RELOAD_EMPTY_INSERT", null ), Find( "ACT_VM_RELOAD_EMPTY_PUMP", null ))
 				: default,
