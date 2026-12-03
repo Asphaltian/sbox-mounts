@@ -65,6 +65,8 @@ public sealed partial class Left4Dead2
 		"AMMO_TYPE_SNIPERRIFLE" => ("Sniper Rifle Ammo", 180),
 		"AMMO_TYPE_GRENADELAUNCHER" => ("Grenade Launcher Ammo", 30),
 		"AMMO_TYPE_M60" => ("M60 Ammo", 0),
+		"AMMO_TYPE_MOLOTOV" => ("Molotov", 1),
+		"AMMO_TYPE_PIPEBOMB" => ("Pipe Bomb", 1),
 		_ => base.AmmoDefaults( ammo )
 	};
 
