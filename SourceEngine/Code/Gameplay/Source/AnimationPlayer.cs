@@ -25,6 +25,7 @@ public sealed class AnimationPlayer : IDisposable
 	static readonly string[] IdleWeightNames = ["idleWeight0", "idleWeight1", "idleWeight2"];
 	static readonly string[] ActionCycleNames = ["actionCycle0", "actionCycle1", "actionCycle2"];
 	readonly SequenceSlot[] _slots = [new(), new(), new()];
+	List<(SequenceSlot Slot, SourceModelSequenceData.Event Event)> _outgoingEvents;
 	float _fade;
 	ModelSequences _sequences;
 	float _eventTime;
@@ -851,7 +852,7 @@ public sealed class AnimationPlayer : IDisposable
 		return true;
 	}
 
-	public void Play( string name, float rate = 1, bool restart = false, bool blend = false )
+	public void Play( string name, float rate = 1, bool restart = false, bool blend = false, string finishEvent = null )
 	{
 		if ( _model?.AnimationClips().ContainsKey( name ?? "" ) != true ) return;
 		if ( Current != name || restart )
@@ -859,6 +860,15 @@ public sealed class AnimationPlayer : IDisposable
 			// Flush the last interval before changing clips, including cycle-one
 			// events when the caller switches to idle on the finishing frame.
 			if ( Current is not null ) DispatchEvents();
+			// A new shot can restart the clip just before the previous round ejects.
+			// Keep sampling that event on the outgoing clip's original playback clock.
+			if ( finishEvent is not null && Current == name && _sequences.Get( name ) is { } repeated )
+			{
+				var slotAtRestart = _slots[_slot];
+				foreach ( var evt in repeated.Events )
+					if ( evt.Name == finishEvent && evt.Cycle * slotAtRestart.Duration > _eventTime )
+						(_outgoingEvents ??= []).Add( (slotAtRestart, evt) );
+			}
 			var previous = _slots[_slot].Action;
 			var outgoing = previous ?? _sequences.Get( Current ?? "" );
 			var action = ActionLayers.TryGetValue( name, out var variants )
@@ -1004,6 +1014,16 @@ public sealed class AnimationPlayer : IDisposable
 
 	void DispatchEvents()
 	{
+		if ( _outgoingEvents is { Count: > 0 } )
+		{
+			for ( var i = _outgoingEvents.Count - 1; i >= 0; i-- )
+			{
+				var (slot, evt) = _outgoingEvents[i];
+				if ( slot.Time < evt.Cycle * slot.Duration ) continue;
+				_outgoingEvents.RemoveAt( i );
+				EventFired?.Invoke( evt );
+			}
+		}
 		PlayLateSounds();
 		StopClipTracks( false );
 		var current = Current;
@@ -1103,5 +1123,6 @@ public sealed class AnimationPlayer : IDisposable
 		_model = null;
 		Current = null;
 		Array.Fill( _slots, new SequenceSlot() );
+		_outgoingEvents?.Clear();
 	}
 }

@@ -456,7 +456,7 @@ public class ViewModel : BaseWeaponModel
 			lifetime: 20, bounce: null, casing: false, viewModelLayer: true );
 	}
 
-	void Play( string name, bool redraw = false, bool restart = true, bool blend = false )
+	void Play( string name, bool redraw = false, bool restart = true, bool blend = false, string finishEvent = null )
 	{
 		// The checks go by the clip's standing name; only the clip played is its crouch variant.
 		var played = Stance( name );
@@ -479,7 +479,7 @@ public class ViewModel : BaseWeaponModel
 		if ( name == _sprintClip && SprintCycleTime > 0 && Renderer.Model.AnimationClips().TryGetValue( played, out var sprint ) )
 			rate = sprint.Duration / SprintCycleTime;
 		if ( name == ReloadStages.End && ReloadPlaybackRate > 0 ) rate = ReloadPlaybackRate;
-		_animation.Play( played, rate * ((_weapon as Weapon)?.ThrowClipRate( name ) ?? 1), restart, blend );
+		_animation.Play( played, rate * ((_weapon as Weapon)?.ThrowClipRate( name ) ?? 1), restart, blend, finishEvent );
 		if ( name == _clips.Pump ) Sounds.PlayWeaponSound( weapon, "special1" );
 		_pending = null;
 	}
@@ -752,7 +752,7 @@ public class ViewModel : BaseWeaponModel
 		if ( clip is null ) return;
 		FlashUnlessAuthored( clip );
 		if ( _weapon is BulletWeapon gun && gun.Setup.Data?.ShotBrass is { } brass ) EjectShell( brass, ShellEjectGameObject );
-		Play( clip );
+		Play( clip, finishEvent: "AE_CL_CREATE_PARTICLE_BRASS" );
 	}
 
 	/// <summary>The secondary fire clip with its muzzle flash, and no tracer.</summary>
