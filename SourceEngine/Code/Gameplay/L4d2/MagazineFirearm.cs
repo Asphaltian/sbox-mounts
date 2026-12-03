@@ -1,6 +1,6 @@
 namespace Source1.L4d2;
 
-public sealed class MagazineFirearm : L4d.Firearm
+public class MagazineFirearm : L4d.Firearm
 {
 	double _nextShot;
 

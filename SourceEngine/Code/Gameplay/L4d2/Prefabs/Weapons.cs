@@ -23,7 +23,7 @@ internal static class Weapons
 			"pistol" => Gun<L4d.Pistol>( WeaponBucket.Sidearm, "pistol" ),
 			"pistol_dual" => Gun<L4d.DualPistols>( WeaponBucket.Sidearm, WeaponHolds.DualPistols ),
 			"pistol_magnum" => Gun<L4d.Firearm>( WeaponBucket.Sidearm, "pistol" ),
-			"smg" or "smg_mp5" or "smg_silenced" => Gun<MagazineFirearm>( WeaponBucket.Primary, "smg", true ),
+			"smg" or "smg_mp5" or "smg_silenced" => Gun<SubmachineGun>( WeaponBucket.Primary, "smg", true ),
 			"rifle" or "rifle_ak47" or "rifle_desert" or "rifle_m60" or "rifle_sg552" => Gun<MagazineFirearm>( WeaponBucket.Primary, "rifle", true ),
 			"hunting_rifle" or "sniper_awp" or "sniper_military" or "sniper_scout" => Gun<L4d.HuntingRifle>( WeaponBucket.ShotgunOrPrecision, "rifle" ),
 			"autoshotgun" or "shotgun_spas" => Gun<L4d.AutoShotgun>( WeaponBucket.ShotgunOrPrecision, "shotgun", true ),
