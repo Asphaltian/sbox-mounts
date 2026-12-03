@@ -5,11 +5,13 @@ public class MagazineFirearm : L4d.Firearm
 	double _nextShot;
 	int _packedReserve;
 
+	internal override bool UsesBurstFire => Burst is { Rounds: > 1 };
+
 	public override void PrimaryAttack()
 	{
 		var clip = Clip1;
 		base.PrimaryAttack();
-		if ( !PrimaryAutomatic || BurstMode || Clip1 >= clip ) return;
+		if ( !PrimaryAutomatic || UsesBurstFire || Clip1 >= clip ) return;
 
 		// Keep the authored cadence when a shot lands between simulation ticks.
 		var now = Time.NowDouble;
@@ -54,7 +56,6 @@ public class MagazineFirearm : L4d.Firearm
 	protected override void OnAdded( BaseInventoryComponent inventory )
 	{
 		base.OnAdded( inventory );
-		BurstMode = Burst is { Rounds: > 1 };
 		if ( _packedReserve <= 0 ) return;
 
 		if ( !inventory.HasAmmo( PrimaryAmmoType ) )

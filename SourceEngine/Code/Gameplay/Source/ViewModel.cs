@@ -821,7 +821,7 @@ public class ViewModel : BaseWeaponModel
 		var weapon = _weapon;
 		if ( weapon is Weapon mounted && mounted.SelectAttackClip( _clips ) is { } selected ) return selected;
 		if ( BeltClip( _clips.BeltFire ) is { } belt ) return belt;
-		if ( weapon is BulletWeapon { BurstMode: true } burst && _clips.Burst is not null ) return burst.BurstFollowUp ? null : _clips.Burst;
+		if ( weapon is BulletWeapon { UsesBurstFire: true } burst && _clips.Burst is not null ) return burst.BurstFollowUp ? null : _clips.Burst;
 		if ( _deployedClips is null && _deployedFire is not null && weapon is Weapon { UsesDeployedClips: true } ) return _deployedFire;
 		if ( _clips.Alternates ) return _alternateShots++ % 2 == 0 ? _clips.Fire : _clips.SecondaryFire;
 		if ( _clips.LastShot is not null && weapon is (Weapon { UseEmptyAttack: true } or { UsesPrimaryClip: true, Clip1: 0 }) ) return _clips.LastShot;

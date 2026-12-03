@@ -83,6 +83,7 @@ public class BulletWeapon : Weapon
 	public sealed record BurstSettings( int Rounds, float Interval, float Cycle );
 	[Property] public BurstSettings Burst { get; set; }
 	[Sync] public bool BurstMode { get; set; }
+	internal virtual bool UsesBurstFire => BurstMode;
 	[Sync, Change( nameof( OnSilencedChanged ) )] public bool Silenced { get; set; }
 	TimeUntil _silencerReady;
 	/// <summary>True while firing the second and later rounds of a burst.</summary>
@@ -456,7 +457,7 @@ public class BulletWeapon : Weapon
 			}
 		}
 		else DoRecoil();
-		if ( !BurstMode || NpcControlled || Burst is not { Rounds: > 1 } burst ) return;
+		if ( !UsesBurstFire || NpcControlled || Burst is not { Rounds: > 1 } burst ) return;
 		_burstRemaining = burst.Rounds - 1;
 		_burstAttacker = Attacker;
 		_burstAt = burst.Interval;
