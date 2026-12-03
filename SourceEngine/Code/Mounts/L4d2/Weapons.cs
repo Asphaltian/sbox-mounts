@@ -73,7 +73,7 @@ public sealed partial class Left4Dead2
 	internal override string WeaponHoldName( string name, SourceModelWeaponData script ) => name switch
 	{
 		// The retail MP5 uses the rifle stance despite its SMG animation extension.
-		"rifle" or "rifle_ak47" or "smg_mp5" => "rifle",
+		"rifle" or "rifle_ak47" or "rifle_desert" or "smg_mp5" => "rifle",
 		"smg" or "smg_silenced" => "smg",
 		_ => null
 	};
