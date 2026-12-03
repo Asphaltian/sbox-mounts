@@ -75,7 +75,19 @@ internal static class Weapons
 				w.HoldType = hold;
 				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure( w );
 				configure?.Invoke( w );
-			}, view );
+			}, vm =>
+			{
+				vm.ActivitySuffix = name switch
+				{
+					"molotov" or "vomitjar" => "_MOLOTOV",
+					"pipe_bomb" => "_PIPEBOMB",
+					"pain_pills" => "_PAINPILLS",
+					"hunting_rifle" => "_SNIPER",
+					"gascan" or "fireworkcrate" or "gnome" or "oxygentank" or "propanetank" => "_GASCAN",
+					_ => null
+				};
+				view?.Invoke( vm );
+			} );
 		}
 	}
 }
