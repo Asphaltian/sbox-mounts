@@ -122,7 +122,7 @@ public class ViewModel : BaseWeaponModel
 	readonly Dictionary<GameObject, GameObject> _effectAnchors = new();
 	internal event Action<CameraView, float> LensApplied;
 	readonly List<(GameObject Anchor, string Type, float Scale, string Particle)> _muzzleFlashes = new();
-	readonly List<(string Particle, string Attachment)> _ejections = new();
+	readonly List<(string Particle, string Attachment, Vector3? End)> _worldParticles = new();
 	bool _scopeHidden;
 	string _swingClip;
 	internal bool IsSwinging => _swingClip is not null && Current == _swingClip;
@@ -147,7 +147,7 @@ public class ViewModel : BaseWeaponModel
 			foreach ( var anchor in _effectAnchors.Values ) anchor.Destroy();
 			_effectAnchors.Clear();
 			_muzzleFlashes.Clear();
-			_ejections.Clear();
+			_worldParticles.Clear();
 		}
 		_configuredModel = model;
 		if ( WeaponBodyGroup is { } group ) Renderer.SetBodyGroup( "weapons", group );
@@ -364,14 +364,19 @@ public class ViewModel : BaseWeaponModel
 		foreach ( var flash in _muzzleFlashes )
 			WeaponEffects.MuzzleFlash( flash.Type, flash.Anchor, true, _mount, flash.Scale, flash.Particle );
 		_muzzleFlashes.Clear();
-		foreach ( var (particle, attachment) in _ejections )
-			if ( Renderer.GetAttachment( attachment ) is { } port )
+		foreach ( var (particle, attachment, end) in _worldParticles )
+		{
+			var pose = attachment is null ? null : Renderer.GetAttachment( attachment );
+			if ( end.HasValue )
+				MountedEffects.Spawn( particle, new Transform( pose.HasValue ? DrawnPoint( pose.Value.Position ) : GetTracerOrigin().Position ), _mount, end );
+			else if ( pose is { } port )
 				MountedEffects.Spawn( particle, new Transform( DrawnPoint( port.Position ), port.Rotation ), _mount );
-		_ejections.Clear();
+		}
+		_worldParticles.Clear();
 		LensApplied?.Invoke( view, stretch );
 	}
 
-	internal void EjectParticle( string particle, string attachment ) => _ejections.Add( (particle, attachment) );
+	internal void QueueParticle( string particle, string attachment, Vector3? end = null ) => _worldParticles.Add( (particle, attachment, end) );
 
 	/// <summary>
 	/// The muzzle where the world camera shows it, outside the stretched viewmodel so effects parented to it keep their

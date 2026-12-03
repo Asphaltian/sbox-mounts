@@ -62,12 +62,7 @@ public class Pistol : Firearm
 		? FiringLeft ? clips.Fire : clips.SecondaryFire
 		: base.SelectAttackClip( clips );
 
-	protected override void DrawTracer( Vector3 start, Vector3 end )
-	{
-		if ( HasPair && FiringLeft && WeaponModel is ViewModel view && view.Renderer.GetAttachment( "muzzle_flash2" ) is { } muzzle )
-			start = view.DrawnPoint( muzzle.Position );
-		base.DrawTracer( start, end );
-	}
+	internal override string TracerAttachment => HasPair && FiringLeft ? "muzzle_flash2" : null;
 
 	bool FiringLeft => IsProxy ? (Clip1 & 1) == 0 : _localShotLeft;
 	internal override string WorldMuzzleAttachment => HasPair ? FiringLeft ? "muzzle_flash_l" : "muzzle_flash_r" : base.WorldMuzzleAttachment;

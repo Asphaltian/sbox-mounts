@@ -68,8 +68,15 @@ public class Firearm : BulletWeapon
 
 	internal override bool PerPelletTracers => true;
 
-	protected override void DrawTracer( Vector3 start, Vector3 end ) =>
-		MountedEffects.Spawn( "weapon_tracers", new Transform( start ), MountContent.OfWeapon( this ), end );
+	internal virtual string TracerAttachment => null;
+
+	protected override void DrawTracer( Vector3 start, Vector3 end )
+	{
+		if ( WeaponModel is ViewModel view )
+			view.QueueParticle( "weapon_tracers", TracerAttachment, end );
+		else
+			MountedEffects.Spawn( "weapon_tracers", new Transform( start ), MountContent.OfWeapon( this ), end );
+	}
 
 	protected override void OnShootEffects( ShotEffect shot )
 	{
@@ -91,7 +98,7 @@ public class Firearm : BulletWeapon
 		if ( e.Name != "AE_CL_CREATE_PARTICLE_BRASS" || string.IsNullOrWhiteSpace( e.Options ) ) return;
 		var args = e.Options.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
 		var attachment = args.Length >= 3 ? args[2] : args.Length == 2 ? args[1] : "shell";
-		model.EjectParticle( args[0], attachment );
+		model.QueueParticle( args[0], attachment );
 	}
 
 	protected override void OnReloadStarted()
