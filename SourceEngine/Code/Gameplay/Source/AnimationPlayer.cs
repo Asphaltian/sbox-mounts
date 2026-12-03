@@ -464,7 +464,7 @@ public sealed class AnimationPlayer : IDisposable
 		// weights and the gesture selection are declared here, ahead of the clips that use them.
 		var gridded = available.Select( x => _sequences.Get( x.Name ) )
 			.Where( s => (UseBlendGrids && s is { Delta: false } || UseDeltaGrids && s is { Delta: true }) && !staticBlends.ContainsKey( s.Name ) && HasGrid( s ) );
-		var clipLayers = available.Select( x => _sequences.Get( x.Name ) )
+		var clipLayers = available.Select( x => x.Name ).Concat( actions.Keys ).Distinct( StringComparer.OrdinalIgnoreCase ).Select( _sequences.Get )
 			.Where( s => UseBlendGrids && s is { Delta: false, AdditiveLayers.Length: > 0 } )
 			.ToDictionary( s => s.Name, s => s.AdditiveLayers.Select( _sequences.Get ).Where( layer => layer is { Delta: true } && HasGrid( layer ) ).ToArray(), StringComparer.OrdinalIgnoreCase );
 		if ( aimFrames is { Count: > 0 } )
