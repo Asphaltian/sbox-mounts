@@ -17,6 +17,13 @@ public sealed class MagazineFirearm : L4d.Firearm
 		SetNextPrimaryFire( (float)(_nextShot - now) );
 	}
 
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		if ( !Application.IsDedicatedServer && IsReloading && WeaponModel is not Source1.ViewModel && HoldGraph is not null )
+			body.GetOrAddComponent<ReloadSounds>().Weapon = this;
+	}
+
 	protected override void OnReloadStarted()
 	{
 		base.OnReloadStarted();
