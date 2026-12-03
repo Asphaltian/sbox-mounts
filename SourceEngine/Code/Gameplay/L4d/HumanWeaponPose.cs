@@ -39,9 +39,10 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 		string Activity( string prefix, string suffix ) => sequences.FindActivity( $"ACT_{prefix}_{suffix}" );
 		var attackActivity = hold == "pills" ? "ACT_TERROR_USE_PILLS" : $"ACT_PRIMARYATTACK_{shot}";
 		var attack = sequences.FindGesture( attackActivity ) ?? sequences.FindActivity( attackActivity );
+		var reload = Activity( "RELOAD", load ) ?? sequences.FindGesture( $"ACT_RELOAD_{load}" );
 		var shove = hold switch { "gascan" => "ACT_MELEE_SWEEP_GASCAN", "o2" => "ACT_MELEE_SWEEP_O2", _ => "ACT_MELEE_SHOVE_RIFLE_IDLE" };
 		return HumanHoldGraph.Build( donor, Activity( "IDLE", family ), Activity( "CROUCHIDLE", family ),
-			attack, Activity( "RELOAD", load ), hold is not ("gren" or "gascan" or "o2" or "firstaidkit" or "pills"),
+			attack, reload, hold is not ("gren" or "gascan" or "o2" or "firstaidkit" or "pills"),
 			"ValveBiped.weapon_bone", source: mount.BuiltAnimations( donor.ResourcePath ), parentPitch: true,
 			actions: hold == "firstaidkit" ? [
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
