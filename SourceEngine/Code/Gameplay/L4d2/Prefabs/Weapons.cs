@@ -57,6 +57,11 @@ internal static class Weapons
 			{
 				w.TracerFrequency = 1;
 				w.PrimaryAutomatic = automatic;
+				if ( name == "rifle_desert" && data.CycleTime is { } interval )
+				{
+					// Retail repeats three-shot bursts every eleven 30 Hz simulation ticks.
+					w.Burst = new( 3, interval, 11f / 30f );
+				}
 			} );
 
 		IEnumerable<EntityDefinition> Set<T>( WeaponBucket bucket, string hold, Action<T> configure = null, Action<ViewModel> view = null, string world = null ) where T : Weapon, new()
