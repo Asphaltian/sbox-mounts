@@ -34,6 +34,7 @@ sealed record WeaponClips
 	public string EmptyReload { get; init; }
 	public string Reload { get; init; }
 	public string ReloadInsert { get; init; }
+	public string ReloadInsertLayer { get; init; }
 	public string ReloadEnd { get; init; }
 	public (string Start, string Insert, string End) EmptyTube { get; init; }
 	public string EmptyTubeReady { get; init; }
@@ -139,6 +140,7 @@ sealed record WeaponClips
 			// Respawn spells it ACT_VM_RELOADEMPTY, and loops its segmented reloads on their own activity.
 			EmptyReload = names.UseEmptyReload ? Find( "ACT_VM_RELOAD_EMPTY", null ) ?? Find( "ACT_VM_RELOADEMPTY", null ) : null,
 			Reload = throws ? draw : incremental ? reloadStart ?? names.Reload : Find( "ACT_VM_RELOAD", names.Reload ),
+			ReloadInsertLayer = reloadLoop is null ? null : Find( "ACT_VM_RELOAD_LOOP_LAYER", null ),
 			ReloadInsert = incremental ? reloadLoop ?? Find( "ACT_VM_SEGMENTEDRELOAD_LOOP", null ) ?? Find( "ACT_VM_RELOAD_INSERT", null ) ?? Find( "ACT_VM_RELOAD", names.ReloadInsert ) : names.ReloadInsert,
 			ReloadEnd = Find( "ACT_SHOTGUN_RELOAD_FINISH", null ) ?? Find( "ACT_VM_RELOAD_END", null ) ?? Find( "ACT_VM_RELOAD_NOPUMP", names.ReloadEnd ),
 			EmptyTube = incremental && names.UseEmptyReload

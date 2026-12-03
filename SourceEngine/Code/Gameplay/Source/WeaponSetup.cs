@@ -204,6 +204,7 @@ sealed class WeaponSetup
 		var reloadRate = names.ReloadPlaybackRate > 0 ? names.ReloadPlaybackRate : 1;
 		float ReloadDuration( string clip ) => Duration( clip ) / reloadRate;
 		var reload = clips.Incremental ? Data?.ShellInsertTime ?? ReloadDuration( clips.ReloadInsert ) : ReloadDuration( clips.Reload );
+		if ( clips.ReloadInsertLayer is { } layer && ReloadDuration( layer ) is > 0 and var loopDuration ) reload = loopDuration;
 		if ( reload > 0 && weapon.UsesAmmo )
 		{
 			weapon.ReloadTime = reload;
