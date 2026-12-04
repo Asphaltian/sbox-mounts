@@ -30,7 +30,7 @@ internal static class Weapons
 			"rifle_m60" => Gun<M60>( WeaponBucket.Primary, "rifle", true ),
 			"hunting_rifle" or "sniper_awp" or "sniper_military" or "sniper_scout" => Gun<L4d.HuntingRifle>( WeaponBucket.ShotgunOrPrecision, "rifle" ),
 			"autoshotgun" or "shotgun_spas" => Gun<L4d.AutoShotgun>( WeaponBucket.ShotgunOrPrecision, "shotgun", true ),
-			"pumpshotgun" or "shotgun_chrome" => Gun<L4d.Firearm>( WeaponBucket.ShotgunOrPrecision, "shotgun" ),
+			"pumpshotgun" or "shotgun_chrome" => Gun<PumpShotgun>( WeaponBucket.ShotgunOrPrecision, "shotgun" ),
 			"grenade_launcher" => Set<GrenadeLauncher>( WeaponBucket.Primary, "rifle", w =>
 			{
 				w.Kind = Projectile.Kinds.Custom;
