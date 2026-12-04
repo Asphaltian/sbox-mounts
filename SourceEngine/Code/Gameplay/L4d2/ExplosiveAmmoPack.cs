@@ -68,6 +68,11 @@ public sealed class ExplosiveAmmoPack : Weapon
 		var prop = pile.AddComponent<Prop>();
 		prop.IsStatic = true;
 		prop.Model = model;
+		var useBounds = pile.AddComponent<BoxCollider>();
+		useBounds.Center = model.Bounds.Center;
+		useBounds.Scale = model.Bounds.Size;
+		useBounds.IsTrigger = true;
+		pile.AddComponent<ExplosiveAmmoPile>();
 		pile.Enabled = true;
 		pile.NetworkSpawn();
 		Inventory.Remove( this );

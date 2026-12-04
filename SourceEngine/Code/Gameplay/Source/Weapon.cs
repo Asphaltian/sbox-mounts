@@ -363,8 +363,11 @@ public abstract class Weapon : BaseCombatWeapon
 			CreateWorldModel();
 	}
 
+	internal event Action<ShotEffect> ShotFired;
+
 	protected override void OnShootEffects( ShotEffect shot )
 	{
+		if ( !shot.NoEvents ) ShotFired?.Invoke( shot );
 		// A mounted sound event can be replaced while this weapon is equipped.
 		if ( !shot.NoEvents && AttackSound is { IsValid: false, ResourcePath: { Length: > 0 } path } )
 			AttackSound = GameResource.Load<SoundEvent>( path );
