@@ -13,6 +13,12 @@ public sealed class Chainsaw : MeleeWeapon
 		[("idle2rev", false), ("rev", true), ("rev2idle", false)];
 
 	internal override string SelectIdleClip() => Revving ? "rev" : null;
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		body.Animation.Parameters.TrySet( "holdtype_pose", Revving ? 1f : 0f );
+	}
+
 	public override bool CanReload() => false;
 	public override bool CanPrimaryAttack() => !IsDeploying && base.CanPrimaryAttack();
 
@@ -89,6 +95,7 @@ public sealed class Chainsaw : MeleeWeapon
 
 	protected override void OnHolstered()
 	{
+		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
 		if ( Networking.IsHost ) Revving = false;
 		_throttleHeld = false;
 		StopMotor();
