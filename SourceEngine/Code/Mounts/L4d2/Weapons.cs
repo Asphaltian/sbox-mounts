@@ -55,6 +55,8 @@ public sealed partial class Left4Dead2
 
 	internal override void ApplyWeaponDefaults( BaseCombatWeapon weapon, WeaponSetup setup, string worldModel )
 	{
+		if ( weapon is L4d2.Melee && Sounds.WeaponSound( setup.Data, "melee_miss" ) is { } swing )
+			weapon.AttackSound = swing;
 		if ( weapon is L4d.Firearm gun && setup.Data is L4d.WeaponData data )
 		{
 			gun.MuzzleFlashParticle = data.FirstPersonFlash;

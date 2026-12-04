@@ -30,6 +30,7 @@ public class MeleeWeapon : Weapon
 	static readonly Vector3[] SwingCorners = SwingHull.Corners.ToArray();
 
 	[Property] public SoundEvent HitSound { get; set; }
+	[Property] public SoundEvent HitWorldSound { get; set; }
 
 	public MeleeWeapon()
 	{
@@ -129,7 +130,8 @@ public class MeleeWeapon : Weapon
 
 		if ( shot.Hit )
 		{
-			if ( HitSound is not null ) Sounds.PlayWeaponSound( this, HitSound );
+			var impact = HitWorldSound is not null && !Npcs.IsCharacter( shot.HitObject ) ? HitWorldSound : HitSound;
+			if ( impact is not null ) Sounds.PlayWeaponSound( this, impact );
 			// A peer can receive the hit before it knows the mounted surface. Resolve it on the struck object.
 			if ( !shot.Surface.IsValid() && shot.HitObject.IsValid() )
 			{

@@ -162,7 +162,11 @@ sealed class WeaponSetup
 			ApplyAmmo( weapon, data );
 			if ( Sounds.WeaponSound( data, Sounds.FireSoundRole( weapon ) ) is { } fire ) weapon.AttackSound = fire;
 			if ( Sounds.WeaponSound( data, "empty" ) is { } empty ) weapon.DryFireSound = empty;
-			if ( weapon is MeleeWeapon melee && Sounds.WeaponSound( data, "melee_hit" ) is { } hit ) melee.HitSound = hit;
+			if ( weapon is MeleeWeapon melee )
+			{
+				if ( Sounds.WeaponSound( data, "melee_hit" ) is { } hit ) melee.HitSound = hit;
+				if ( Sounds.WeaponSound( data, "melee_hit_world" ) is { } worldHit ) melee.HitWorldSound = worldHit;
+			}
 		}
 		// Without its script (Garry's Mod's copy of Counter-Strike) the shot is the sound script the
 		// viewmodel's own events are named after: Weapon_AK47.Clipout's weapon fires Weapon_AK47.Single.
