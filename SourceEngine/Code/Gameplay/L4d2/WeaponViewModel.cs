@@ -3,6 +3,8 @@ namespace Source1.L4d2;
 public sealed class WeaponViewModel : L4d.WeaponViewModel
 {
 	[Property] public string[] MeleeActivities { get; set; }
+	internal override bool UsesAdditiveActions => MeleeActivities is { Length: > 0 };
+
 	string[] _swings = [];
 	int _nextSwing;
 
@@ -14,6 +16,12 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 		yield return (Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ), false);
 		_nextSwing = 0;
 		foreach ( var name in _swings ) yield return (name, false);
+	}
+
+	internal override void PlayShove( ModelSequences sequences )
+	{
+		var clip = UsesAdditiveActions ? Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ) : sequences.FindActivity( "ACT_VM_MELEE" + ActivitySuffix );
+		if ( clip is not null && !TryInterruptReload( clip ) ) OnThrow( clip );
 	}
 
 	public override void OnAttack( Vector3? hitPoint = null, Vector3? origin = null )

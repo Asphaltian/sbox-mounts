@@ -79,7 +79,7 @@ internal static class Weapons
 			{
 				w.DisplayName = title;
 				w.HoldType = hold;
-				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure( w );
+				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure<SurvivorShove>( w );
 				configure?.Invoke( w );
 			}, vm =>
 			{

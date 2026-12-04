@@ -133,6 +133,7 @@ public class ViewModel : BaseWeaponModel
 	string _mount;
 	SourceGameMount _sourceMount;
 
+	internal virtual bool UsesAdditiveActions => false;
 	protected virtual string ActionLayerActivity( string activity ) => null;
 	protected virtual IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences ) => [];
 	protected virtual string IdleInteraction( string current, bool idle, float elapsed ) => null;
@@ -215,7 +216,7 @@ public class ViewModel : BaseWeaponModel
 		// Titanfall's viewmodels blend their idles and shots by ads_blend and their draws and reloads' run_layer by velocity.
 		_animation = new() { DeltaBase = deltaBase, DeltaBaseCrouch = lookup.FindActivity( "ACT_VM_ADS_IN", Crouch ), UseBlendGrids = deltaBase is not null || UsesIdleGrid( lookup.Get( _clips.Idle ) ), UseDeltaGrids = deltaBase is not null };
 		foreach ( var (name, _) in _choices )
-			if ( lookup.Get( name ) is { Delta: true } shot && (_weapon is L4d2.Melee && name != _clips.Idle || name == _clips.LastShot || name == _clips.LastShotLeft || name == _clips.SingleRoundIdle) )
+			if ( lookup.Get( name ) is { Delta: true } shot && (UsesAdditiveActions && name != _clips.Idle || name == _clips.LastShot || name == _clips.LastShotLeft || name == _clips.SingleRoundIdle) )
 				_animation.ActionLayers[name] = [shot];
 			else if ( lookup.Get( name )?.Activity is { } activity && ActionLayerActivity( activity ) is { } layer )
 			{

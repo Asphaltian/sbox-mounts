@@ -81,7 +81,7 @@ sealed record WeaponClips
 		if ( reloadLoop is not null ) reloadStart ??= Find( "ACT_VM_RELOAD", names.Reload );
 		var incremental = names.IsIncremental || reloadStart is not null;
 		var fire = Find( "ACT_VM_PRIMARYATTACK", names.Fire );
-		var draw = Find( "ACT_VM_DRAW", null ) ?? (names is L4d2.WeaponViewModel { MeleeActivities.Length: > 0 } ? lookup.FindGesture( "ACT_VM_DRAW" ) : null)
+		var draw = Find( "ACT_VM_DRAW", null ) ?? (names.UsesAdditiveActions ? lookup.FindGesture( "ACT_VM_DRAW" ) : null)
 			?? Find( "ACT_VM_DEPLOY", names.Draw );
 		var release = lookup.Get( Find( "ACT_VM_THROW", null ) );
 		var launch = release?.Events.FirstOrDefault( e => e.Id is AnimEvents.WeaponThrow or AnimEvents.WeaponThrow2 or AnimEvents.WeaponThrow3
