@@ -10,6 +10,7 @@ public abstract partial class SourceGameMount
 	internal IReadOnlySet<string> PlayerStarts { get; private set; } = CommonPlayerStarts;
 
 	internal virtual string TriggerTag( string className ) => null;
+	internal virtual (string Model, Func<GameObject, Component> Configure)? MapPickup( string className ) => null;
 
 	internal static string GetMapPakRoot( string path ) => $"{Path.ChangeExtension( path, null )}/pak/";
 
