@@ -4,7 +4,8 @@ namespace Source1.L4d2;
 public sealed class AmmoUpgradePack : Weapon
 {
 	[Property] public bool Incendiary { get; set; }
-	TimeUntil? _placeAt;
+	internal const float PlaceDuration = 2;
+	[Sync( SyncFlags.FromHost )] TimeUntil? PlaceAt { get; set; }
 	bool _holding;
 
 	public override void PrimaryAttack() => Hold( true );
@@ -31,29 +32,36 @@ public sealed class AmmoUpgradePack : Weapon
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	void SetPlacing( bool placing )
 	{
-		if ( !placing ) _placeAt = null;
+		if ( !placing ) PlaceAt = null;
 		else if ( Inventory.IsValid() && Inventory.ActiveItem == this && Owner.IsValid() && Owner.IsOnGround )
-			_placeAt ??= (TimeUntil)2f;
+			PlaceAt ??= (TimeUntil)PlaceDuration;
+	}
+
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		body.Animation.Parameters.TrySet( "holdtype_pose", PlaceAt.HasValue ? 1f : 0f );
 	}
 
 	protected override void OnHolstered()
 	{
 		_holding = false;
-		_placeAt = null;
+		if ( Networking.IsHost ) PlaceAt = null;
+		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
 		base.OnHolstered();
 	}
 
 	protected override void OnFixedUpdate()
 	{
 		base.OnFixedUpdate();
-		if ( !Networking.IsHost || !_placeAt.HasValue ) return;
+		if ( !Networking.IsHost || !PlaceAt.HasValue ) return;
 		if ( !Inventory.IsValid() || Inventory.ActiveItem != this || !Owner.IsValid() || !Owner.IsOnGround )
 		{
-			_placeAt = null;
+			PlaceAt = null;
 			return;
 		}
-		if ( _placeAt.Value > 0 ) return;
-		_placeAt = null;
+		if ( PlaceAt.Value > 0 ) return;
+		PlaceAt = null;
 		var facing = Rotation.FromYaw( Owner.EyeTransform.Rotation.Yaw() );
 		var eye = Owner.EyeTransform.Position;
 		var trace = Scene.Trace.IgnoreGameObjectHierarchy( Owner.GameObject ).WithoutTags( "trigger" );

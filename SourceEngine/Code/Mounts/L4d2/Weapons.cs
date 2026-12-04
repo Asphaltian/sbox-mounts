@@ -107,6 +107,8 @@ public sealed partial class Left4Dead2
 		"autoshotgun" or "shotgun_spas" => "shotgun",
 		"pipe_bomb" or "molotov" or "vomitjar" => "gren",
 		"first_aid_kit" => "firstaidkit",
+		"upgradepack_explosive" or "upgradepack_incendiary" => "upgradepack",
+		"defibrillator" => name,
 		"pain_pills" => "pills",
 		"adrenaline" => name,
 		"gascan" or "propanetank" or "fireworkcrate" => "gascan",
