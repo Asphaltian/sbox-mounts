@@ -823,7 +823,7 @@ public class ViewModel : BaseWeaponModel
 			MuzzleFlash( null, null );
 	}
 
-	string PickSequence( SourceModelSequenceData[] sequences ) => ModelSequences.Pick( sequences, Random.Shared, _animation.Current );
+	protected string PickSequence( SourceModelSequenceData[] sequences ) => ModelSequences.Pick( sequences, Random.Shared, _animation.Current );
 
 	string AttackClip()
 	{
