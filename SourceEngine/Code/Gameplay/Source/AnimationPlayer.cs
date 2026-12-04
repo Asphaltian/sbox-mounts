@@ -601,8 +601,9 @@ public sealed class AnimationPlayer : IDisposable
 					if ( GripHands is null || GripHands.ContainsKey( target.Bone ) )
 						pose.AddLayer( builder.ReferencePose(), new() { BoneMask = builder.BoneMask( target.TargetBone ) } );
 				pose.AddLayer( builder.TimeControlledClip( ResolveClip( action ), cycle, new() { SampleRootMotion = false } ), new() { BlendMode = GraphBuilder.LayerBlendMode.Additive, IgnoreEvents = true } );
-				return SolveGrips( sequence.Snap ? pose : FadeAction( pose, aimedIdle ),
+				var solved = SolveGrips( pose,
 					targets.Concat( _sequences.Get( ActionBase ).IkTargets ).DistinctBy( target => target.Bone ) );
+				return sequence.Snap ? solved : FadeAction( solved, Playback( ActionBase, true ) );
 			}
 			if ( !clipLayers.TryGetValue( name, out var companions ) || companions.Length == 0 )
 				return BasePose( name, loop, false, cycle );
