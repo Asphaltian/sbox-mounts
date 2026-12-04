@@ -684,9 +684,10 @@ public class BulletWeapon : Weapon
 		return hits;
 	}
 
-	protected virtual Vector2 PrepareVolley()
+	protected virtual Vector2 PrepareVolley() => SpreadConeForVolley( CurrentSpread );
+
+	protected virtual Vector2 SpreadConeForVolley( Vector2 spread )
 	{
-		var spread = CurrentSpread;
 		return new( MathF.Sin( (spread.x * 0.5f).DegreeToRadian() ), MathF.Sin( (spread.y * 0.5f).DegreeToRadian() ) );
 	}
 

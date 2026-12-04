@@ -1,7 +1,14 @@
+using System;
+
 namespace Source1.L4d2;
 
 public sealed class SubmachineGun : MagazineFirearm, Component.IPressable
 {
+	protected override Vector2 SpreadConeForVolley( Vector2 spread ) =>
+		new( MathF.Tan( spread.x.DegreeToRadian() ), MathF.Tan( spread.y.DegreeToRadian() ) );
+
+	protected override Vector2 SampleSpread() => new( Random.Shared.Float( -1, 1 ), Random.Shared.Float( -1, 1 ) );
+
 	bool IPressable.CanPress( IPressable.Event e )
 	{
 		var inventory = e.Source?.GetComponentInParent<BaseInventoryComponent>( true );
