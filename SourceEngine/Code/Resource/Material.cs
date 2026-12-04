@@ -57,6 +57,7 @@ internal sealed partial class SourceMaterialBuilder
 			"black" => CreateBlack( resourceName ),
 			"eyes" or "eyerefract" => CreateEye( shaderName == "eyerefract", parameters, resourceName ),
 			"unlittwotexture" => CreateTwoTexture( parameters, transforms, animation, resourceName ),
+			"decalmodulate" => CreateDecalModulate( resourceName ),
 			"modulate" => CreateModulate( parameters, transforms, alpha, animation, resourceName ),
 			"pbr" => CreatePbr( resourceName ),
 			"windowimposter" => CreateWindowImposter( resourceName ),
@@ -84,6 +85,17 @@ internal sealed partial class SourceMaterialBuilder
 		material.Set( "g_bFogEnabled", !screenOverlay && !parameters.Boolean( "$nofog" ) );
 		material.Attributes.Set( "PhysicsSurfaceProperties", Host.GetSurfaceBindingName( parameters.String( "$surfaceprop", "default" ), FullPath ) );
 		UpdateProbeUsage( material );
+		return material;
+	}
+
+	private Material CreateDecalModulate( string name )
+	{
+		var texture = LoadSurfaceTexture( parameters.String( "$basetexture" ), parameters.Integer( "$frame" ), animation );
+		var material = CreateShaderMaterial( "shaders/source1/decalmodulate.shader", name, translucent: true );
+		material.SetFeature( "F_TRANSLUCENT", 1 );
+		animation.GetValueOrDefault().Bind( material, texture );
+		texture.Bind( material, "g_tColor" );
+		transforms.Get( "$basetexturetransform" ).Bind( material, "Base" );
 		return material;
 	}
 
