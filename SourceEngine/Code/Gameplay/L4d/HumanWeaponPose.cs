@@ -59,6 +59,8 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
 				new( FirstAidKit.HealFriend, FirstAidKit.Duration, Activity( "TERROR", "HEAL_FRIEND" ), Activity( "TERROR_CROUCH", "HEAL_FRIEND" ) )
 			] : null, alternateHold: alternateFamily is null ? null : (Activity( "IDLE", alternateFamily ), Activity( "CROUCHIDLE", alternateFamily )),
-			alternateAttack: (sequences.FindActivity( shove ), carryFamily is null ? Activity( "MELEE", "SHOVE_RIFLE_RUN" ) : null ), leftHandWeapon: hold == "elites", gestureEvents: BakeGestureSounds );
+			alternateAttack: (sequences.FindActivity( shove ), carryFamily is null ? Activity( "MELEE", "SHOVE_RIFLE_RUN" ) : null ), leftHandWeapon: hold == "elites", gestureEvents: BakeGestureSounds,
+			movingShot: hold == "gren" ? Activity( "PRIMARYATTACK", "GREN2_RUN" ) : null,
+			readyGesture: hold == "gren" ? (Activity( "PRIMARYATTACK", "GREN1_IDLE" ), Activity( "PRIMARYATTACK", "GREN1_RUN" )) : null );
 	}
 }
