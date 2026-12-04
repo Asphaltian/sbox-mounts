@@ -174,6 +174,7 @@ public sealed partial class Left4Dead : ValveGameMount
 
 public sealed partial class Left4Dead2 : ValveGameMount
 {
+	internal override string MapEntityPatchPath( string map ) => $"{Path.ChangeExtension( map, null )}_l_0.lmp";
 	internal override BspFormat CreateMapFormat() => new LaterMapFormat( versionFirst: true );
 	public override string Ident => "l4d2";
 	internal override float ViewModelFov => 51;
