@@ -592,8 +592,8 @@ public sealed class AnimationPlayer : IDisposable
 				if ( !sequence.Delta )
 				{
 					var absolute = Playback( action, loop, solve: false, cycle: cycle );
-					if ( !sequence.Snap ) absolute = FadeAction( absolute, Playback( ActionBase, true ) );
-					return SolveGrips( absolute, targets );
+					absolute = SolveGrips( absolute, targets );
+					return sequence.Snap ? absolute : FadeAction( absolute, Playback( ActionBase, true ) );
 				}
 				var pose = builder.Layers( aimedIdle ??= Playback( ActionBase, true, solve: false ) );
 				// A delta's IK target is absolute in weapon space. It replaces the idle's target for that hand.
