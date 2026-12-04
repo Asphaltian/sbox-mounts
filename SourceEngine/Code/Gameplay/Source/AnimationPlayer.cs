@@ -428,7 +428,8 @@ public sealed class AnimationPlayer : IDisposable
 		{
 			if ( retarget is null ) return clips[name];
 			if ( fitted.TryGetValue( name, out var clip ) ) return clip;
-			var reference = actions.ContainsKey( name ) ? clips[ActionBase] : null;
+			// Aim layers move the shoulder as well as the wrist. Fit their deltas in the same idle pose as action layers.
+			var reference = clips[name].IsAdditive && ActionBase is not null && clips.TryGetValue( ActionBase, out var idle ) ? idle : null;
 			return fitted[name] = retarget( clips[name], reference );
 		}
 		var selected = builder.IdParameter( "sequence", SlotNames );
