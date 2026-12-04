@@ -437,8 +437,10 @@ public class BulletWeapon : Weapon
 	void FireBullets()
 	{
 		if ( IsHeld && !TakePrimaryAmmo( PrimaryAmmoPerShot ) ) return;
-		ShootEffects( FireVolley( Ballistics.Pellets ) );
+		PresentPrimaryVolley( FireVolley( Ballistics.Pellets ) );
 	}
+
+	protected virtual void PresentPrimaryVolley( ShotEffect[] volley ) => ShootEffects( volley );
 
 	void FirePrimaryRound()
 	{

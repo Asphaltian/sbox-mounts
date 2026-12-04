@@ -49,13 +49,28 @@ public class Pistol : Firearm
 		(WeaponModel as ViewModel)?.PlaySequence( Pickup );
 	}
 
-	int _localRoundsBeforeShot;
+	int _roundsBeforeShot;
 
 	public override void PrimaryAttack()
 	{
 		// The owning client's magazine can still show the unspent round while its shot plays.
-		_localRoundsBeforeShot = Clip1;
+		_roundsBeforeShot = Clip1;
 		base.PrimaryAttack();
+	}
+
+	protected override void PresentPrimaryVolley( ShotEffect[] volley )
+	{
+		if ( HasPair && HasOwner ) PlayPairedVolley( volley, _roundsBeforeShot );
+		else base.PresentPrimaryVolley( volley );
+	}
+
+	[Rpc.Broadcast( NetFlags.OwnerOnly )]
+	void PlayPairedVolley( ShotEffect[] volley, int roundsBeforeShot )
+	{
+		_roundsBeforeShot = roundsBeforeShot;
+		if ( !Application.IsDedicatedServer && Sounds.WeaponSound( this, FiringLeft ? "single_shot" : "double_shot" ) is { } sound )
+			AttackSound = sound;
+		foreach ( var shot in volley ) OnShootEffects( shot );
 	}
 
 	internal override string SelectAttackClip( WeaponClips clips )
@@ -77,7 +92,7 @@ public class Pistol : Firearm
 		}
 	}
 
-	int RoundsBeforeShot => IsProxy ? Clip1 + 1 : _localRoundsBeforeShot;
+	int RoundsBeforeShot => IsProxy && !HasOwner ? Clip1 + 1 : _roundsBeforeShot;
 	bool FiringLeft => (RoundsBeforeShot & 1) != 0;
 	internal override string WorldMuzzleAttachment => HasPair ? FiringLeft ? "muzzle_flash_l" : "muzzle_flash_r" : base.WorldMuzzleAttachment;
 	internal override string WorldShellAttachment => HasPair ? FiringLeft ? "shell_l" : "shell_r" : base.WorldShellAttachment;
