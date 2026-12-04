@@ -12,7 +12,7 @@ internal sealed class WeaponData( VmtParameters script, IReadOnlyDictionary<stri
 
 public sealed class Melee : MeleeWeapon
 {
-	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime, string BodyIdleAttack );
+	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime, string BodyIdleAttack, string BodyMovingAttack );
 
 	Swing _swing;
 	TimeSince _swingAge;

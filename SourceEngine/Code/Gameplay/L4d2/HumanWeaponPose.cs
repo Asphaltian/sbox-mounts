@@ -25,7 +25,8 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead2>
 		var sequences = ModelSequences.Of( donor );
 		return HumanHoldGraph.Build( donor, sequences.FindActivity( data.MeleeIdle ), sequences.FindActivity( data.MeleeCrouch ),
 			sequences.FindActivity( data.MeleeSwings[0].BodyIdleAttack ), null, false, "ValveBiped.weapon_bone",
-			source: Host.BuiltAnimations( donor.ResourcePath ), parentPitch: true, alternateAttack: (sequences.FindActivity( data.MeleeShove ), null ) );
+			source: Host.BuiltAnimations( donor.ResourcePath ), parentPitch: true, alternateAttack: (sequences.FindActivity( data.MeleeShove ), null ),
+			movingShot: sequences.FindActivity( data.MeleeSwings[0].BodyMovingAttack ) );
 	}
 
 	Graph BuildChainsaw()

@@ -62,7 +62,7 @@ public sealed partial class Left4Dead2
 			{
 				var attack = new VmtParameters( node.Values, "" );
 				return new L4d2.Melee.Swing( attack.String( "activity" ), attack.String( "startdir" ), attack.String( "enddir" ),
-					attack.Float( "starttime" ), attack.Float( "endtime" ), attack.String( "player_activity_idle" ) );
+					attack.Float( "starttime" ), attack.Float( "endtime" ), attack.String( "player_activity_idle" ), attack.String( "player_activity" ) );
 			} ).Where( swing => !string.IsNullOrEmpty( swing.Activity ) ).ToArray(),
 			DealsClubDamage = script.String( "damage_flags" )?.Split( '|' )
 				.Any( part => int.TryParse( part, out var flags ) && (flags & (1 << 7)) != 0 ) == true, // DMG_CLUB

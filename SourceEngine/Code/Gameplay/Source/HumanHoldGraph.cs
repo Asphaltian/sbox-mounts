@@ -10,7 +10,7 @@ internal static class HumanHoldGraph
 	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
 
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> reloadEvents = null, string heldGesture = null, string deploy = null )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> reloadEvents = null, string heldGesture = null, string deploy = null, string movingShot = null )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
@@ -25,7 +25,7 @@ internal static class HumanHoldGraph
 		var yaw = builder.FloatParameter( "aim_body_yaw", -180, 180 );
 		var holdPose = actions is { Length: > 0 } || alternateHold.HasValue || heldGesture is not null ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
 		var attackVariant = alternateAttack is not null ? builder.FloatParameter( "holdtype_attack", 0, 8 ) : default;
-		var hasMovingAttack = alternateAttack?.Moving is not null;
+		var hasMovingAttack = movingShot is not null || alternateAttack?.Moving is not null;
 		var moveX = hasMovingAttack ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
 		var moveY = hasMovingAttack ? builder.FloatParameter( "move_y", -1000, 1000 ) : default;
 		var grounded = hasMovingAttack ? builder.BoolParameter( "b_grounded" ) : default;
@@ -124,25 +124,25 @@ internal static class HumanHoldGraph
 
 		var secondary = alternateAttack is null ? default : builder.Compare( attackVariant, GraphBuilder.FloatComparison.NearEqual, AlternateAttackVariant, 0.01f );
 		var primary = alternateAttack is null ? attack : builder.And( attack, builder.Not( secondary ) );
-		var gestures = new List<(GraphBuilder.StateMachineBuilder.State State, GraphBuilder.Node Trigger)>
+		var gestures = new List<(GraphBuilder.StateMachineBuilder.State State, GraphBuilder.Node Trigger)>();
+		var moving = hasMovingAttack ? builder.Or( builder.Not( grounded ), builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f ),
+			builder.Compare( builder.VectorInfo( builder.VectorCreate( moveX, moveY ), GraphBuilder.VectorComponent.Length ), GraphBuilder.FloatComparison.GreaterThan, 0.5f ) ) : default;
+
+		void AddAttack( string idleClip, string crouchClip, string movingClip, GraphBuilder.Node trigger )
 		{
-			(Gesture( shot, crouchShot, primary ), primary),
-			(Gesture( load, crouchLoad, reload, reloadEvents ), reload)
-		};
-		if ( alternateAttack is { } variant )
-		{
-			var alternate = builder.And( attack, secondary );
-			if ( hasMovingAttack )
+			if ( movingClip is not null )
 			{
-				var speed = builder.VectorInfo( builder.VectorCreate( moveX, moveY ), GraphBuilder.VectorComponent.Length );
-				var moving = builder.Or( builder.Not( grounded ), builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f ),
-					builder.Compare( speed, GraphBuilder.FloatComparison.GreaterThan, 0.5f ) );
-				var inMotion = builder.And( alternate, moving );
-				gestures.Add( (Gesture( variant.Moving, null, inMotion ), inMotion) );
-				alternate = builder.And( alternate, builder.Not( moving ) );
+				var inMotion = builder.And( trigger, moving );
+				gestures.Add( (Gesture( movingClip, null, inMotion ), inMotion) );
+				trigger = builder.And( trigger, builder.Not( moving ) );
 			}
-			gestures.Add( (Gesture( variant.Idle, null, alternate ), alternate) );
+			gestures.Add( (Gesture( idleClip, crouchClip, trigger ), trigger) );
 		}
+
+		AddAttack( shot, crouchShot, movingShot, primary );
+		gestures.Add( (Gesture( load, crouchLoad, reload, reloadEvents ), reload) );
+		if ( alternateAttack is { } variant )
+			AddAttack( variant.Idle, null, variant.Moving, builder.And( attack, secondary ) );
 		foreach ( var from in gestures )
 			foreach ( var to in gestures )
 				if ( from.State != off && to.State != off && from.State != to.State )
