@@ -203,7 +203,9 @@ public class ViewModel : BaseWeaponModel
 		_crouched.Clear();
 		_crouchedBase.Clear();
 		foreach ( var (name, _) in _choices )
-			if ( lookup.Get( name ) is { Activity.Length: > 0 } sequence && lookup.FindActivity( sequence.Activity, Crouch, sequence.Delta ) is { } variant && variant != name )
+			if ( lookup.Get( name ) is { Activity.Length: > 0 } sequence
+				&& lookup.FindActivity( sequence.Activity, Crouch, sequence.Delta ) is { } variant && variant != name
+				&& lookup.Get( variant ).ActivityModifiers.Contains( "crouch", StringComparer.OrdinalIgnoreCase ) )
 			{
 				_crouched[name] = variant;
 				_crouchedBase.TryAdd( variant, name );
