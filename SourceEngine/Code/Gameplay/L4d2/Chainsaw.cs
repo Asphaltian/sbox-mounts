@@ -6,8 +6,25 @@ public sealed class Chainsaw : MeleeWeapon
 
 	float _fuelTime;
 	bool _throttleHeld;
-	bool? _audibleThrottle;
+	enum MotorState { Off, Starting, Idle, Revving }
+	MotorState _motorState;
 	SoundHandle _motor;
+	SoundHandle _transition;
+
+	protected override void OnEquipped()
+	{
+		base.OnEquipped();
+		if ( Application.IsDedicatedServer ) return;
+		_motorState = MotorState.Starting;
+		PlayTransition( "Chainsaw.Start" );
+	}
+
+	void PlayTransition( string name )
+	{
+		_transition?.Stop();
+		if ( Sounds.Sound( name, "l4d2" ) is { } sound )
+			_transition = Sounds.PlayWeaponSound( this, sound );
+	}
 
 	internal override IEnumerable<(string Name, bool Loop)> AdditionalViewSequences =>
 		[("idle2rev", false), ("rev", true), ("rev2idle", false)];
@@ -85,9 +102,13 @@ public sealed class Chainsaw : MeleeWeapon
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		if ( Application.IsDedicatedServer || !IsActive || !HasOwner || _audibleThrottle == Revving ) return;
-		if ( _audibleThrottle.HasValue && WeaponModel is ViewModel view ) view.OnThrow( Revving ? "idle2rev" : "rev2idle" );
-		_audibleThrottle = Revving;
+		if ( Application.IsDedicatedServer || !IsActive || !HasOwner || IsDeploying ) return;
+		var next = Revving ? MotorState.Revving : MotorState.Idle;
+		if ( _motorState == next ) return;
+		if ( _motorState is MotorState.Idle or MotorState.Revving && WeaponModel is ViewModel view ) view.OnThrow( Revving ? "idle2rev" : "rev2idle" );
+		if ( Revving ) _transition?.Stop();
+		else if ( _motorState == MotorState.Revving ) PlayTransition( "Chainsaw.Die" );
+		_motorState = next;
 		_motor?.Stop();
 		if ( Sounds.Sound( Revving ? "Chainsaw.FullThrottle" : "Chainsaw.Idle", "l4d2" ) is { } sound )
 			_motor = Sounds.PlayWeaponSound( this, sound );
@@ -104,9 +125,14 @@ public sealed class Chainsaw : MeleeWeapon
 
 	void StopMotor()
 	{
-		_audibleThrottle = null;
+		if ( _motorState == MotorState.Off ) return;
+		_motorState = MotorState.Off;
+		var position = _motor.IsValid() ? _motor.Position : WorldPosition;
 		_motor?.Stop();
 		_motor = null;
+		_transition?.Stop();
+		if ( Sounds.Sound( "Chainsaw.Stop", "l4d2" ) is { } sound )
+			_transition = Sound.Play( sound, position );
 	}
 
 	protected override void OnDisabled()
