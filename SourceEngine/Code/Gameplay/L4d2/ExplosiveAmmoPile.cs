@@ -53,6 +53,17 @@ public sealed class ExplosiveRounds : Component
 
 	void Spend( BaseCombatWeapon.ShotEffect shot )
 	{
-		if ( Networking.IsHost && Remaining > 0 ) Remaining--;
+		if ( !Networking.IsHost || Remaining <= 0 ) return;
+		Remaining--;
+		if ( !shot.Hit || shot.HitObject?.GetComponentInParent<PlayerController>() is not null
+			|| shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null ) return;
+		WorldImpact( shot.HitPosition, shot.Normal );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	void WorldImpact( Vector3 position, Vector3 normal )
+	{
+		if ( Application.IsDedicatedServer ) return;
+		MountedEffects.Spawn( "impact_explosive_ammo_world", new Transform( position, Rotation.LookAt( normal ) ), "l4d2" );
 	}
 }
