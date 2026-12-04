@@ -112,7 +112,7 @@ internal partial class BspFile
 		int end = Array.IndexOf( TexDataStringData, (byte)0, offset );
 		if ( end < 0 )
 			throw new InvalidDataException( "Unterminated BSP texture name." );
-		return System.Text.Encoding.ASCII.GetString( TexDataStringData, offset, end - offset );
+		return System.Text.Encoding.UTF8.GetString( TexDataStringData, offset, end - offset );
 	}
 
 	internal static void ValidateRange( long offset, long length, long total, string name )
