@@ -91,6 +91,8 @@ internal static class HumanHoldGraph
 			return layers;
 		}
 
+		var fade = new GraphBuilder.TransitionSettings { Duration = 0.08f, CanBeForced = true };
+		var primed = readyGesture.HasValue && alternateHold.HasValue ? builder.Compare( holdPose, GraphBuilder.FloatComparison.GreaterThan, 0.5f ) : default;
 		var standing = Hold( idleName );
 		var pose = clips.ContainsKey( crouch ) ? builder.Blend( standing, Hold( crouch ), duck ) : standing;
 		if ( alternateHold is { Standing: { } alternateStanding, Crouching: { } alternateCrouching } && clips.ContainsKey( alternateStanding ) && clips.ContainsKey( alternateCrouching ) )
@@ -108,7 +110,8 @@ internal static class HumanHoldGraph
 				if ( clips.ContainsKey( gait.CrouchWalk ) )
 					low = builder.BlendSpace( speed ).Add( 0, low ).Add( gait.CrouchSpeed, Hold( gait.CrouchWalk ) );
 			}
-			pose = builder.Blend( pose, builder.Blend( upright, low, duck ), holdPose );
+			var weight = readyGesture.HasValue ? builder.FloatSelector( [(primed, 1f)], easeTime: fade.Duration ) : holdPose;
+			pose = builder.Blend( pose, builder.Blend( upright, low, duck ), weight );
 		}
 		if ( aimed )
 		{
@@ -123,7 +126,6 @@ internal static class HumanHoldGraph
 			} );
 		}
 		var off = machine.AddOffState();
-		var fade = new GraphBuilder.TransitionSettings { Duration = 0.08f, CanBeForced = true };
 
 		GraphBuilder.StateMachineBuilder.State Gesture( string sequence, string crouched, GraphBuilder.Node trigger )
 		{
@@ -220,7 +222,6 @@ internal static class HumanHoldGraph
 			var waiting = readying.AddOffState();
 			var raising = readying.AddState( clip );
 			var held = readying.AddOffState();
-			var primed = builder.Compare( holdPose, GraphBuilder.FloatComparison.GreaterThan, 0.5f );
 			readying.AddTransition( waiting, raising, primed, fade );
 			readying.AddTransition( raising, held, readying.Completed( raising, fade.Duration ), fade );
 			readying.AddTransition( raising, waiting, builder.Not( primed ), fade );
