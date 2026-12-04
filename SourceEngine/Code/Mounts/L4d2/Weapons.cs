@@ -54,7 +54,10 @@ public sealed partial class Left4Dead2
 	internal override void ApplyWeaponDefaults( BaseCombatWeapon weapon, WeaponSetup setup, string worldModel )
 	{
 		if ( weapon is L4d.Firearm gun && setup.Data is L4d.WeaponData data )
+		{
 			gun.MuzzleFlashParticle = data.FirstPersonFlash;
+			gun.ReloadInterruptDelay = 4f / 30f;
+		}
 	}
 
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) => ammo.ToUpperInvariant() switch

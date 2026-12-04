@@ -64,6 +64,8 @@ public class Firearm : BulletWeapon
 	float _lastSpread;
 	TimeSince _sinceShot;
 	bool _emptyTube, _heldThroughChamber;
+	bool _queuedReloadShot;
+	internal float ReloadInterruptDelay { get; set; }
 
 	internal virtual string WorldShellAttachment => "shell";
 
@@ -118,7 +120,24 @@ public class Firearm : BulletWeapon
 	protected override bool WantsPrimaryAttack()
 	{
 		_heldThroughChamber &= Input.Down( "attack1" );
-		return _heldThroughChamber || base.WantsPrimaryAttack();
+		return _queuedReloadShot || _heldThroughChamber || base.WantsPrimaryAttack();
+	}
+
+	protected override void Think()
+	{
+		base.Think();
+		if ( ReloadInterruptDelay <= 0 || !IncrementalReloading || !IsReloading || !CanCancelReload
+			|| _emptyTube || _queuedReloadShot || Clip1 <= 0 || !WantsPrimaryAttack() ) return;
+
+		// A tap during a loaded shotgun reload commits one shot after the interruption.
+		_queuedReloadShot = true;
+		DelayPrimaryFire( ReloadInterruptDelay );
+	}
+
+	protected override void OnHolstered()
+	{
+		_queuedReloadShot = false;
+		base.OnHolstered();
 	}
 
 	protected override void OnAdded( BaseInventoryComponent inventory )
@@ -143,6 +162,7 @@ public class Firearm : BulletWeapon
 
 	protected override Vector2 PrepareVolley()
 	{
+		_queuedReloadShot = false;
 		_heldThroughChamber = false;
 		var cone = base.PrepareVolley();
 		if ( Setup.Data is WeaponData data )
