@@ -1,5 +1,7 @@
+using System;
 using Sandbox;
 using Sandbox.Mounting;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace Dota2;
@@ -24,14 +26,14 @@ public sealed class DotaMount : BaseGameMount
 		package = new VpkArchive( files, PackagePath );
 		foreach ( var path in package.Files )
 		{
-			var type = System.IO.Path.GetExtension( path ) switch
+			var type = System.IO.Path.GetExtension( path.AsSpan() ) switch
 			{
 				".vtex_c" => ResourceType.Texture,
 				".vmat_c" => ResourceType.Material,
 				".vmdl_c" => ResourceType.Model,
 				_ => (ResourceType?)null
 			};
-			if ( type.HasValue ) context.Add( type.Value, path[..^2], new Asset( package ) );
+			if ( type.HasValue ) context.Add( type.Value, path[..^2], new Asset() );
 		}
 		IsMounted = true;
 		return Task.CompletedTask;
@@ -43,29 +45,21 @@ public sealed class DotaMount : BaseGameMount
 		package = null;
 	}
 
-	sealed class Asset( VpkArchive package ) : ResourceLoader
+	static readonly Dictionary<string, string> shaderOverrides = new()
 	{
-		byte[] Read( string path ) => package.Read( path + "_c" );
-		static Texture ResolveTexture( string path ) => Texture.Load( $"mount://dota2/{path}", false );
-		static Material ResolveMaterial( string path ) => Material.Load( $"mount://dota2/{path}" );
+		["ui.vfx"] = "shaders/unlit.shader"
+	};
 
-		protected override object Load()
-		{
-			var bytes = Read( RelativePath );
-			return Type switch
-			{
-				ResourceType.Texture => Texture.FromVtex( bytes ),
-				ResourceType.Material => Material.FromVmat( Path, bytes, ResolveShader, ResolveTexture ),
-				ResourceType.Model => Model.FromVmdl( Path, bytes, Read, ResolveMaterial ),
-				_ => null
-			};
-		}
+	sealed class Asset : ResourceLoader<DotaMount>
+	{
+		const string Root = "mount://dota2/";
 
-		// Use engine shaders until the Dota equivalents are available.
-		static string ResolveShader( string shader ) => shader switch
+		protected override object Load() => Type switch
 		{
-			"ui.vfx" => "shaders/unlit.shader",
-			_ => "shaders/standard.shader"
+			ResourceType.Texture => Texture.FromVtex( Host.package.Read( RelativePath + "_c" ) ),
+			ResourceType.Material => Host.package.LoadMaterial( RelativePath, Root, "shaders/standard.shader", shaderOverrides ),
+			ResourceType.Model => Host.package.LoadModel( RelativePath, Root ),
+			_ => null
 		};
 	}
 }
