@@ -175,7 +175,9 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		Motor = _overheated ? MotorState.Overheated : firing ? MotorState.Firing : powered ? MotorState.Winding : MotorState.Idle;
 		if ( firing != wasFiring && (firing ? OnFireStart : OnFireStop) is { } output )
 			RunDoo( output, context => context.SetArgument( "user", GameObject ) );
-		Heat = Heat.Approach( firing ? 1 : 0, Time.Delta / (firing ? 20 : 3) );
+		var overheatTime = Rotary ? 20f : 15f;
+		var cooldownTime = Rotary ? 3f : 60f;
+		Heat = Heat.Approach( firing ? 1 : 0, Time.Delta / (firing ? overheatTime : cooldownTime) );
 		if ( Heat >= 1 ) _overheated = true;
 		if ( Heat <= 0 ) _overheated = false;
 		if ( !firing )
