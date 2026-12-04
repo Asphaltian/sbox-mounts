@@ -4,6 +4,13 @@ internal sealed partial class SourceMaterialBuilder
 {
 	private Material CreateInfectedProp( string name )
 	{
+		// Legacy infected models use a conventional diffuse map instead of palette-encoded masks.
+		if ( parameters.Boolean( "$disablevariation" ) )
+			return CreateSurface( "vertexlitgeneric", parameters, transforms, alpha, animation, name );
+
+		if ( string.IsNullOrWhiteSpace( parameters.String( "$basetexture" ) ) || string.IsNullOrWhiteSpace( parameters.String( "$gradienttexture" ) ) )
+			throw new InvalidDataException( $"{FullPath}: palette-based Infected materials require $basetexture and $gradienttexture." );
+
 		var material = CreateShaderMaterial( "shaders/source1/infected_prop.shader", name );
 		LoadSurfaceTexture( parameters.String( "$basetexture" ), parameters.Integer( "$frame" ) ).Bind( material, "g_tMasks" );
 		LoadSurfaceTexture( parameters.String( "$gradienttexture" ), 0 ).Bind( material, "g_tPalette", clamp: true );

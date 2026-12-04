@@ -59,7 +59,7 @@ internal sealed partial class SourceMaterialBuilder
 			"unlittwotexture" => CreateTwoTexture( parameters, transforms, animation, resourceName ),
 			"decalmodulate" => CreateDecalModulate( resourceName ),
 			"modulate" => CreateModulate( parameters, transforms, alpha, animation, resourceName ),
-			"infected" when parameters.Boolean( "$staticprop" ) => CreateInfectedProp( resourceName ),
+			"infected" => CreateInfectedProp( resourceName ),
 			"pbr" => CreatePbr( resourceName ),
 			"windowimposter" => CreateWindowImposter( resourceName ),
 			"shatteredglass" => CreateShatteredGlass( resourceName ),
