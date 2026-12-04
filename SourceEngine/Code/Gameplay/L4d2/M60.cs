@@ -2,11 +2,10 @@ namespace Source1.L4d2;
 
 public sealed class M60 : MagazineFirearm
 {
-	public override void PrimaryAttack()
+	protected override void OnFixedUpdate()
 	{
-		var lastRound = Clip1 == 1;
-		base.PrimaryAttack();
-		if ( lastRound && Clip1 == 0 && Inventory.IsValid() ) Inventory.Drop( this );
+		base.OnFixedUpdate();
+		if ( Networking.IsHost && Clip1 == 0 && Inventory.IsValid() ) Inventory.Drop( this );
 	}
 
 	protected override bool OnCanPickup( BaseInventoryComponent inventory ) =>
