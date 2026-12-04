@@ -57,6 +57,11 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 				p.Renderer.CreateBoneObjects = true;
 				p.Model.Collider = p.Root.AddComponent<ModelCollider>();
 				p.Model.Collider.GameObject.Tags.Add( "weapon" );
+				// Both retail emplacements use the same entity hull, independent of the tripod model's physics.
+				var useBounds = p.Root.AddComponent<BoxCollider>();
+				useBounds.IsTrigger = true;
+				useBounds.Center = Vector3.Up * 25;
+				useBounds.Scale = new Vector3( 20, 20, 50 );
 				var gun = p.Root.AddComponent<MountedMinigun>();
 				gun.Renderer = p.Renderer;
 				gun.MountName = mount;
