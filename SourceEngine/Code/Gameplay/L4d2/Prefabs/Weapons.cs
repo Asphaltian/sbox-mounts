@@ -33,6 +33,7 @@ internal static class Weapons
 			"pumpshotgun" or "shotgun_chrome" => Gun<PumpShotgun>( WeaponBucket.ShotgunOrPrecision, "shotgun" ),
 			"grenade_launcher" => Set<GrenadeLauncher>( WeaponBucket.Primary, "rifle", w =>
 			{
+				w.RecoilPitch = w.RecoilYaw = Vector2.Zero;
 				w.Kind = Projectile.Kinds.Custom;
 				w.AutoReload = true;
 				w.AutoReloadDelay = data.CycleTime ?? w.PrimaryDelay;
@@ -77,6 +78,7 @@ internal static class Weapons
 		IEnumerable<EntityDefinition> Gun<T>( WeaponBucket bucket, string hold, bool automatic = false ) where T : L4d.Firearm, new() =>
 			Set<T>( bucket, hold, w =>
 			{
+				w.RecoilPitch = w.RecoilYaw = Vector2.Zero;
 				w.TracerFrequency = 1;
 				w.PrimaryAutomatic = automatic;
 				if ( w is L4d.HuntingRifle sniper && name is ("sniper_awp" or "sniper_scout") )
