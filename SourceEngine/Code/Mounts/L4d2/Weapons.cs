@@ -46,6 +46,8 @@ public sealed partial class Left4Dead2
 		{
 			MeleeActivities = root.GetBlock( "primaryattacks" )?.Children
 				.Select( attack => attack.Values.GetValueOrDefault( "activity" ) ).Where( activity => !string.IsNullOrEmpty( activity ) ).ToArray(),
+			DealsClubDamage = script.String( "damage_flags" )?.Split( '|' )
+				.Any( part => int.TryParse( part, out var flags ) && (flags & (1 << 7)) != 0 ) == true, // DMG_CLUB
 			CasingEffect = script.String( "EjectBrassEffect" ),
 			FirstPersonFlash = script.String( "MuzzleFlashEffect_1stPerson" ),
 			WorldMuzzleParticle = script.String( "MuzzleFlashEffect_3rdPerson" )

@@ -68,9 +68,11 @@ public class MeleeWeapon : Weapon
 		tr.Direction = aim.Forward;
 		var damage = Damage;
 		if ( tr.GameObject.IsValid() && tr.GameObject.GetComponentInParent<IDamageable>() is Prop prop )
-			damage *= prop.Model?.GetData<PropDamageModifiers>()?.Club ?? 1;
+			damage = DamageToProp( prop );
 		ApplySwing( tr, damage );
 	}
+
+	protected virtual float DamageToProp( Prop prop ) => Damage * (prop.Model?.GetData<PropDamageModifiers>()?.Club ?? 1);
 
 	protected virtual void ApplySwing( SceneTraceResult contact, float damage ) =>
 		ShootBullet( contact, damage, Damage * DamageForce.ImpulsePerDamage, hitboxTags: false );
