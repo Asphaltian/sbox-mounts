@@ -21,11 +21,12 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 
 	protected override Graph Build( string hold ) => Build( Host, hold, "survivor_namvet" );
 
-	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null )
+	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null, string useActivity = null )
 	{
 		var donor = Model.Load( $"mount://{mount.Ident}/models/survivors/{survivor}.mdl.vmdl" );
 		var sequences = ModelSequences.Of( donor );
-		var family = hold == "pills" ? "GREN" : hold.ToUpperInvariant();
+		if ( hold == "pills" ) useActivity = "ACT_TERROR_USE_PILLS";
+		var family = useActivity is not null ? "GREN" : hold.ToUpperInvariant();
 		var shot = hold switch
 		{
 			"shotgun" => "XM1014", "sniper" => "RIFLE", "elites" => "ELITES_R",
@@ -37,12 +38,12 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 			"shotgun" or "pumpshotgun" => family + "_LOOP", _ => family
 		};
 		string Activity( string prefix, string suffix ) => sequences.FindActivity( $"ACT_{prefix}_{suffix}" );
-		var attackActivity = hold == "pills" ? "ACT_TERROR_USE_PILLS" : $"ACT_PRIMARYATTACK_{shot}";
+		var attackActivity = useActivity ?? $"ACT_PRIMARYATTACK_{shot}";
 		var attack = sequences.FindGesture( attackActivity ) ?? sequences.FindActivity( attackActivity );
 		var reload = Activity( "RELOAD", load ) ?? sequences.FindGesture( $"ACT_RELOAD_{load}" );
 		var shove = hold switch { "gascan" => "ACT_MELEE_SWEEP_GASCAN", "o2" => "ACT_MELEE_SWEEP_O2", _ => "ACT_MELEE_SHOVE_RIFLE_IDLE" };
 		return HumanHoldGraph.Build( donor, Activity( "IDLE", family ), Activity( "CROUCHIDLE", family ),
-			attack, reload, hold is not ("gren" or "gascan" or "o2" or "firstaidkit" or "pills"),
+			attack, reload, useActivity is null && hold is not ("gren" or "gascan" or "o2" or "firstaidkit"),
 			"ValveBiped.weapon_bone", source: mount.BuiltAnimations( donor.ResourcePath ), parentPitch: true,
 			actions: hold == "firstaidkit" ? [
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
