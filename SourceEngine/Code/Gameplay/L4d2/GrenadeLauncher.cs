@@ -6,6 +6,12 @@ public sealed class GrenadeLauncher : ProjectileWeapon
 	public override bool CanSecondaryAttack() => !IsDeploying && NextSecondaryFire <= 0;
 	public override void SecondaryAttack() => GetComponent<L4d.SurvivorShove>().Swing();
 
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		ReloadSounds.Listen( body, this );
+	}
+
 	protected override void OnAdded( BaseInventoryComponent inventory )
 	{
 		StartingAmmo = MaxReserveAmmo;

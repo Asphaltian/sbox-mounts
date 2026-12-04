@@ -22,7 +22,7 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 	protected override Graph Build( string hold ) => Build( Host, hold, "survivor_namvet" );
 
 	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null,
-		string useActivity = null, string idleFamily = null, string alternateFamily = null, string carryFamily = null )
+		string useActivity = null, string idleFamily = null, string alternateFamily = null, string carryFamily = null, string reloadFamily = null )
 	{
 		var donor = Model.Load( $"mount://{mount.Ident}/models/survivors/{survivor}.mdl.vmdl" );
 		var sequences = ModelSequences.Of( donor );
@@ -34,7 +34,7 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 			"shotgun" => "XM1014", "sniper" => "RIFLE", "elites" => "ELITES_R",
 			"gren" => "GREN2_IDLE", "gascan" => "GASCAN2_IDLE", "o2" => "O22_IDLE", _ => family
 		};
-		var load = hold switch
+		var load = reloadFamily ?? hold switch
 		{
 			"rifle" => "M4", "sniper" => "RIFLE",
 			"shotgun" or "pumpshotgun" => family + "_LOOP", _ => family

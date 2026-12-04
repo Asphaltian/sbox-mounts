@@ -2,11 +2,12 @@ using Sandbox.Animation;
 
 namespace Source1.L4d2;
 
-[WeaponHoldPose( "smg", "rifle", "pistol", "pumpshotgun", "shotgun", "gren", "firstaidkit", "pills", "adrenaline", "sniper", "sniper_military", "rifle_sg552", "gascan", "o2", "gnome", "cola", "upgradepack", "defibrillator" )]
+[WeaponHoldPose( "smg", "rifle", "pistol", "pumpshotgun", "shotgun", "gren", "firstaidkit", "pills", "adrenaline", "sniper", "sniper_military", "rifle_sg552", "gascan", "o2", "gnome", "cola", "upgradepack", "defibrillator", "grenade_launcher" )]
 public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead2>
 {
 	protected override Graph Build( string hold ) => hold switch
 	{
+		"grenade_launcher" => L4d.HumanWeaponPose.Build( Host, "pumpshotgun", "survivor_coach", ReloadSoundEvent.Bake, reloadFamily: "GRENADE_LAUNCHER" ),
 		"upgradepack" or "defibrillator" => BuildEquipment( hold == "upgradepack" ),
 		"gnome" => L4d.HumanWeaponPose.Build( Host, hold, "survivor_coach", carryFamily: "GNOME" ),
 		"cola" => L4d.HumanWeaponPose.Build( Host, hold, "survivor_coach", idleFamily: "FIRSTAIDKIT", carryFamily: "COLA" ),

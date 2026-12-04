@@ -35,8 +35,7 @@ public class MagazineFirearm : L4d.Firearm
 	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
 	{
 		base.UpdateBodyAnimations( body );
-		if ( !Application.IsDedicatedServer && IsReloading && WeaponModel is not Source1.ViewModel && HoldGraph is not null )
-			body.GetOrAddComponent<ReloadSounds>().Weapon = this;
+		ReloadSounds.Listen( body, this );
 	}
 
 	protected override void OnReloadStarted()
