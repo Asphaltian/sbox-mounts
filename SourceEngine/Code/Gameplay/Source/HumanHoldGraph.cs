@@ -10,8 +10,10 @@ internal static class HumanHoldGraph
 
 	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
 
+	internal readonly record struct MovingHold( string Walk, float WalkSpeed, string Run, float RunSpeed, string CrouchWalk, float CrouchSpeed );
+
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> gestureEvents = null, string heldGesture = null, string deploy = null, (string Idle, string Moving)[] swings = null, (string Idle, string Moving)? readyGesture = null, string movingShot = null )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> gestureEvents = null, string heldGesture = null, string deploy = null, (string Idle, string Moving)[] swings = null, (string Idle, string Moving)? readyGesture = null, string movingShot = null, MovingHold? alternateMovement = null )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
@@ -27,11 +29,12 @@ internal static class HumanHoldGraph
 		var holdPose = actions is { Length: > 0 } || alternateHold.HasValue || heldGesture is not null ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
 		var attackVariant = alternateAttack is not null || swings is not null ? builder.FloatParameter( "holdtype_attack", 0, System.Math.Max( 8, (swings?.Length ?? 0) + AlternateAttackVariant ) ) : default;
 		var variation = swings is null ? default : builder.FloatParameter( "variation_seed", 0, 100000 );
-		var hasMovingAttack = movingShot is not null || readyGesture?.Moving is not null || swings?.Any( swing => swing.Moving is not null ) == true || alternateAttack?.Moving is not null;
-		var moveX = hasMovingAttack ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
-		var moveY = hasMovingAttack ? builder.FloatParameter( "move_y", -1000, 1000 ) : default;
-		var grounded = hasMovingAttack ? builder.BoolParameter( "b_grounded" ) : default;
+		var usesMovement = alternateMovement.HasValue || movingShot is not null || readyGesture?.Moving is not null || swings?.Any( swing => swing.Moving is not null ) == true || alternateAttack?.Moving is not null;
+		var moveX = usesMovement ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
+		var moveY = usesMovement ? builder.FloatParameter( "move_y", -1000, 1000 ) : default;
+		var grounded = usesMovement ? builder.BoolParameter( "b_grounded" ) : default;
 		var pitch = parentPitch ? builder.Constant( 0f ) : builder.FloatParameter( "aim_body_pitch", -90, 90 );
+		var speed = usesMovement ? builder.VectorInfo( builder.VectorCreate( moveX, moveY ), GraphBuilder.VectorComponent.Length ) : default;
 		var gridPitch = invertAim ? builder.Negate( pitch ) : pitch;
 		var gridYaw = invertAim ? builder.Negate( yaw ) : yaw;
 		var machine = builder.StateMachine();
@@ -91,7 +94,22 @@ internal static class HumanHoldGraph
 		var standing = Hold( idleName );
 		var pose = clips.ContainsKey( crouch ) ? builder.Blend( standing, Hold( crouch ), duck ) : standing;
 		if ( alternateHold is { Standing: { } alternateStanding, Crouching: { } alternateCrouching } && clips.ContainsKey( alternateStanding ) && clips.ContainsKey( alternateCrouching ) )
-			pose = builder.Blend( pose, builder.Blend( Hold( alternateStanding ), Hold( alternateCrouching ), duck ), holdPose );
+		{
+			var upright = Hold( alternateStanding );
+			var low = Hold( alternateCrouching );
+			if ( alternateMovement is { } gait )
+			{
+				if ( clips.ContainsKey( gait.Walk ) )
+				{
+					var movingHold = builder.BlendSpace( speed ).Add( 0, upright ).Add( gait.WalkSpeed, Hold( gait.Walk ) );
+					if ( clips.ContainsKey( gait.Run ) ) movingHold.Add( gait.RunSpeed, Hold( gait.Run ) );
+					upright = movingHold;
+				}
+				if ( clips.ContainsKey( gait.CrouchWalk ) )
+					low = builder.BlendSpace( speed ).Add( 0, low ).Add( gait.CrouchSpeed, Hold( gait.CrouchWalk ) );
+			}
+			pose = builder.Blend( pose, builder.Blend( upright, low, duck ), holdPose );
+		}
 		if ( aimed )
 		{
 			// Express the standing weapon's forward direction in the animated hold frame.
@@ -137,8 +155,8 @@ internal static class HumanHoldGraph
 		var secondary = alternateAttack is null ? default : builder.Compare( attackVariant, GraphBuilder.FloatComparison.NearEqual, AlternateAttackVariant, 0.01f );
 		var primary = alternateAttack is null ? attack : builder.And( attack, builder.Not( secondary ) );
 		var gestures = new List<(GraphBuilder.StateMachineBuilder.State State, GraphBuilder.Node Trigger)>();
-		var moving = hasMovingAttack ? builder.Or( builder.Not( grounded ), builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f ),
-			builder.Compare( builder.VectorInfo( builder.VectorCreate( moveX, moveY ), GraphBuilder.VectorComponent.Length ), GraphBuilder.FloatComparison.GreaterThan, 0.5f ) ) : default;
+		var moving = usesMovement ? builder.Or( builder.Not( grounded ), builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f ),
+			builder.Compare( speed, GraphBuilder.FloatComparison.GreaterThan, 0.5f ) ) : default;
 
 		void AddAttack( string idleClip, string crouchClip, string movingClip, GraphBuilder.Node trigger )
 		{
@@ -183,8 +201,19 @@ internal static class HumanHoldGraph
 			if ( clips.ContainsKey( prime.Moving ) )
 			{
 				var crouched = builder.Compare( duck, GraphBuilder.FloatComparison.GreaterThan, 0.5f );
-				clip = builder.ClipSelector( (PrimeClip( ready.Crouching, prime.Moving ), crouched),
-					(PrimeClip( ready.Standing, prime.Moving ), moving), (clip, builder.Not( moving )) );
+				var choices = new List<(GraphBuilder.Node, GraphBuilder.Node)>();
+				if ( alternateMovement is { } gait )
+				{
+					var travelling = builder.Compare( speed, GraphBuilder.FloatComparison.GreaterThan, 0.5f );
+					if ( clips.ContainsKey( gait.CrouchWalk ) )
+						choices.Add( (PrimeClip( gait.CrouchWalk, prime.Moving ), builder.And( crouched, travelling )) );
+					if ( clips.ContainsKey( gait.Walk ) )
+						choices.Add( (PrimeClip( gait.Walk, prime.Moving ), builder.And( builder.Not( crouched ), travelling )) );
+				}
+				choices.Add( (PrimeClip( ready.Crouching, prime.Moving ), crouched) );
+				choices.Add( (PrimeClip( ready.Standing, prime.Moving ), moving) );
+				choices.Add( (clip, builder.Not( moving )) );
+				clip = builder.ClipSelector( choices.ToArray() );
 			}
 
 			var readying = builder.StateMachine();
