@@ -4,6 +4,14 @@ namespace Source1.L4d2;
 
 public sealed class SubmachineGun : MagazineFirearm, Component.IPressable
 {
+	protected override float RecoverSpread( float minimum, float previous, float decay, float elapsed )
+	{
+		// Retail removes this fraction of the excess spread each 30 Hz simulation tick.
+		const float tickRate = 30f;
+		var retained = Math.Clamp( 1f - decay / tickRate, 0f, 1f );
+		return minimum + Math.Max( 0f, previous - minimum ) * MathF.Pow( retained, elapsed * tickRate );
+	}
+
 	protected override Vector2 SpreadConeForVolley( Vector2 spread ) =>
 		new( MathF.Tan( spread.x.DegreeToRadian() ), MathF.Tan( spread.y.DegreeToRadian() ) );
 

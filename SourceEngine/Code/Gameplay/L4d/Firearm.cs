@@ -169,9 +169,12 @@ public class Firearm : BulletWeapon
 			var stance = !Owner.IsOnGround ? data.Airborne : Owner.IsDucking ? data.Crouching : data.Standing;
 			var speed = Math.Clamp( Owner.Velocity.WithZ( 0 ).Length / Math.Max( 1, data.MaxSpeed ), 0, 1 );
 			var minimum = Math.Max( stance, speed * data.Moving );
-			return Vector2.One * Math.Max( minimum, _lastSpread - _sinceShot * data.Decay ) + data.PelletScatter;
+			return Vector2.One * RecoverSpread( minimum, _lastSpread, data.Decay, _sinceShot ) + data.PelletScatter;
 		}
 	}
+
+	protected virtual float RecoverSpread( float minimum, float previous, float decay, float elapsed ) =>
+		Math.Max( minimum, previous - elapsed * decay );
 
 	protected override bool UseSpreadDisk => true;
 
