@@ -23,6 +23,7 @@ public sealed partial class Left4Dead2
 	{
 		foreach ( var entry in base.WeaponDefinitions( root, path, skill ) )
 		{
+			Left4Dead.ConfigureClawScript( entry.Data );
 			if ( AdditionalWeaponScript( path ) )
 				entry.Data.CycleTime = new VmtParameters( root.Values, path ).Float( "refire_delay" );
 			yield return entry;

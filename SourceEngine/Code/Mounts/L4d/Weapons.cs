@@ -33,11 +33,20 @@ public sealed partial class Left4Dead
 		};
 		if ( muzzle is not null ) data.WorldMuzzleParticle = $"weapon_muzzle_flash_{muzzle}";
 		data.ViewModelFov ??= data.ClassName.EndsWith( "_claw", System.StringComparison.OrdinalIgnoreCase ) ? 50 : 51;
+		ConfigureClawScript( data );
+		// The thrown projectile sets its blast damage separately from the inventory script.
+		if ( data.ClassName == "weapon_pipe_bomb" ) data.PlayerDamage = data.NpcDamage = 25;
+		return data;
+	}
+
+	internal static void ConfigureClawScript( SourceModelWeaponData data )
+	{
 		// The claw scripts share placeholder firearm stats. Playable infected take damage from their Versus settings.
 		var damage = data.ClassName switch
 		{
-			"weapon_boomer_claw" or "weapon_smoker_claw" => 4,
+			"weapon_boomer_claw" or "weapon_smoker_claw" or "weapon_spitter_claw" or "weapon_jockey_claw" => 4,
 			"weapon_hunter_claw" => 6,
+			"weapon_charger_claw" => 10,
 			"weapon_tank_claw" => 24,
 			_ => 0
 		};
@@ -47,9 +56,6 @@ public sealed partial class Left4Dead
 			data.Sounds["melee_miss"] = "PlayerZombie.AttackMiss";
 			data.Sounds["melee_hit"] = data.ClassName == "weapon_tank_claw" ? "HulkZombie.Punch" : "PlayerZombie.AttackHit";
 		}
-		// The thrown projectile sets its blast damage separately from the inventory script.
-		if ( data.ClassName == "weapon_pipe_bomb" ) data.PlayerDamage = data.NpcDamage = 25;
-		return data;
 	}
 
 	internal override void ApplyWeaponDefaults( BaseCombatWeapon weapon, WeaponSetup setup, string worldModel )
