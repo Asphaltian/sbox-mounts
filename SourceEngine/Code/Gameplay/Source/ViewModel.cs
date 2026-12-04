@@ -342,6 +342,8 @@ public class ViewModel : BaseWeaponModel
 	string Stance( string clip ) => clip is not null && Crouched && _crouched.TryGetValue( clip, out var variant ) ? variant : clip;
 	/// <summary>The playing clip by its standing name, a crouch variant mapped back, so checks against the clip set hold crouched too.</summary>
 	string Current => _animation?.Current is { } clip && _crouchedBase.TryGetValue( clip, out var standing ) ? standing : _animation?.Current;
+	internal bool IsPlayingActivity( string activity ) => _animation is { Finished: false } && Renderer?.Model is { } model
+		&& ModelSequences.Of( model ).Get( Current )?.Activity == activity;
 	bool IsIdle( string clip ) => clip is not null && (clip == IdleClip || clip == Stance( IdleClip ));
 	[Property] public string WeaponClass { get; set; }
 	[Property] public Vector3 PositionOffset { get; set; }

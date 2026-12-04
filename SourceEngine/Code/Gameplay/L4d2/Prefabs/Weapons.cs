@@ -35,7 +35,13 @@ internal static class Weapons
 			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
 			"first_aid_kit" => Supply<L4d.FirstAidKit>(),
 			"pain_pills" => Supply<L4d.PainPills>(),
-			"chainsaw" => Set<MeleeWeapon>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded ),
+			"chainsaw" => Set<Chainsaw>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded, w =>
+			{
+				w.UsesAmmo = w.UsesClips = w.PrimaryAutomatic = true;
+				w.Range = 50;
+				w.AttackDamageTags = [DamageTags.Melee, "slash"];
+				w.SwingDelay = w.MissSwingDelay = 0.1f;
+			}, view => ((WeaponViewModel)view).MeleeActivities = ["ACT_VM_SWINGHIT"] ),
 			"vomitjar" or "adrenaline" or "defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
 				or "ammo_pack" => Supply<Equipment>(),
 			_ => []
