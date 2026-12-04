@@ -65,6 +65,7 @@ public class Firearm : BulletWeapon
 	bool _emptyTube, _heldThroughChamber;
 	bool _queuedReloadShot;
 	internal float ReloadInterruptDelay { get; set; }
+	[Property] public bool StowWhenEmpty { get; set; }
 
 	internal virtual string WorldShellAttachment => "shell";
 
@@ -129,12 +130,27 @@ public class Firearm : BulletWeapon
 	protected override void Think()
 	{
 		base.Think();
+		if ( StowWhenEmpty ) UpdateEmptyViewModel();
 		if ( ReloadInterruptDelay <= 0 || !IncrementalReloading || !IsReloading || !CanCancelReload
 			|| _emptyTube || _queuedReloadShot || Clip1 <= 0 || !WantsPrimaryAttack() ) return;
 
 		// A tap during a loaded shotgun reload commits one shot after the interruption.
 		_queuedReloadShot = true;
 		DelayPrimaryFire( ReloadInterruptDelay );
+	}
+
+	void UpdateEmptyViewModel()
+	{
+		// An exhausted weapon stays in inventory with its viewmodel stowed until resupplied.
+		if ( !IsActive || !HasOwner || !ViewModel.IsValid() ) return;
+		var show = !ShouldAvoid;
+		if ( ViewModel.Enabled == show ) return;
+		ViewModel.Enabled = show;
+		if ( show )
+		{
+			ViewModel.GetComponentInChildren<BaseWeaponModel>()?.OnDeploy();
+			SetNextFire( DeployTime );
+		}
 	}
 
 	float _sightPose;
