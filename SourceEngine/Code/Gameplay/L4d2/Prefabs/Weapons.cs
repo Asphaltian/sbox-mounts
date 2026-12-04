@@ -11,6 +11,7 @@ internal static class Weapons
 		if ( !name.StartsWith( "weapon_" ) )
 			return Set<Melee>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded, w =>
 			{
+				w.Range = 70; // Retail melee_range, shared by the handheld melee weapons.
 				w.Damage = data.PlayerDamage ?? w.Damage;
 				w.SwingDelay = w.MissSwingDelay = data.CycleTime ?? w.SwingDelay;
 			}, view => ((WeaponViewModel)view).MeleeActivities = (data as L4d.WeaponData)?.MeleeActivities );
