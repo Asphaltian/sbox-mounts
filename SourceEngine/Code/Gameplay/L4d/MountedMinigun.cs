@@ -196,7 +196,8 @@ public sealed class MountedMinigun : BaseChair, IMapOutputs
 		var direction = muzzle.Rotation * (Vector3.Forward + spread.WithX( 0 )).Normal;
 		var hit = Scene.Trace.Ray( muzzle.Position, muzzle.Position + direction * 8192 )
 			.IgnoreGameObjectHierarchy( GameObject ).WithCollisionRules( "bullet" ).WithoutTags( "playercontroller" ).UseHitboxes().Run();
-		BaseCombatWeapon.ShootBullet( hit, 32, DamageForce.FromDamage( 32 ), _triggerOwner.GameObject, GameObject, BulletTags );
+		var damage = Rotary ? 32 : 50;
+		BaseCombatWeapon.ShootBullet( hit, damage, DamageForce.FromDamage( damage ), _triggerOwner.GameObject, GameObject, BulletTags );
 		ShowImpact( new( hit.EndPosition, hit.Hit, hit.Normal, hit.GameObject, hit.Surface, muzzle.Position ) );
 	}
 
