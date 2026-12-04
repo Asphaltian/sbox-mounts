@@ -8,6 +8,8 @@ See the full [Mount API docs](https://sbox.game/dev/doc/game-mounts/) to learn m
 
 ## Supported games
 
+**We support 44 of the 152,290 games released on Steam. Only 152,246 to go.** ([SteamDB, 4 December 2026](https://steamdb.info/stats/releases/))
+
 ✅ supported · ⚠️ partial · ❌ not supported · ➖ not applicable · ❔ unverified
 
 Games are ordered within each engine by the share of applicable features supported, with partial support breaking ties.
