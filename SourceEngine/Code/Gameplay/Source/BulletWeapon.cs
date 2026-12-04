@@ -135,6 +135,8 @@ public class BulletWeapon : Weapon
 		if ( Secondary == SecondaryFires.DoubleShot && WantsSecondaryAttack() && (!IsReloading || HasSecondaryAmmo()) ) return false;
 		return _queuedPrimary || base.WantsPrimaryAttack();
 	}
+	protected virtual bool AutoReloadWithHeldTrigger => false;
+
 	protected override bool WantsReload()
 	{
 		if ( !UsesPrimaryClip ) return base.WantsReload();
@@ -144,7 +146,8 @@ public class BulletWeapon : Weapon
 			if ( IncrementalReloading && WantsSecondaryAttack() && CanSecondaryAttack() ) return false;
 			return !(WantsPrimaryAttack() && CanPrimaryAttack());
 		}
-		return !IncrementalReloading && AutoReload && Clip1 == 0 && NextSecondaryFire <= 0 && !Input.Down( "attack1" ) && !Input.Down( "attack2" );
+		return !IncrementalReloading && AutoReload && Clip1 == 0 && NextSecondaryFire <= 0
+			&& (AutoReloadWithHeldTrigger || !Input.Down( "attack1" )) && !Input.Down( "attack2" );
 	}
 	protected override bool WantsSecondaryAttack() => _queuedSecondary || (!Launches && base.WantsSecondaryAttack());
 
