@@ -246,15 +246,16 @@ public partial class ProjectileWeapon : Weapon
 		_releaseAttacker = null;
 		_redrawPending = false;
 		base.OnHolstered();
-		if ( Networking.IsHost && IsSpentFrag ) _ = RetireFrag( Inventory );
+		if ( Networking.IsHost && RetireWhenHolsteredEmpty && IsSpent ) _ = RetireSpentItem( Inventory );
 	}
 
-	bool IsSpentFrag => Kind == Projectile.Kinds.Grenade && HasOwner && Inventory.IsValid() && !HasPrimaryAmmo();
+	protected virtual bool RetireWhenHolsteredEmpty => Kind == Projectile.Kinds.Grenade;
+	bool IsSpent => HasOwner && Inventory.IsValid() && !HasPrimaryAmmo();
 
-	async Task RetireFrag( BaseInventoryComponent inventory )
+	async Task RetireSpentItem( BaseInventoryComponent inventory )
 	{
 		await GameTask.DelaySeconds( 0.1f );
-		if ( !this.IsValid() || !inventory.IsValid() || Inventory != inventory ) return;
+		if ( !this.IsValid() || !inventory.IsValid() || Inventory != inventory || !IsSpent ) return;
 		if ( Active ) inventory.Remove( this );
 		else GameObject.Destroy();
 	}
@@ -478,10 +479,10 @@ public partial class ProjectileWeapon : Weapon
 				bait.SolidAt = 0.1f;
 		}
 
-		if ( IsSpentFrag )
+		if ( Kind == Projectile.Kinds.Grenade && IsSpent )
 		{
 			Inventory.SwitchToBest();
-			if ( Active ) _ = RetireFrag( Inventory );
+			if ( Active ) _ = RetireSpentItem( Inventory );
 		}
 	}
 

@@ -80,6 +80,7 @@ public abstract class SurvivorGrenade : ProjectileWeapon
 	}
 
 	protected override bool UsesThrowEffects => true;
+	protected override bool RetireWhenHolsteredEmpty => true;
 
 	protected override (Vector3 Origin, Vector3 Velocity) LaunchTransform( Vector3 eye, Vector3 forward, Vector3 inherited, ThrowStyle style ) =>
 		(CheckThrowPosition( eye, eye + forward * 16, 4 ), inherited + forward * 750);
