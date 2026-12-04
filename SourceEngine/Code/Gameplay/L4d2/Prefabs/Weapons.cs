@@ -34,6 +34,7 @@ internal static class Weapons
 			"gascan" or "propanetank" or "oxygentank" or "fireworkcrate" => Supply<L4d.CarriedProp>(),
 			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
 			"first_aid_kit" => Supply<L4d.FirstAidKit>(),
+			"adrenaline" => Supply<Adrenaline>(),
 			"pain_pills" => Supply<L4d.PainPills>(),
 			"chainsaw" => Set<Chainsaw>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded, w =>
 			{
@@ -42,7 +43,7 @@ internal static class Weapons
 				w.AttackDamageTags = [DamageTags.Melee, "slash"];
 				w.SwingDelay = w.MissSwingDelay = 0.1f;
 			}, view => ((WeaponViewModel)view).MeleeActivities = ["ACT_VM_SWINGHIT"] ),
-			"vomitjar" or "adrenaline" or "defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
+			"vomitjar" or "defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
 				or "ammo_pack" => Supply<Equipment>(),
 			_ => []
 		};
