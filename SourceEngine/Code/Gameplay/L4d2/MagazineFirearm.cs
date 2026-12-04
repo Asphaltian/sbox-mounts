@@ -7,6 +7,7 @@ public class MagazineFirearm : L4d.Firearm
 	int _packedReserve;
 
 	internal override bool UsesBurstFire => Burst is { Rounds: > 1 };
+	protected virtual float ShotInterval => PrimaryDelay;
 
 	public override bool CanPrimaryAttack() => _nextBurst <= 0 && base.CanPrimaryAttack();
 
@@ -27,7 +28,7 @@ public class MagazineFirearm : L4d.Firearm
 		// Keep the authored cadence when a shot lands between simulation ticks.
 		var now = Time.NowDouble;
 		if ( now < _nextShot || now - _nextShot > Time.Delta ) _nextShot = now;
-		_nextShot += PrimaryDelay;
+		_nextShot += ShotInterval;
 		SetNextPrimaryFire( (float)(_nextShot - now) );
 	}
 
