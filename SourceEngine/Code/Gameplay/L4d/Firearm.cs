@@ -57,6 +57,8 @@ internal class WeaponData : SourceModelWeaponData
 
 public class Firearm : BulletWeapon
 {
+	protected override bool AutoReloadWithHeldTrigger => string.Equals( Setup.WeaponType, "pistol", StringComparison.OrdinalIgnoreCase );
+
 	public override bool CanSecondaryAttack() => !IsDeploying && NextSecondaryFire <= 0;
 	public override void SecondaryAttack() => GetComponent<SurvivorShove>().Swing();
 
