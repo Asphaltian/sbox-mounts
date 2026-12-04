@@ -3,6 +3,7 @@ namespace Source1.L4d;
 public class CarriedItem : Weapon
 {
 	[Property] public float ThrowForce { get; set; } = 2000;
+	[Property] public bool ThrowFromHullCenter { get; set; }
 	public override Ray AimRay => HasOwner ? Owner.EyeTransform.ForwardRay : base.AimRay;
 	public override bool CanSecondaryAttack() => !IsDeploying && NextSecondaryFire <= 0;
 	public override void SecondaryAttack() => GetComponent<SurvivorShove>().Swing();
@@ -33,7 +34,14 @@ public class CarriedItem : Weapon
 		var aim = AimRay;
 		var trace = Scene.Trace.Ray( aim, 20 ).IgnoreGameObjectHierarchy( AimIgnoreRoot ).WithoutTags( "trigger" ).Run();
 		if ( !base.OnDrop() ) return false;
-		WorldPosition = trace.Hit ? trace.EndPosition - aim.Forward * 2 : aim.Project( 20 );
+		var position = trace.Hit ? trace.EndPosition - aim.Forward * 2 : aim.Project( 20 );
+		if ( ThrowFromHullCenter && _throwDirection.HasValue && GetComponent<ModelCollider>( true )?.Model is { } model )
+		{
+			WorldRotation = Rotation.Identity;
+			var hull = model.GetData<EntityHull>()?.Bounds ?? model.Bounds;
+			position -= hull.Center * WorldScale;
+		}
+		WorldPosition = position;
 		return true;
 	}
 
