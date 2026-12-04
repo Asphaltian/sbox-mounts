@@ -40,7 +40,7 @@ internal static class Weapons
 			"pipe_bomb" => Grenade<L4d.PipeBomb>( Projectile.Kinds.L4dPipeBomb ),
 			"vomitjar" => Grenade<BileJar>( Projectile.Kinds.Custom ),
 			"molotov" => Grenade<L4d.Molotov>( Projectile.Kinds.L4dMolotov ),
-			"gascan" or "propanetank" or "oxygentank" or "fireworkcrate" => Supply<L4d.CarriedProp>(),
+			"gascan" or "propanetank" or "oxygentank" or "fireworkcrate" => Supply<L4d.CarriedProp>( view => view.ReplaceHands = false ),
 			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
 			"first_aid_kit" => Supply<L4d.FirstAidKit>(),
 			"adrenaline" => Supply<Adrenaline>(),
