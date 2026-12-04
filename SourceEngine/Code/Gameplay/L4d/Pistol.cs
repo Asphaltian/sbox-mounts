@@ -49,18 +49,22 @@ public class Pistol : Firearm
 		(WeaponModel as ViewModel)?.PlaySequence( Pickup );
 	}
 
-	bool _localShotLeft;
+	int _localRoundsBeforeShot;
 
 	public override void PrimaryAttack()
 	{
 		// The owning client's magazine can still show the unspent round while its shot plays.
-		_localShotLeft = (Clip1 & 1) != 0;
+		_localRoundsBeforeShot = Clip1;
 		base.PrimaryAttack();
 	}
 
-	internal override string SelectAttackClip( WeaponClips clips ) => HasPair
-		? FiringLeft == clips.PrimaryFiresRight ? clips.SecondaryFire : clips.Fire
-		: base.SelectAttackClip( clips );
+	internal override string SelectAttackClip( WeaponClips clips )
+	{
+		if ( !HasPair ) return base.SelectAttackClip( clips );
+		if ( RoundsBeforeShot <= 2 && clips.LastShotLeft is not null && clips.LastShot is not null )
+			return FiringLeft ? clips.LastShotLeft : clips.LastShot;
+		return FiringLeft == clips.PrimaryFiresRight ? clips.SecondaryFire : clips.Fire;
+	}
 
 	internal override string ViewMuzzleAttachment
 	{
@@ -73,7 +77,8 @@ public class Pistol : Firearm
 		}
 	}
 
-	bool FiringLeft => IsProxy ? (Clip1 & 1) == 0 : _localShotLeft;
+	int RoundsBeforeShot => IsProxy ? Clip1 + 1 : _localRoundsBeforeShot;
+	bool FiringLeft => (RoundsBeforeShot & 1) != 0;
 	internal override string WorldMuzzleAttachment => HasPair ? FiringLeft ? "muzzle_flash_l" : "muzzle_flash_r" : base.WorldMuzzleAttachment;
 	internal override string WorldShellAttachment => HasPair ? FiringLeft ? "shell_l" : "shell_r" : base.WorldShellAttachment;
 }

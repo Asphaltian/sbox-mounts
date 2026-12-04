@@ -936,14 +936,14 @@ public sealed class AnimationPlayer : IDisposable
 			ref readonly var slot = ref _slots[i];
 			parameters.TrySet( ClipKeys[i], slot.Clip ?? Current );
 			parameters.TrySet( RateKeys[i], slot.Rate );
-			if ( slot.Action is not { } layer || slot.Duration <= 0 ) continue;
+			if ( slot.Action is not { } layer ) continue;
 			var time = slot.Time;
-			var cycle = time / slot.Duration;
+			var cycle = slot.Duration > 0 ? time / slot.Duration : 0;
 			parameters.TrySet( ActionCycleNames[i], layer.Looping ? cycle % 1 : cycle.Clamp( 0, 1 ) );
 			if ( layer.Snap ) continue;
 			var weight = 1f;
 			if ( layer.FadeIn > 0 ) weight = MathF.Min( weight, time / layer.FadeIn );
-			if ( layer.FadeOut > 0 ) weight = MathF.Min( weight, (slot.Duration - time) / layer.FadeOut );
+			if ( !layer.Looping && layer.FadeOut > 0 ) weight = MathF.Min( weight, (slot.Duration - time) / layer.FadeOut );
 			parameters.TrySet( IdleWeightNames[i], i == _interruptSlot ? 0f : 1 - weight.Clamp( 0, 1 ) );
 		}
 		parameters.TrySet( "sequence", SlotNames[visibleSlot] );

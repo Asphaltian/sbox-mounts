@@ -44,6 +44,7 @@ sealed record WeaponClips
 	/// <summary>An ACT_VM_DRYFIRE that fires, Counter-Strike's last round, rather than an empty click.</summary>
 	public string LastShot { get; init; }
 	public string LastShotLeft { get; init; }
+	public string SingleRoundIdle { get; init; }
 	/// <summary>A secondary clip authoring three or more shots, Counter-Strike's burst fire.</summary>
 	public string Burst { get; init; }
 	/// <summary>Primary and secondary clips flash different muzzles, like Counter-Strike's dual Elites.</summary>
@@ -114,6 +115,14 @@ sealed record WeaponClips
 		var lowWindup = throws ? lookup.Get( Find( "ACT_VM_PULLBACK_LOW", null ) ) : null;
 		var dryFire = Find( "ACT_VM_DRYFIRE", names.DryFire );
 		var lastShot = Muzzles( dryFire ).Length > 0 ? dryFire : null;
+		var lastShotLeft = Find( "ACT_VM_DRYFIRE_LEFT", null );
+		// The paired pistols put both final live shots on additive dry-fire activities.
+		if ( lookup.FindGesture( "ACT_VM_DRYFIRE_LEFT" ) is { } left && Muzzles( left ).Length > 0
+			&& lookup.FindGesture( "ACT_VM_DRYFIRE" ) is { } right && Muzzles( right ).Length > 0 )
+		{
+			lastShotLeft = left;
+			lastShot = right;
+		}
 		var secondaryFire = Find( "ACT_VM_SECONDARYATTACK", names.SecondaryFire );
 		var burst = Muzzles( secondaryFire ).Length >= 3 ? secondaryFire : null;
 		return new WeaponClips
@@ -130,7 +139,8 @@ sealed record WeaponClips
 			Fire = throws ? release.Name : Find( "ACT_VM_PULLPIN", fire ),
 			DryFire = lastShot is null ? dryFire : null,
 			LastShot = Find( "ACT_VM_PRIMARYATTACK_EMPTY", names.LastShot ?? lastShot ),
-			LastShotLeft = Find( "ACT_VM_DRYFIRE_LEFT", null ),
+			LastShotLeft = lastShotLeft,
+			SingleRoundIdle = lastShotLeft is null ? null : lookup.FindGesture( "ACT_VM_IDLE_LOWERED" ),
 			SecondaryFire = secondaryFire,
 			PrimaryFiresRight = lookup.Get( fire )?.Events.Any( e => e.Name == "AE_CL_CREATE_PARTICLE_BRASS" && e.Options?.EndsWith( " shell_r", StringComparison.OrdinalIgnoreCase ) == true ) == true,
 			Burst = burst,
