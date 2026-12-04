@@ -6,12 +6,16 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 	internal override bool UsesAdditiveActions => MeleeActivities is { Length: > 0 };
 
 	internal string SwingClip { get; set; }
+	string _shove;
 
 	protected override IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences )
 	{
 		foreach ( var clip in base.InteractionClips( sequences ) ) yield return clip;
+		var shoveActivity = "ACT_VM_MELEE" + ActivitySuffix;
+		_shove = UsesAdditiveActions ? Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" )
+			: sequences.FindActivity( shoveActivity ) ?? sequences.FindGesture( ActionLayer( shoveActivity ) );
+		yield return (_shove, false);
 		if ( !UsesAdditiveActions ) yield break;
-		yield return (Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ), false);
 		foreach ( var activity in MeleeActivities.Distinct() )
 			foreach ( var variant in Melee.ActionVariants( Renderer.Model, activity ) )
 				yield return (variant.Name, false);
@@ -19,8 +23,7 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 
 	internal override void PlayShove( ModelSequences sequences )
 	{
-		var clip = UsesAdditiveActions ? Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ) : sequences.FindActivity( "ACT_VM_MELEE" + ActivitySuffix );
-		if ( clip is not null && !TryInterruptReload( clip ) ) OnThrow( clip );
+		if ( _shove is not null && !TryInterruptReload( _shove ) ) OnThrow( _shove );
 	}
 
 	public override void OnAttack( Vector3? hitPoint = null, Vector3? origin = null )
@@ -29,7 +32,8 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 		else base.OnAttack( hitPoint, origin );
 	}
 
-	protected override string ActionLayerActivity( string activity ) => ActionLayer( activity );
+	protected override string ActionLayerActivity( string activity ) =>
+		activity == "ACT_VM_MELEE_LAYER" ? activity : ActionLayer( activity );
 
 	internal static string ActionLayer( string activity )
 	{
