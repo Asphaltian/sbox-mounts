@@ -100,6 +100,9 @@ public sealed partial class Left4Dead2
 		// The retail MP5 uses the rifle stance despite its SMG animation extension.
 		"rifle" or "rifle_ak47" or "rifle_desert" or "smg_mp5" => "rifle",
 		"smg" or "smg_silenced" => "smg",
+		"pistol" or "pistol_magnum" => "pistol",
+		"pumpshotgun" or "shotgun_chrome" => "pumpshotgun",
+		"autoshotgun" or "shotgun_spas" => "shotgun",
 		_ => null
 	};
 }
