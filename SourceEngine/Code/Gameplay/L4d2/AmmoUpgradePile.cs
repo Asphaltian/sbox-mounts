@@ -62,8 +62,13 @@ public sealed class UpgradedRounds : Component
 		if ( !Networking.IsHost || Remaining <= 0 ) return;
 		Remaining--;
 		if ( !shot.Hit ) return;
-		if ( !Incendiary && (shot.HitObject?.GetComponentInParent<PlayerController>() is not null
-			|| shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null) ) return;
+		var actor = shot.HitObject?.GetComponentInParent<PlayerController>()?.GameObject
+			?? shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>()?.GameObject;
+		if ( actor.IsValid() )
+		{
+			if ( !Incendiary ) return;
+			IncendiaryFire.Ignite( actor, GetComponent<Weapon>().AttackInstigator, GameObject );
+		}
 		Impact( shot.HitPosition, shot.Normal, Incendiary );
 	}
 
