@@ -61,13 +61,14 @@ public sealed class UpgradedRounds : Component
 	{
 		if ( !Networking.IsHost || Remaining <= 0 ) return;
 		Remaining--;
-		if ( !shot.Hit || shot.HitObject?.GetComponentInParent<PlayerController>() is not null
-			|| shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null ) return;
-		WorldImpact( shot.HitPosition, shot.Normal, Incendiary );
+		if ( !shot.Hit ) return;
+		if ( !Incendiary && (shot.HitObject?.GetComponentInParent<PlayerController>() is not null
+			|| shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null) ) return;
+		Impact( shot.HitPosition, shot.Normal, Incendiary );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void WorldImpact( Vector3 position, Vector3 normal, bool incendiary )
+	void Impact( Vector3 position, Vector3 normal, bool incendiary )
 	{
 		if ( Application.IsDedicatedServer ) return;
 		var particle = incendiary ? "impact_incendiary_generic" : "impact_explosive_ammo_world";
