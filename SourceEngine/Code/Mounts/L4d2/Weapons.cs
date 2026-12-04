@@ -36,8 +36,7 @@ public sealed partial class Left4Dead2
 		pair.ViewModel = ScriptManifest.ContentPath( view );
 		world = ScriptManifest.ContentPath( world );
 		if ( GetContentPath( world ) is not null ) pair.WorldModel = world;
-		pair.ClipSize *= 2;
-		pair.DefaultClip *= 2;
+		Left4Dead.ConfigurePairedPistols( pair );
 		yield return (dualPath, "weapon_dual", pair);
 	}
 
@@ -92,6 +91,8 @@ public sealed partial class Left4Dead2
 		{
 			gun.MuzzleFlashParticle = data.FirstPersonFlash;
 			gun.ReloadInterruptDelay = 0.1f;
+			if ( data.WeaponType?.Equals( "pistol", System.StringComparison.OrdinalIgnoreCase ) == true && data.CycleTime is { } cycle )
+				gun.LastRoundDelay = data.ClassName == "weapon_pistol_dual" ? 0.2f : cycle * 1.5f;
 		}
 	}
 

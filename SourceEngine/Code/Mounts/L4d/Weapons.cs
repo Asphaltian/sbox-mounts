@@ -74,9 +74,14 @@ public sealed partial class Left4Dead
 		var pair = ReadWeaponScript( root, dualPath, skill );
 		pair.ViewModel = ScriptManifest.ContentPath( view );
 		pair.WorldModel = ScriptManifest.ContentPath( world );
+		ConfigurePairedPistols( pair );
+		yield return (dualPath, "weapon_dual", pair);
+	}
+
+	internal static void ConfigurePairedPistols( SourceModelWeaponData pair )
+	{
 		pair.ClipSize *= 2;
 		pair.DefaultClip *= 2;
 		pair.CycleTime = 0.075f;
-		yield return (dualPath, "weapon_dual", pair);
 	}
 }

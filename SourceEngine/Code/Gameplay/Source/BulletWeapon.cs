@@ -436,10 +436,13 @@ public class BulletWeapon : Weapon
 		Vector2.One * (2 * MathF.Asin( Math.Clamp( cone, 0, 1 ) ).RadianToDegree());
 
 	protected virtual int PrimaryAmmoPerShot => 1;
+	internal float LastRoundDelay { get; set; }
 
 	void FireBullets()
 	{
+		var lastRound = LastRoundDelay > 0 && HasOwner && Clip1 == PrimaryAmmoPerShot;
 		if ( IsHeld && !TakePrimaryAmmo( PrimaryAmmoPerShot ) ) return;
+		if ( lastRound ) SetNextPrimaryFire( LastRoundDelay );
 		PresentPrimaryVolley( FireVolley( Ballistics.Pellets ) );
 	}
 
