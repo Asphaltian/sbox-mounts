@@ -48,8 +48,20 @@ public sealed partial class Left4Dead2
 		return view;
 	}
 
-	internal override void ConfigureSequenceEvents( SourceModelSequenceData[] sequences ) =>
+	internal override void ConfigureSequenceEvents( SourceModelSequenceData[] sequences )
+	{
+		// Some viewmodels tag only the firing layer. Its matching full sequence supplies the base pose.
+		const string attack = "ACT_VM_PRIMARYATTACK";
+		if ( !sequences.Any( s => s.Activity == attack ) )
+		{
+			var layer = sequences.FirstOrDefault( s => s.Activity == attack + "_LAYER" && s.Name.EndsWith( "_layer", System.StringComparison.OrdinalIgnoreCase ) );
+			if ( layer is not null && sequences.FirstOrDefault( s => !s.Delta && string.IsNullOrEmpty( s.Activity )
+				&& string.Equals( s.Name, layer.Name[..^6], System.StringComparison.OrdinalIgnoreCase ) ) is { } full )
+				full.Activity = attack;
+		}
+
 		Left4Dead.CopyActionEvents( sequences, L4d2.WeaponViewModel.ActionLayer );
+	}
 
 	protected internal override bool UseDrawSequenceDuration => true;
 
