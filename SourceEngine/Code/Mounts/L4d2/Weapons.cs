@@ -2,6 +2,17 @@ namespace Source1.Valve;
 
 public sealed partial class Left4Dead2
 {
+	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
+	{
+		var name = entity.Get( "classname" ) switch
+		{
+			"prop_minigun_l4d1" => "minigun",
+			"prop_minigun" or "prop_mounted_machine_gun" => "mounted_machine_gun",
+			_ => null
+		};
+		return name is null || bsp.IsSkyboxPosition( entity.Vector( "origin" ) ) ? null : MapLoader.CreateMountedGun( entity, world, Ident, name );
+	}
+
 	private protected override bool AdditionalWeaponScript( string path ) => path.StartsWith( "scripts/melee/" ) && path.EndsWith( ".txt" );
 	private protected override string WeaponScriptBlock( string path ) => AdditionalWeaponScript( path ) ? "MeleeWeaponData" : "WeaponData";
 

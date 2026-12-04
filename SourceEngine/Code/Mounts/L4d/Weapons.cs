@@ -2,6 +2,12 @@ namespace Source1.Valve;
 
 public sealed partial class Left4Dead
 {
+	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
+	{
+		var name = entity.Get( "classname" ) == "prop_minigun" ? "minigun" : null;
+		return name is null || bsp.IsSkyboxPosition( entity.Vector( "origin" ) ) ? null : MapLoader.CreateMountedGun( entity, world, Ident, name );
+	}
+
 	internal override ViewModel AddWeaponViewModel( GameObject root )
 	{
 		var view = root.AddComponent<L4d.WeaponViewModel>();
