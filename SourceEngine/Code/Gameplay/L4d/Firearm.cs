@@ -116,6 +116,10 @@ public class Firearm : BulletWeapon
 		_heldThroughChamber = Input.Down( "attack1" );
 	}
 
+	protected override bool WantsReload() => base.WantsReload()
+		|| (IncrementalReloading && AutoReload && Clip1 == 0 && NextPrimaryFire <= 0 && NextSecondaryFire <= 0
+			&& !Input.Down( "attack1" ) && !Input.Down( "attack2" ));
+
 	protected override bool WantsPrimaryAttack()
 	{
 		_heldThroughChamber &= Input.Down( "attack1" );
