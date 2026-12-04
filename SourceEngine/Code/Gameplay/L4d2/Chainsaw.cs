@@ -49,7 +49,12 @@ public sealed class Chainsaw : MeleeWeapon
 			_throttleHeld = true;
 			SetThrottle( true );
 		}
-		base.PrimaryAttack();
+		var aim = AimRay;
+		// The retail blade wanders across a 30-degree cone with little vertical travel.
+		aim.Forward = aim.Forward.WithAimCone( 30, 4 );
+		var hit = Scene.Trace.Ray( aim, Range ).Size( Vector3.One * 4 ).IgnoreGameObjectHierarchy( AimIgnoreRoot ).Run();
+		SetNextPrimaryFire( SwingDelay );
+		ResolveSwing( aim, hit );
 	}
 
 	protected override void SwingEffects( ShotEffect shot )
