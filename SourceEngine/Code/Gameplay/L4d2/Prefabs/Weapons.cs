@@ -109,7 +109,11 @@ internal static class Weapons
 			{
 				w.DisplayName = title;
 				w.HoldType = hold;
-				if ( w is L4d.CarriedItem carried ) carried.ThrowFromHullCenter = true;
+				if ( w is L4d.CarriedItem carried )
+				{
+					carried.ThrowFromHullCenter = true;
+					carried.UseLevelCarryPose = name is "gascan" or "cola_bottles";
+				}
 				if ( bucket is WeaponBucket.Primary or WeaponBucket.ShotgunOrPrecision )
 					w.GameObject.AddComponent<UpgradedRounds>();
 				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure<SurvivorShove>( w );
