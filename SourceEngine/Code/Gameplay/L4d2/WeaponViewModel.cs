@@ -5,23 +5,16 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 	[Property] public string[] MeleeActivities { get; set; }
 	internal override bool UsesAdditiveActions => MeleeActivities is { Length: > 0 };
 
-	SourceModelSequenceData[][] _swings = [];
-	int _nextSwing;
+	internal string SwingClip { get; set; }
 
 	protected override IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences )
 	{
 		foreach ( var clip in base.InteractionClips( sequences ) ) yield return clip;
-		if ( MeleeActivities is not { Length: > 0 } ) yield break;
-		var clips = Renderer.Model.AnimationClips();
-		_swings = MeleeActivities.Select( activity =>
-		{
-			var preferred = sequences.Get( Melee.FindAction( sequences, activity ) );
-			return sequences.WithActivity( activity ).Where( s => preferred is not null && s.Delta == preferred.Delta
-				&& s.ActivityModifiers.SequenceEqual( preferred.ActivityModifiers ) && clips.ContainsKey( s.Name ) ).ToArray();
-		} ).Where( choices => choices.Length > 0 ).ToArray();
+		if ( !UsesAdditiveActions ) yield break;
 		yield return (Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ), false);
-		_nextSwing = 0;
-		foreach ( var variant in _swings.SelectMany( choices => choices ) ) yield return (variant.Name, false);
+		foreach ( var activity in MeleeActivities.Distinct() )
+			foreach ( var variant in Melee.ActionVariants( Renderer.Model, activity ) )
+				yield return (variant.Name, false);
 	}
 
 	internal override void PlayShove( ModelSequences sequences )
@@ -32,14 +25,8 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 
 	public override void OnAttack( Vector3? hitPoint = null, Vector3? origin = null )
 	{
-		if ( _swings.Length == 0 )
-		{
-			base.OnAttack( hitPoint, origin );
-			return;
-		}
-
-		PlayMeleeSwing( PickSequence( _swings[_nextSwing] ) );
-		_nextSwing = (_nextSwing + 1) % _swings.Length;
+		if ( SwingClip is { } clip ) PlayMeleeSwing( clip );
+		else base.OnAttack( hitPoint, origin );
 	}
 
 	protected override string ActionLayerActivity( string activity ) => ActionLayer( activity );

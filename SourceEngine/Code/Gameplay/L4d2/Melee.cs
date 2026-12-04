@@ -15,6 +15,8 @@ public sealed class Melee : MeleeWeapon
 	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime, string BodyIdleAttack, string BodyMovingAttack );
 
 	Swing _swing;
+	Model _swingModel;
+	SourceModelSequenceData[][] _swingClips;
 	TimeSince _swingAge;
 	int _nextSwing, _nextTrace;
 	readonly HashSet<GameObject> _struck = [];
@@ -33,14 +35,27 @@ public sealed class Melee : MeleeWeapon
 		_swingAge = 0;
 		_nextTrace = 0;
 		_struck.Clear();
-		SetNextPrimaryFire( SwingDelay );
-		PlaySwing( index, AimRay );
+		var model = Setup.ViewModel;
+		string clip = null;
+		if ( model.IsValid() )
+		{
+			if ( _swingClips is null || _swingModel != model )
+			{
+				_swingModel = model;
+				_swingClips = swings.Select( swing => ActionVariants( model, swing.Activity ) ).ToArray();
+			}
+			clip = ModelSequences.Pick( _swingClips[index], System.Random.Shared );
+		}
+		var duration = clip is null ? 0 : WeaponClips.Duration( model, clip );
+		SetNextPrimaryFire( duration > 0 ? duration : SwingDelay );
+		PlaySwing( index, clip, AimRay );
 	}
 
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]
-	void PlaySwing( int index, Ray aim )
+	void PlaySwing( int index, string clip, Ray aim )
 	{
 		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_attack", HumanHoldGraph.ComboAttackVariant( index ) );
+		if ( WeaponModel is WeaponViewModel view ) view.SwingClip = clip;
 		OnShootEffects( new ShotEffect( aim.Project( Range ), false, default, null, null, aim.Position ) );
 	}
 
@@ -88,6 +103,15 @@ public sealed class Melee : MeleeWeapon
 		return Setup.Data is WeaponData { DealsClubDamage: true }
 			? propDamage * (prop.Model?.GetData<PropDamageModifiers>()?.Club ?? 1)
 			: propDamage;
+	}
+
+	internal static SourceModelSequenceData[] ActionVariants( Model model, string activity )
+	{
+		var sequences = ModelSequences.Of( model );
+		if ( sequences.Get( FindAction( sequences, activity ) ) is not { } preferred ) return [];
+		var clips = model.AnimationClips();
+		return sequences.WithActivity( activity ).Where( s => s.Delta == preferred.Delta &&
+			s.ActivityModifiers.SequenceEqual( preferred.ActivityModifiers ) && clips.ContainsKey( s.Name ) ).ToArray();
 	}
 
 	internal static string FindAction( ModelSequences sequences, string activity ) =>
