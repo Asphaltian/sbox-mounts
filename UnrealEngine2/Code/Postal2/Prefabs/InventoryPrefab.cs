@@ -1,0 +1,69 @@
+using Sandbox;
+using Sandbox.Mounting;
+
+namespace UnrealEngine2.Postal2.Weapons;
+
+internal abstract record WeaponSetup
+{
+	public abstract Weapon Create( GameObject root, string mount );
+
+	protected static Weapon.SpeechLine LoadSpeech( string mount, string path )
+	{
+		var duration = ((Base.GameMount)Sandbox.Mounting.Directory.Get( mount )).ReadSampleDuration( path );
+		return new( $"mount://{mount}/sounds/{path}.vsnd", duration );
+	}
+}
+
+internal sealed class InventoryPrefab( string title, string mesh, string[] skins, string viewPath, Vector3 offset, string worldPath ) : ResourceLoader<GameMount>
+{
+	public EquipSounds EquipSounds { get; init; }
+	public string Icon { get; init; }
+	public int? MultiplayerPickupAmmo { get; init; }
+	public bool MagazineOnlyPickup { get; init; }
+	public int Slot { get; init; }
+	public bool CanDrop { get; init; } = true;
+	public bool CanDropMultiplayer { get; init; } = true;
+	public CatSilencer Silencer { get; init; }
+	public WeaponSetup Setup { get; init; }
+
+	protected override object Load()
+	{
+		var builder = new PrefabBuilder().WithName( Path ).WithMetadata( "Title", title ).WithMetadata( "Group", Host.Title );
+		string path = string.IsNullOrEmpty( mesh ) ? null : $"mount://{Host.Ident}/models/{mesh}.vmdl";
+		if ( path is not null ) builder.WithMetadata( "PreviewModel", path );
+		using ( builder.Scope() )
+		{
+			Game.ActiveScene.Enabled = false;
+			var root = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
+			var weapon = Setup?.Create( root, Host.Ident ) ?? root.AddComponent<InventoryWeapon>();
+			if ( weapon is CatWeapon catWeapon ) Silencer?.Apply( catWeapon, Host.Ident );
+			weapon.MultiplayerPickupAmmo = MultiplayerPickupAmmo;
+			weapon.MagazineOnlyPickup = MagazineOnlyPickup;
+			weapon.CanDrop = CanDrop;
+			weapon.CanDropMultiplayer = CanDropMultiplayer;
+			weapon.DisplayName = title;
+			EquipSounds.Apply( weapon, Host.Ident );
+			weapon.PreferredSlot = Slot;
+			if ( !string.IsNullOrEmpty( Icon ) ) weapon.DisplayIcon = Texture.Load( $"mount://{Host.Ident}/textures/{Icon}.vtex" );
+			weapon.UsableByNpcs = Setup is MeleeSetup or SelectFireSetup;
+			if ( worldPath is not null ) weapon.WorldModelPrefab = GameObject.GetPrefab( $"mount://{Host.Ident}/{worldPath}" );
+			if ( viewPath is not null )
+			{
+				weapon.ViewModelPrefab = GameObject.GetPrefab( $"mount://{Host.Ident}/{viewPath}" );
+				weapon.ViewOffset = offset;
+			}
+			if ( path is not null && Model.Load( path ) is { IsError: false } model )
+			{
+				var renderer = root.AddComponent<ModelRenderer>();
+				renderer.Model = model;
+				weapon.PickupRenderer = renderer;
+				Base.ModelSkins.Apply( renderer, Host.Ident, skins );
+				var collider = root.AddComponent<BoxCollider>();
+				collider.Center = model.Bounds.Center;
+				collider.Scale = model.Bounds.Size;
+				root.AddComponent<Rigidbody>();
+			}
+		}
+		return builder.Create();
+	}
+}

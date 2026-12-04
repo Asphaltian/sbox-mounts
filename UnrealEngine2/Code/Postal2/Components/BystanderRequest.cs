@@ -1,0 +1,55 @@
+using Sandbox;
+using Sandbox.Npcs;
+
+namespace UnrealEngine2.Postal2.Weapons;
+
+public abstract partial class BystanderRequest : RequestGesture
+{
+	[Property] public Vector3 FireOffset { get; set; }
+	[Property] public float Reach { get; set; }
+	[Property] public float AskRadius { get; set; }
+
+	[Property] public SpeechLine[] Replies { get; set; }
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	protected void PlayReply( int reply, BaseNpc npc )
+	{
+		if ( Application.IsDedicatedServer || !npc.IsValid() ) return;
+		if ( npc.Renderer.IsValid() ) npc.Renderer.SpeakSound( Replies[reply].LoadSound(), 1, 1, npc.GameObject );
+		else PlayAt( Replies[reply].LoadSound(), npc.EyePosition );
+	}
+
+	protected BaseNpc FindListener( Vector3 forward )
+	{
+		var ray = new Ray( AimRay.Position + Rotation.LookAt( forward ) * FireOffset, forward );
+		var hit = BulletTrace( ray, Reach, 0 ).Run();
+		var listener = hit.GameObject?.GetComponentInParent<BaseNpc>();
+		if ( !listener.IsValid() || listener.Health <= 0 )
+		{
+			listener = null;
+			float closest = AskRadius;
+			foreach ( var npc in Scene.GetAllComponents<BaseNpc>() )
+			{
+				float distance = npc.EyePosition.Distance( hit.EndPosition );
+				if ( distance >= closest || npc.Health <= 0 || npc.GameObject == Attacker ) continue;
+				if ( (npc.EyePosition - ray.Position).Normal.Dot( forward ) <= 0.2f || !CanSee( npc, ray.Position ) ) continue;
+				listener = npc;
+				closest = distance;
+			}
+		}
+		return listener;
+	}
+
+	protected bool PaysAttention( BaseNpc npc, Ray ray )
+	{
+		if ( !npc.IsValid() || npc.Health <= 0 || npc.GameObject == Attacker ) return false;
+		var delta = npc.EyePosition - ray.Position;
+		return delta.Length <= 600 * Units.InchesPerUnit && delta.Normal.Dot( ray.Forward ) > 0.5f && CanSee( npc, ray.Position );
+	}
+
+	bool CanSee( BaseNpc npc, Vector3 from )
+	{
+		return !Scene.Trace.Ray( from, npc.EyePosition ).IgnoreGameObjectHierarchy( Attacker )
+			.IgnoreGameObjectHierarchy( npc.GameObject ).WithoutTags( "trigger" ).Run().Hit;
+	}
+}
