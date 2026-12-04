@@ -91,7 +91,7 @@ public sealed partial class Left4Dead2
 		if ( weapon is L4d.Firearm gun && setup.Data is L4d.WeaponData data )
 		{
 			gun.MuzzleFlashParticle = data.FirstPersonFlash;
-			gun.ReloadInterruptDelay = 4f / 30f;
+			gun.ReloadInterruptDelay = 0.1f;
 		}
 	}
 

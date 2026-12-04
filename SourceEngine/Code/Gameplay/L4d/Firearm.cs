@@ -64,6 +64,7 @@ public class Firearm : BulletWeapon
 	TimeSince _sinceShot;
 	bool _emptyTube, _heldThroughChamber;
 	bool _queuedReloadShot;
+	TimeUntil _reloadClosing;
 	internal float ReloadInterruptDelay { get; set; }
 	[Property] public bool StowWhenEmpty { get; set; }
 
@@ -104,9 +105,17 @@ public class Firearm : BulletWeapon
 
 	protected override void OnReloadStarted()
 	{
+		_reloadClosing = 0;
 		_emptyTube = Clip1 == 0 && Setup.EmptyTubeReadyTime > 0;
 		_heldThroughChamber = false;
 		base.OnReloadStarted();
+	}
+
+	protected override void OnReloadFinished()
+	{
+		base.OnReloadFinished();
+		if ( ReloadInterruptDelay > 0 && IncrementalReloading && !_emptyTube )
+			_reloadClosing = ReloadFinishDuration;
 	}
 
 	protected override void OnReloadCancelled()
@@ -124,6 +133,14 @@ public class Firearm : BulletWeapon
 	protected override bool WantsPrimaryAttack()
 	{
 		_heldThroughChamber &= Input.Down( "attack1" );
+		if ( _reloadClosing > 0 && base.WantsPrimaryAttack() )
+		{
+			// The last shell is credited before the closing animation can be interrupted.
+			_reloadClosing = 0;
+			_queuedReloadShot = true;
+			DelayPrimaryFire( ReloadInterruptDelay );
+			return false;
+		}
 		return _queuedReloadShot || _heldThroughChamber || base.WantsPrimaryAttack();
 	}
 
@@ -166,6 +183,7 @@ public class Firearm : BulletWeapon
 
 	protected override void OnHolstered()
 	{
+		_reloadClosing = 0;
 		if ( _sightPose > 0 ) Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
 		_sightPose = 0;
 		_queuedReloadShot = false;

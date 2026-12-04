@@ -245,9 +245,9 @@ sealed class WeaponSetup
 				&& ModelSequences.Of( model ).Get( clips.Reload )?.Events.FirstOrDefault( e => e.Id == AnimEvents.WeaponReload ) is { } eject )
 				bullet.CylinderEjection = (eject.Cycle * reload, definition.MountName);
 			var secondary = Duration( clips.SecondaryFire );
+			if ( clips.ReloadEnd is not null ) bullet.ReloadFinishDuration = ReloadDuration( clips.ReloadEnd );
 			if ( bullet.Secondary == Weapon.SecondaryFires.DoubleShot && secondary > 0 )
 			{
-				bullet.ReloadFinishDuration = ReloadDuration( clips.ReloadEnd );
 				bullet.AlternatePumpDelay = secondary;
 				bullet.PumpDuration = Duration( clips.Pump );
 			}
