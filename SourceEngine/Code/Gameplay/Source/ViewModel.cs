@@ -480,7 +480,7 @@ public class ViewModel : BaseWeaponModel
 			lifetime: 20, bounce: null, casing: false, viewModelLayer: true );
 	}
 
-	void Play( string name, bool redraw = false, bool restart = true, bool blend = false, string finishEvent = null )
+	void Play( string name, bool redraw = false, bool restart = true, bool blend = false, string finishEvent = null, bool continueAction = false )
 	{
 		// The checks go by the clip's standing name; only the clip played is its crouch variant.
 		var played = Stance( name );
@@ -503,7 +503,7 @@ public class ViewModel : BaseWeaponModel
 		if ( name == _sprintClip && SprintCycleTime > 0 && Renderer.Model.AnimationClips().TryGetValue( played, out var sprint ) )
 			rate = sprint.Duration / SprintCycleTime;
 		if ( name == ReloadStages.End && ReloadPlaybackRate > 0 ) rate = ReloadPlaybackRate;
-		_animation.Play( played, rate * ((_weapon as Weapon)?.ThrowClipRate( name ) ?? 1), restart, blend, finishEvent );
+		_animation.Play( played, rate * ((_weapon as Weapon)?.ThrowClipRate( name ) ?? 1), restart, blend, finishEvent, continueAction );
 		if ( name == _clips.Pump ) Sounds.PlayWeaponSound( weapon, "special1" );
 		_pending = null;
 	}
@@ -891,7 +891,7 @@ public class ViewModel : BaseWeaponModel
 		if ( (InsertEndsWithAmmo || _weapon is BulletWeapon { AutomaticPump: false })
 			&& (_weapon.Clip1 >= _weapon.PrimaryClipSize || _weapon.Ammo1 == 0) ) return;
 		var insert = ReloadStages.Insert ?? ReloadStages.Start;
-		Play( insert );
+		Play( insert, continueAction: Current == ReloadStages.Start || Current == ReloadStages.Insert );
 		PlayReloadSound( insert );
 	}
 

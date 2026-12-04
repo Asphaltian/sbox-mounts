@@ -66,6 +66,7 @@ public sealed class AnimationPlayer : IDisposable
 		public readonly float Time => Offset + RateChanged * Rate;
 		public SourceModelSequenceData Action;
 		public float Duration;
+		public bool ContinueAction;
 	}
 
 	sealed class Overlay
@@ -872,7 +873,7 @@ public sealed class AnimationPlayer : IDisposable
 		return true;
 	}
 
-	public void Play( string name, float rate = 1, bool restart = false, bool blend = false, string finishEvent = null )
+	public void Play( string name, float rate = 1, bool restart = false, bool blend = false, string finishEvent = null, bool continueAction = false )
 	{
 		if ( _model?.AnimationClips().ContainsKey( name ?? "" ) != true ) return;
 		if ( Current != name || restart )
@@ -905,7 +906,7 @@ public sealed class AnimationPlayer : IDisposable
 			_eventTime = -0.0001f;
 			_slot = ((_interruptSlot < 0 ? _slot : _interruptSlot) + 1) % SlotNames.Length;
 			_interruptSlot = -1;
-			_slots[_slot] = new() { Clip = played, Action = action, Duration = ClipDuration( played ), RateChanged = 0 };
+			_slots[_slot] = new() { Clip = played, Action = action, ContinueAction = continueAction && previous is not null, Duration = ClipDuration( played ), RateChanged = 0 };
 		}
 		rate = Math.Clamp( rate, 0.01f, 4 );
 		ref var slot = ref _slots[_slot];
@@ -947,7 +948,7 @@ public sealed class AnimationPlayer : IDisposable
 			parameters.TrySet( ActionCycleNames[i], layer.Looping ? cycle % 1 : cycle.Clamp( 0, 1 ) );
 			if ( layer.Snap ) continue;
 			var weight = 1f;
-			if ( layer.FadeIn > 0 ) weight = MathF.Min( weight, time / layer.FadeIn );
+			if ( !slot.ContinueAction && layer.FadeIn > 0 ) weight = MathF.Min( weight, time / layer.FadeIn );
 			if ( !layer.Looping && layer.FadeOut > 0 ) weight = MathF.Min( weight, (slot.Duration - time) / layer.FadeOut );
 			parameters.TrySet( IdleWeightNames[i], i == _interruptSlot ? 0f : 1 - weight.Clamp( 0, 1 ) );
 		}
