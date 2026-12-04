@@ -462,7 +462,7 @@ public partial class ProjectileWeapon : Weapon
 		}
 		else
 		{
-			var projectile = Projectile.Launch( this, attacker, Kind, origin, velocity, damage, radius, ProjectileModel );
+			var projectile = SpawnProjectile( attacker, origin, velocity, damage, radius );
 			if ( projectile is Bgt.Rocket guided && this is Bgt.RocketLauncher launcher && launcher.CanTrack( target, new Ray( eye, forward ) ) )
 				guided.Target = target;
 			else if ( projectile is Hl2.Rocket rocket )
@@ -480,6 +480,9 @@ public partial class ProjectileWeapon : Weapon
 			if ( Active ) _ = RetireFrag( Inventory );
 		}
 	}
+
+	protected virtual Projectile SpawnProjectile( GameObject attacker, Vector3 origin, Vector3 velocity, float damage, float radius ) =>
+		Projectile.Launch( this, attacker, Kind, origin, velocity, damage, radius, ProjectileModel );
 
 	bool HasClearLaunch( Vector3 eye, Vector3 forward ) => !Scene.Trace.Ray( eye, eye + forward * 128 )
 		.IgnoreGameObjectHierarchy( AimIgnoreRoot ).WithoutTags( "projectile", "trigger" ).UseHitboxes().Run().Hit;

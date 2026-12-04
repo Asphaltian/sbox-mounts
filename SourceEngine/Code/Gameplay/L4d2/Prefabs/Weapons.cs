@@ -30,6 +30,7 @@ internal static class Weapons
 			"pumpshotgun" or "shotgun_chrome" => Gun<L4d.Firearm>( WeaponBucket.ShotgunOrPrecision, "shotgun" ),
 			"grenade_launcher" => Set<ProjectileWeapon>( WeaponBucket.Primary, "rifle", w => w.Kind = Projectile.Kinds.ContactGrenade ),
 			"pipe_bomb" => Grenade<L4d.PipeBomb>( Projectile.Kinds.L4dPipeBomb ),
+			"vomitjar" => Grenade<BileJar>( Projectile.Kinds.Custom ),
 			"molotov" => Grenade<L4d.Molotov>( Projectile.Kinds.L4dMolotov ),
 			"gascan" or "propanetank" or "oxygentank" or "fireworkcrate" => Supply<L4d.CarriedProp>(),
 			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
@@ -43,7 +44,7 @@ internal static class Weapons
 				w.AttackDamageTags = [DamageTags.Melee, "slash"];
 				w.SwingDelay = w.MissSwingDelay = 0.1f;
 			}, view => ((WeaponViewModel)view).MeleeActivities = ["ACT_VM_SWINGHIT"] ),
-			"vomitjar" or "defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
+			"defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
 				or "ammo_pack" => Supply<Equipment>(),
 			_ => []
 		};
@@ -55,6 +56,7 @@ internal static class Weapons
 			Set<T>( WeaponBucket.Explosive, "throwable", w =>
 			{
 				w.Kind = kind;
+				w.ProjectileModel = data.WorldModel;
 				w.UsesClips = false;
 				w.StartingAmmo = 1;
 				if ( kind == Projectile.Kinds.L4dPipeBomb ) w.ExplosionRadius = 400;

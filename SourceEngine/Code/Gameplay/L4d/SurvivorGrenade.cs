@@ -11,7 +11,7 @@ public abstract class SurvivorGrenade : ProjectileWeapon
 	GameObject _particle, _extra;
 	SoundHandle _loop;
 
-	protected abstract (string Attachment, string Particle, string Extra, string Loop) HeldEffects( bool firstPerson );
+	protected virtual (string Attachment, string Particle, string Extra, string Loop) HeldEffects( bool firstPerson ) => default;
 
 	protected override void OnUpdate()
 	{
@@ -23,6 +23,11 @@ public abstract class SurvivorGrenade : ProjectileWeapon
 		if ( !model.IsValid() || !model.Renderer.IsValid() ) return;
 		var view = model as ViewModel;
 		var effects = HeldEffects( view.IsValid() );
+		if ( effects.Attachment is null )
+		{
+			_heldModel = model;
+			return;
+		}
 		if ( model.Renderer.GetAttachmentObject( effects.Attachment ) is not { } anchor ) return;
 		if ( view.IsValid() ) anchor = view.EffectAnchor( anchor );
 		_heldModel = model;
