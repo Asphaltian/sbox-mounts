@@ -192,7 +192,8 @@ sealed class WeaponSetup
 		var clips = WeaponClips.Resolve( model, names, weapon is Weapon { UsesDeployedClips: true } deployed ? deployed.DeployedActivitySuffix : null );
 		float Duration( string clip ) => WeaponClips.Duration( model, clip );
 		EmptyTubeReadyTime = Duration( clips.EmptyTubeReady );
-		var draw = Duration( clips.Draw );
+		// A layered draw can finish before its full-body sequence (for example, the MP5).
+		var draw = Duration( names.ActionVariants( ModelSequences.Of( model ), model.AnimationClips(), clips.Draw ) is [var layerDraw] ? layerDraw.Name : clips.Draw );
 		if ( mount is SourceGameMount { UseDrawSequenceDuration: true } && weapon.DeployTime > 0 && draw > 0 && names.DrawPlaybackRate > 0 )
 			weapon.DeployTime = draw / names.DrawPlaybackRate;
 		if ( weapon is ProjectileWeapon projectile && clips.Throws )

@@ -135,6 +135,12 @@ public class ViewModel : BaseWeaponModel
 
 	internal virtual bool UsesAdditiveActions => false;
 	protected virtual string ActionLayerActivity( string activity ) => null;
+
+	internal SourceModelSequenceData[] ActionVariants( ModelSequences lookup, ModelClips clips, string name )
+	{
+		if ( lookup.Get( name )?.Activity is not { } activity || ActionLayerActivity( activity ) is not { } layer ) return [];
+		return lookup.WithActivity( layer ).Where( sequence => clips.ContainsKey( sequence.Name ) ).ToArray();
+	}
 	protected virtual IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences ) => [];
 	protected virtual string IdleInteraction( string current, bool idle, float elapsed ) => null;
 	protected virtual bool UsesIdleGrid( SourceModelSequenceData idle ) => false;
@@ -220,11 +226,8 @@ public class ViewModel : BaseWeaponModel
 		foreach ( var (name, _) in _choices )
 			if ( lookup.Get( name ) is { Delta: true } shot && (UsesAdditiveActions && name != _clips.Idle || name == _clips.LastShot || name == _clips.LastShotLeft || name == _clips.SingleRoundIdle) )
 				_animation.ActionLayers[name] = [shot];
-			else if ( lookup.Get( name )?.Activity is { } activity && ActionLayerActivity( activity ) is { } layer )
-			{
-				var variants = lookup.WithActivity( layer ).Where( s => clips.ContainsKey( s.Name ) ).ToArray();
-				if ( variants.Length > 0 ) _animation.ActionLayers[name] = variants;
-			}
+			else if ( ActionVariants( lookup, clips, name ) is { Length: > 0 } variants )
+				_animation.ActionLayers[name] = variants;
 		_animation.ActionBase = _clips.Idle;
 		_animation.EventFired += OnSequenceEvent;
 		Renderer.RenderOptions.Overlay = true;
