@@ -54,6 +54,7 @@ internal sealed partial class SourceMaterialBuilder
 		proxyProgram?.ResetInstructions();
 		var material = shaderName switch
 		{
+			"black" => CreateBlack( resourceName ),
 			"eyes" or "eyerefract" => CreateEye( shaderName == "eyerefract", parameters, resourceName ),
 			"unlittwotexture" => CreateTwoTexture( parameters, transforms, animation, resourceName ),
 			"modulate" => CreateModulate( parameters, transforms, alpha, animation, resourceName ),
@@ -103,6 +104,13 @@ internal sealed partial class SourceMaterialBuilder
 		material.SetFeature( "F_RENDER_BACKFACES", 1 );
 		LoadSurfaceTexture( parameters.String( "$basetexture" ), 0, null ).Bind( material, "g_tColor" );
 		material.Set( "g_tEdge", Texture.White );
+		return material;
+	}
+
+	private Material CreateBlack( string resourceName )
+	{
+		var material = CreateShaderMaterial( "shaders/source1/unlitgeneric.shader", resourceName );
+		material.Set( "g_tColor", Texture.Black );
 		return material;
 	}
 
