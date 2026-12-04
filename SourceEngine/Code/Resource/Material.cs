@@ -54,6 +54,7 @@ internal sealed partial class SourceMaterialBuilder
 		proxyProgram?.ResetInstructions();
 		var material = shaderName switch
 		{
+			"particlesphere" => CreateParticleSphere( resourceName ),
 			"black" => CreateBlack( resourceName ),
 			"eyes" or "eyerefract" => CreateEye( shaderName == "eyerefract", parameters, resourceName ),
 			"unlittwotexture" => CreateTwoTexture( parameters, transforms, animation, resourceName ),
@@ -86,6 +87,17 @@ internal sealed partial class SourceMaterialBuilder
 		material.Set( "g_bFogEnabled", !screenOverlay && !parameters.Boolean( "$nofog" ) );
 		material.Attributes.Set( "PhysicsSurfaceProperties", Host.GetSurfaceBindingName( parameters.String( "$surfaceprop", "default" ), FullPath ) );
 		UpdateProbeUsage( material );
+		return material;
+	}
+
+	private Material CreateParticleSphere( string name )
+	{
+		var material = CreateShaderMaterial( "shaders/source1/particlesphere.shader", name, translucent: true );
+		material.SetFeature( "F_TRANSLUCENT", 1 );
+		var bump = parameters.String( "$bumpmap", "models/shadertest/shader1_normal" );
+		LoadSurfaceTexture( bump ).Bind( material, "g_tBillow" );
+		material.Set( "g_vSphereLightPosition", parameters.Vector( "$light_position", Vector3.Zero ) );
+		material.Set( "g_vSphereLightColor", parameters.Vector( "$light_color", Vector3.One ) );
 		return material;
 	}
 
