@@ -5,7 +5,6 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 	// Sandbox binds ToolMenu to the same middle mouse button as the survivor's zoom action.
 	[Property, InputAction] public string ZoomButton { get; set; } = "ToolMenu";
 	[Property] public float ScopedFov { get; set; } = 30;
-	float _sightPose;
 	float _fromFov = 90;
 	TimeSince _zoomChanged;
 	Texture _lens;
@@ -35,20 +34,6 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 		_fromFov = ScopeFov;
 		_zoomChanged = 0;
 		base.SetZoom( level );
-	}
-
-	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
-	{
-		base.UpdateBodyAnimations( body );
-		_sightPose = _sightPose.Approach( IsZoomed ? 1 : 0, Time.Delta / (IsZoomed ? 0.3f : 0.1f) );
-		body.Animation.Parameters.TrySet( "holdtype_pose", _sightPose );
-	}
-
-	protected override void OnHolstered()
-	{
-		_sightPose = 0;
-		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
-		base.OnHolstered();
 	}
 
 	protected override void ModifyCamera( CameraComponent camera, ref CameraView view )

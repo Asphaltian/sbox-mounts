@@ -133,8 +133,20 @@ public class Firearm : BulletWeapon
 		DelayPrimaryFire( ReloadInterruptDelay );
 	}
 
+	float _sightPose;
+
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		if ( !IsZoomed && _sightPose == 0 ) return;
+		_sightPose = _sightPose.Approach( IsZoomed ? 1 : 0, Time.Delta / (IsZoomed ? 0.3f : 0.1f) );
+		body.Animation.Parameters.TrySet( "holdtype_pose", _sightPose );
+	}
+
 	protected override void OnHolstered()
 	{
+		if ( _sightPose > 0 ) Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
+		_sightPose = 0;
 		_queuedReloadShot = false;
 		base.OnHolstered();
 	}

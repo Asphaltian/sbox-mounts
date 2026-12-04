@@ -21,7 +21,8 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 
 	protected override Graph Build( string hold ) => Build( Host, hold, "survivor_namvet" );
 
-	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null, string useActivity = null )
+	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null,
+		string useActivity = null, string idleFamily = null, string alternateFamily = null )
 	{
 		var donor = Model.Load( $"mount://{mount.Ident}/models/survivors/{survivor}.mdl.vmdl" );
 		var sequences = ModelSequences.Of( donor );
@@ -42,18 +43,15 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 		var attack = sequences.FindGesture( attackActivity ) ?? sequences.FindActivity( attackActivity );
 		var reload = Activity( "RELOAD", load ) ?? sequences.FindGesture( $"ACT_RELOAD_{load}" );
 		var shove = hold switch { "gascan" => "ACT_MELEE_SWEEP_GASCAN", "o2" => "ACT_MELEE_SWEEP_O2", _ => "ACT_MELEE_SHOVE_RIFLE_IDLE" };
-		return HumanHoldGraph.Build( donor, Activity( "IDLE", family ), Activity( "CROUCHIDLE", family ),
+		idleFamily ??= family;
+		alternateFamily ??= hold switch { "sniper" => "SNIPER_ZOOMED", "gren" => "GREN_PULL_BACK", _ => null };
+		return HumanHoldGraph.Build( donor, Activity( "IDLE", idleFamily ), Activity( "CROUCHIDLE", idleFamily ),
 			attack, reload, useActivity is null && hold is not ("gren" or "gascan" or "o2" or "firstaidkit"),
 			"ValveBiped.weapon_bone", source: mount.BuiltAnimations( donor.ResourcePath ), parentPitch: true,
 			actions: hold == "firstaidkit" ? [
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
 				new( FirstAidKit.HealFriend, FirstAidKit.Duration, Activity( "TERROR", "HEAL_FRIEND" ), Activity( "TERROR_CROUCH", "HEAL_FRIEND" ) )
-			] : null, alternateHold: hold switch
-			{
-				"sniper" => (Activity( "IDLE", "SNIPER_ZOOMED" ), Activity( "CROUCHIDLE", "SNIPER_ZOOMED" )),
-				"gren" => (Activity( "IDLE", "GREN_PULL_BACK" ), Activity( "CROUCHIDLE", "GREN_PULL_BACK" )),
-				_ => null
-			},
+			] : null, alternateHold: alternateFamily is null ? null : (Activity( "IDLE", alternateFamily ), Activity( "CROUCHIDLE", alternateFamily )),
 			alternateAttack: (sequences.FindActivity( shove ), hold is "gascan" or "o2" ? null : Activity( "MELEE", "SHOVE_RIFLE_RUN" )), leftHandWeapon: hold == "elites", reloadEvents: (builder, name) => reloadEvents?.Invoke( builder, sequences.Get( name ) ) );
 	}
 }
