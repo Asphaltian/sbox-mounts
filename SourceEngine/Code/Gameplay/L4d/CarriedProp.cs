@@ -37,7 +37,7 @@ public sealed class CarriedProp : CarriedItem, Component.IDamageable
 		{
 			var floor = Scene.Trace.Ray( origin, origin + Vector3.Down * 128 ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
 			if ( floor.Hit && floor.Normal.z > 0.5f && !SourceWaterMap.IsUnderwater( Scene, floor.EndPosition + Vector3.Up ) )
-				Inferno.Ignite( floor.EndPosition + Vector3.Up, _attacker );
+				Inferno.Ignite( floor.EndPosition + Vector3.Up, _attacker, MountContent.OfWeapon( this ) );
 		}
 		else
 		{
@@ -46,7 +46,7 @@ public sealed class CarriedProp : CarriedItem, Component.IDamageable
 			var radius = data.ExplosionRadius > 0 ? data.ExplosionRadius : 400;
 			Hl2.NpcBlast.RadiusDamage( Scene, origin, radius, damage, _attacker, [DamageTags.Explosion], GameObject, pushProps: true );
 			ExplosionEffect.Shake( origin, 50, 750 );
-			Projectile.ExplosionEffects( origin, "l4d", SourceWaterMap.ExplosionDepth( Scene, origin ) ?? -1,
+			Projectile.ExplosionEffects( origin, MountContent.OfWeapon( this ), SourceWaterMap.ExplosionDepth( Scene, origin ) ?? -1,
 				damage, "weapon_pipebomb", Rotation.Identity, "PropaneTank.Burst" );
 		}
 		GameObject.Destroy();
@@ -55,6 +55,6 @@ public sealed class CarriedProp : CarriedItem, Component.IDamageable
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	void PlaySound( string name )
 	{
-		if ( !Application.IsDedicatedServer && Sounds.Sound( name, "l4d" ) is { } sound ) GameObject.PlaySound( sound );
+		if ( !Application.IsDedicatedServer && Sounds.Sound( name, MountContent.OfWeapon( this ) ) is { } sound ) GameObject.PlaySound( sound );
 	}
 }
