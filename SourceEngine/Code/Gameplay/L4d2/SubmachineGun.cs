@@ -4,12 +4,29 @@ namespace Source1.L4d2;
 
 public sealed class SubmachineGun : MagazineFirearm, Component.IPressable
 {
+	protected override void Think()
+	{
+		base.Think();
+		if ( IsActive && Owner.IsValid() && Setup.Data is WeaponData data )
+			AccumulateSpread( data, 0 );
+	}
+
+	private protected override float MovementSpread( L4d.WeaponData data )
+	{
+		if ( !Owner.IsOnGround ) return data.Moving;
+
+		// Retail scales ground speed by stance before interpolating toward maximum movement spread.
+		var speed = Math.Min( Owner.Velocity.Length / 220f, 1f );
+		var stance = Owner.IsDucking ? data.Crouching : data.Standing;
+		return float.Lerp( stance, data.Moving, speed * (Owner.IsDucking ? 0.5f : 0.75f) );
+	}
+
 	protected override float RecoverSpread( float minimum, float previous, float decay, float elapsed )
 	{
 		// Retail removes this fraction of the excess spread each 30 Hz simulation tick.
 		const float tickRate = 30f;
 		var retained = Math.Clamp( 1f - decay / tickRate, 0f, 1f );
-		return minimum + Math.Max( 0f, previous - minimum ) * MathF.Pow( retained, elapsed * tickRate );
+		return previous <= 0 ? minimum : minimum + (previous - minimum) * MathF.Pow( retained, Math.Max( 0, elapsed ) * tickRate );
 	}
 
 	protected override Vector2 SpreadConeForVolley( Vector2 spread ) =>

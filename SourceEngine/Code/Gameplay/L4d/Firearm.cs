@@ -166,11 +166,21 @@ public class Firearm : BulletWeapon
 		get
 		{
 			if ( Setup.Data is not WeaponData data || !Owner.IsValid() ) return base.CurrentSpread;
-			var stance = !Owner.IsOnGround ? data.Airborne : Owner.IsDucking ? data.Crouching : data.Standing;
-			var speed = Math.Clamp( Owner.Velocity.WithZ( 0 ).Length / Math.Max( 1, data.MaxSpeed ), 0, 1 );
-			var minimum = Math.Max( stance, speed * data.Moving );
-			return Vector2.One * RecoverSpread( minimum, _lastSpread, data.Decay, _sinceShot ) + data.PelletScatter;
+			return Vector2.One * RecoverSpread( MovementSpread( data ), _lastSpread, data.Decay, _sinceShot ) + data.PelletScatter;
 		}
+	}
+
+	private protected virtual float MovementSpread( WeaponData data )
+	{
+		var stance = !Owner.IsOnGround ? data.Airborne : Owner.IsDucking ? data.Crouching : data.Standing;
+		var speed = Math.Clamp( Owner.Velocity.WithZ( 0 ).Length / Math.Max( 1, data.MaxSpeed ), 0, 1 );
+		return Math.Max( stance, speed * data.Moving );
+	}
+
+	private protected void AccumulateSpread( WeaponData data, float increase )
+	{
+		_lastSpread = Math.Min( data.MaxSpread, CurrentSpread.x - data.PelletScatter.x + increase );
+		_sinceShot = 0;
 	}
 
 	protected virtual float RecoverSpread( float minimum, float previous, float decay, float elapsed ) =>
@@ -185,8 +195,7 @@ public class Firearm : BulletWeapon
 		var cone = base.PrepareVolley();
 		if ( Setup.Data is WeaponData data )
 		{
-			_lastSpread = Math.Min( data.MaxSpread, CurrentSpread.x - data.PelletScatter.x + data.PerShot );
-			_sinceShot = 0;
+			AccumulateSpread( data, data.PerShot );
 			PunchPitch = new( -data.VerticalPunch, -data.VerticalPunch );
 		}
 		return cone;
