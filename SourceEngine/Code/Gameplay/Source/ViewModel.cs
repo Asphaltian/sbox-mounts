@@ -136,7 +136,7 @@ public class ViewModel : BaseWeaponModel
 	internal virtual bool UsesAdditiveActions => false;
 	protected virtual string ActionLayerActivity( string activity ) => null;
 
-	internal SourceModelSequenceData[] ActionVariants( ModelSequences lookup, ModelClips clips, string name )
+	internal virtual SourceModelSequenceData[] ActionVariants( ModelSequences lookup, ModelClips clips, string name )
 	{
 		if ( lookup.Get( name )?.Activity is not { } activity || ActionLayerActivity( activity ) is not { } layer ) return [];
 		return lookup.WithActivity( layer ).Where( sequence => clips.ContainsKey( sequence.Name ) ).ToArray();

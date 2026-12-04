@@ -13,7 +13,7 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 		foreach ( var clip in base.InteractionClips( sequences ) ) yield return clip;
 		var shoveActivity = "ACT_VM_MELEE" + ActivitySuffix;
 		_shove = UsesAdditiveActions ? Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" )
-			: sequences.FindActivity( shoveActivity ) ?? sequences.FindGesture( ActionLayer( shoveActivity ) );
+			: Melee.FindAction( sequences, shoveActivity ) ?? sequences.FindGesture( ActionLayer( shoveActivity ) );
 		yield return (_shove, false);
 		if ( !UsesAdditiveActions ) yield break;
 		foreach ( var activity in MeleeActivities.Distinct() )
@@ -32,8 +32,10 @@ public sealed class WeaponViewModel : L4d.WeaponViewModel
 		else base.OnAttack( hitPoint, origin );
 	}
 
-	protected override string ActionLayerActivity( string activity ) =>
-		activity == "ACT_VM_MELEE_LAYER" ? activity : ActionLayer( activity );
+	internal override SourceModelSequenceData[] ActionVariants( ModelSequences lookup, ModelClips clips, string name ) =>
+		name == _shove && lookup.Get( name ) is { Delta: true } shove ? [shove] : base.ActionVariants( lookup, clips, name );
+
+	protected override string ActionLayerActivity( string activity ) => ActionLayer( activity );
 
 	internal static string ActionLayer( string activity )
 	{
