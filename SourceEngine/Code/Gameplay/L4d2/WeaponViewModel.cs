@@ -2,6 +2,32 @@ namespace Source1.L4d2;
 
 public sealed class WeaponViewModel : L4d.WeaponViewModel
 {
+	[Property] public string[] MeleeActivities { get; set; }
+	string[] _swings = [];
+	int _nextSwing;
+
+	protected override IEnumerable<(string Name, bool Loop)> InteractionClips( ModelSequences sequences )
+	{
+		foreach ( var clip in base.InteractionClips( sequences ) ) yield return clip;
+		if ( MeleeActivities is not { Length: > 0 } ) yield break;
+		_swings = MeleeActivities.Select( activity => Melee.FindAction( sequences, activity ) ).Where( name => name is not null ).ToArray();
+		yield return (Melee.FindAction( sequences, "ACT_VM_SECONDARYATTACK" ), false);
+		_nextSwing = 0;
+		foreach ( var name in _swings ) yield return (name, false);
+	}
+
+	public override void OnAttack( Vector3? hitPoint = null, Vector3? origin = null )
+	{
+		if ( _swings.Length == 0 )
+		{
+			base.OnAttack( hitPoint, origin );
+			return;
+		}
+
+		PlayMeleeSwing( _swings[_nextSwing] );
+		_nextSwing = (_nextSwing + 1) % _swings.Length;
+	}
+
 	protected override string ActionLayerActivity( string activity ) => ActionLayer( activity );
 
 	internal static string ActionLayer( string activity )

@@ -101,7 +101,8 @@ public sealed class SurvivorShove : Component
 	void PlaySwing( Weapon weapon )
 	{
 		if ( weapon.WeaponModel is ViewModel view && view.Renderer?.Model is { } model
-			&& ModelSequences.Of( model ).FindActivity( "ACT_VM_MELEE" + view.ActivitySuffix ) is { } clip )
+			&& (weapon is L4d2.Melee ? L4d2.Melee.FindAction( ModelSequences.Of( model ), "ACT_VM_SECONDARYATTACK" )
+				: ModelSequences.Of( model ).FindActivity( "ACT_VM_MELEE" + view.ActivitySuffix )) is { } clip )
 		{
 			if ( view is not L4d2.WeaponViewModel || !view.TryInterruptReload( clip ) ) view.OnThrow( clip );
 		}

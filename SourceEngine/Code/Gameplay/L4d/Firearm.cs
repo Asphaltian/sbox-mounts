@@ -4,6 +4,7 @@ namespace Source1.L4d;
 
 internal sealed class WeaponData : SourceModelWeaponData
 {
+	public string[] MeleeActivities { get; init; }
 	public string CasingEffect { get; init; }
 	public string FirstPersonFlash { get; init; }
 	public float Standing { get; }

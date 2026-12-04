@@ -44,6 +44,8 @@ public sealed partial class Left4Dead2
 	internal override SourceModelWeaponData CreateWeaponData( VmtParameters script, VmtNode root ) =>
 		new L4d.WeaponData( script, root.GetBlock( "CharacterViewmodelAddon" )?.Values, "Coach" )
 		{
+			MeleeActivities = root.GetBlock( "primaryattacks" )?.Children
+				.Select( attack => attack.Values.GetValueOrDefault( "activity" ) ).Where( activity => !string.IsNullOrEmpty( activity ) ).ToArray(),
 			CasingEffect = script.String( "EjectBrassEffect" ),
 			FirstPersonFlash = script.String( "MuzzleFlashEffect_1stPerson" ),
 			WorldMuzzleParticle = script.String( "MuzzleFlashEffect_3rdPerson" )
