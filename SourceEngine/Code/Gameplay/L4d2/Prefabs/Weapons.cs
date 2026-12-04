@@ -78,6 +78,8 @@ internal static class Weapons
 			{
 				w.TracerFrequency = 1;
 				w.PrimaryAutomatic = automatic;
+				if ( w is L4d.HuntingRifle sniper && name is ("sniper_awp" or "sniper_scout") )
+					sniper.ScopedFov = 40;
 				if ( name == "rifle_desert" && data.CycleTime is { } interval )
 				{
 					// Retail repeats three-shot bursts every eleven 30 Hz simulation ticks.

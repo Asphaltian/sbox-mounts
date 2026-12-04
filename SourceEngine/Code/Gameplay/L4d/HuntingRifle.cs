@@ -4,7 +4,7 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 {
 	// Sandbox binds ToolMenu to the same middle mouse button as the survivor's zoom action.
 	[Property, InputAction] public string ZoomButton { get; set; } = "ToolMenu";
-	const float ScopedFov = 30;
+	[Property] public float ScopedFov { get; set; } = 30;
 	float _sightPose;
 	float _fromFov = 90;
 	TimeSince _zoomChanged;
@@ -26,7 +26,7 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 		base.Think();
 		if ( !HasOwner || IsDeploying || IsReloading || !Input.Pressed( ZoomButton ) ) return;
 		SetZoom( IsZoomed ? 0 : 1 );
-		if ( Sounds.Sound( "Default.Zoom", MountContent.OfWeapon( this ) ) is { } sound ) GameObject.PlaySound( sound );
+		Sounds.PlayWeaponSound( this, "special3" );
 	}
 
 	protected override void SetZoom( int level )
@@ -78,7 +78,7 @@ public sealed class HuntingRifle : Firearm, PlayerController.IEvents
 	{
 		base.DrawHud( painter, crosshair );
 		if ( !ShowScope || !Scene.Camera.IsValid() ) return;
-		_lens ??= Texture.Load( "mount://l4d/materials/vgui/hud/scope_sniper_ul.vtf.vtex" );
+		_lens ??= Texture.Load( $"mount://{MountContent.OfWeapon( this )}/materials/vgui/hud/scope_sniper_ul.vtf.vtex" );
 		if ( !_lens.IsValid() ) return;
 
 		var size = Scene.Camera.ScreenRect.Size;
