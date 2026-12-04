@@ -81,7 +81,7 @@ internal static class Weapons
 				w.RecoilPitch = w.RecoilYaw = Vector2.Zero;
 				w.TracerFrequency = 1;
 				w.PrimaryAutomatic = automatic;
-				w.StowWhenEmpty = w is MagazineFirearm or L4d.HuntingRifle;
+				w.StowWhenEmpty = bucket is WeaponBucket.Primary or WeaponBucket.ShotgunOrPrecision;
 				if ( w is L4d.HuntingRifle sniper && name is ("sniper_awp" or "sniper_scout") )
 					sniper.ScopedFov = 40;
 				if ( name == "rifle_desert" && data.CycleTime is { } interval )
