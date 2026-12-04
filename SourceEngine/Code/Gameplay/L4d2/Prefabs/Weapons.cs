@@ -32,11 +32,12 @@ internal static class Weapons
 			"pipe_bomb" => Grenade<L4d.PipeBomb>( Projectile.Kinds.L4dPipeBomb ),
 			"molotov" => Grenade<L4d.Molotov>( Projectile.Kinds.L4dMolotov ),
 			"gascan" or "propanetank" or "oxygentank" or "fireworkcrate" => Supply<L4d.CarriedProp>(),
+			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
 			"first_aid_kit" => Supply<L4d.FirstAidKit>(),
 			"pain_pills" => Supply<L4d.PainPills>(),
 			"chainsaw" => Set<MeleeWeapon>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded ),
 			"vomitjar" or "adrenaline" or "defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
-				or "ammo_pack" or "gnome" or "cola_bottles" => Supply<Equipment>(),
+				or "ammo_pack" => Supply<Equipment>(),
 			_ => []
 		};
 
