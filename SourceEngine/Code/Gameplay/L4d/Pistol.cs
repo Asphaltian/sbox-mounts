@@ -62,7 +62,16 @@ public class Pistol : Firearm
 		? FiringLeft == clips.PrimaryFiresRight ? clips.SecondaryFire : clips.Fire
 		: base.SelectAttackClip( clips );
 
-	internal override string TracerAttachment => HasPair && FiringLeft ? "muzzle_flash2" : null;
+	internal override string ViewMuzzleAttachment
+	{
+		get
+		{
+			if ( !HasPair ) return base.ViewMuzzleAttachment;
+			var port = WorldMuzzleAttachment;
+			if ( Setup.ViewModel?.Attachments.Get( port ) is not null ) return port;
+			return FiringLeft ? "muzzle_flash2" : null;
+		}
+	}
 
 	bool FiringLeft => IsProxy ? (Clip1 & 1) == 0 : _localShotLeft;
 	internal override string WorldMuzzleAttachment => HasPair ? FiringLeft ? "muzzle_flash_l" : "muzzle_flash_r" : base.WorldMuzzleAttachment;

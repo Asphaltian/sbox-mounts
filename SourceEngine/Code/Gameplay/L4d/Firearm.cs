@@ -68,12 +68,10 @@ public class Firearm : BulletWeapon
 
 	internal override bool PerPelletTracers => true;
 
-	internal virtual string TracerAttachment => null;
-
 	protected override void DrawTracer( Vector3 start, Vector3 end )
 	{
 		if ( WeaponModel is ViewModel view )
-			view.QueueParticle( "weapon_tracers", TracerAttachment, end );
+			view.QueueParticle( "weapon_tracers", ViewMuzzleAttachment, end );
 		else
 			MountedEffects.Spawn( "weapon_tracers", new Transform( start ), MountContent.OfWeapon( this ), end );
 	}

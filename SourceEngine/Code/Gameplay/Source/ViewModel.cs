@@ -421,6 +421,7 @@ public class ViewModel : BaseWeaponModel
 		// Non-bullet weapons have muzzle flashes only when their sequence authors a particle.
 		if ( !weapon.IsValid() || (weapon is not BulletWeapon && particle is null)
 			|| weapon is BulletWeapon { Silenced: true } || GameObject.Tags.Has( "sniper_scoped" ) ) return;
+		if ( weapon.ViewMuzzleAttachment is { } port ) attachment = Renderer.GetAttachmentObject( port ) ?? attachment;
 		attachment ??= _muzzle;
 		type ??= _flashType ?? weapon.Setup.FlashType;
 		if ( !attachment.IsValid() ) return;
