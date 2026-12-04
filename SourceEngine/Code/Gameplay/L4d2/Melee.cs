@@ -48,12 +48,13 @@ public sealed class Melee : MeleeWeapon
 		}
 		var duration = clip is null ? 0 : WeaponClips.Duration( model, clip );
 		SetNextPrimaryFire( duration > 0 ? duration : SwingDelay );
-		PlaySwing( index, clip, AimRay );
+		PlaySwing( index, clip, System.Random.Shared.Next( 100000 ), AimRay );
 	}
 
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]
-	void PlaySwing( int index, string clip, Ray aim )
+	void PlaySwing( int index, string clip, int variation, Ray aim )
 	{
+		Holder?.Renderer?.Animation.Parameters.TrySet( "variation_seed", (float)variation );
 		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_attack", HumanHoldGraph.ComboAttackVariant( index ) );
 		if ( WeaponModel is WeaponViewModel view ) view.SwingClip = clip;
 		OnShootEffects( new ShotEffect( aim.Project( Range ), false, default, null, null, aim.Position ) );

@@ -26,6 +26,7 @@ internal static class HumanHoldGraph
 		var yaw = builder.FloatParameter( "aim_body_yaw", -180, 180 );
 		var holdPose = actions is { Length: > 0 } || alternateHold.HasValue || heldGesture is not null ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
 		var attackVariant = alternateAttack is not null || swings is not null ? builder.FloatParameter( "holdtype_attack", 0, System.Math.Max( 8, (swings?.Length ?? 0) + AlternateAttackVariant ) ) : default;
+		var variation = swings is null ? default : builder.FloatParameter( "variation_seed", 0, 100000 );
 		var hasMovingAttack = swings?.Any( swing => swing.Moving is not null ) == true || alternateAttack?.Moving is not null;
 		var moveX = hasMovingAttack ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
 		var moveY = hasMovingAttack ? builder.FloatParameter( "move_y", -1000, 1000 ) : default;
@@ -108,10 +109,20 @@ internal static class HumanHoldGraph
 
 		GraphBuilder.StateMachineBuilder.State Gesture( string sequence, string crouched, GraphBuilder.Node trigger, System.Action<ClipBuilder, string> events = null )
 		{
-			if ( !clips.TryGetValue( sequence, out var clip ) ) return off;
+			if ( !clips.ContainsKey( sequence ) ) return off;
 			GraphBuilder.Node Play( string name, Clip action, Clip rest, Clip reference ) =>
 				builder.Clip( retarget.BakePose( action, rest, reference, b => events?.Invoke( b, name ) ), new() { ResetTime = trigger, SampleRootMotion = false } );
-			var node = Play( sequence, source is null ? clip : Compose( idleName, sequence ), idle, neutral );
+			GraphBuilder.Node Standing( string name ) => Play( name, source is null ? clips[name] : Compose( idleName, name ), idle, neutral );
+			var node = Standing( sequence );
+			if ( swings?.Any( swing => swing.Idle == sequence || swing.Moving == sequence ) == true )
+			{
+				var selected = sequences.Get( sequence );
+				var variants = sequences.WithActivity( selected.Activity ).Where( s => s.Delta == selected.Delta && s.ActivityWeight > 0 &&
+					s.ActivityModifiers.SequenceEqual( selected.ActivityModifiers ) && clips.ContainsKey( s.Name ) ).ToArray();
+				if ( variants.Length > 1 )
+					node = builder.ClipVariation( variation, variants.Select( s => (s.Name == sequence ? node : Standing( s.Name ),
+						System.Math.Min( s.ActivityWeight, byte.MaxValue )) ).ToArray() );
+			}
 			if ( crouched != sequence && clips.TryGetValue( crouched, out var gesture ) && clips.TryGetValue( crouch, out var rest ) )
 			{
 				rest = Compose( crouch );
