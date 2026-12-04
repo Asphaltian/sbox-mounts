@@ -29,6 +29,7 @@ public static class Weapons
 	static IEnumerable<EntityDefinition> Container( string name, string title, string model ) =>
 		EntityPrefab.WeaponSet<CarriedProp>( "l4d", WeaponBucket.Equipment, name, title, model, model, w =>
 		{
+			w.ThrowForce = 2500;
 			SurvivorShove.Configure( w );
 			w.DisplayName = title;
 			w.HoldType = WeaponHolds.Item;

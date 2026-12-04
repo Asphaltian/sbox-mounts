@@ -2,6 +2,7 @@ namespace Source1.L4d;
 
 public class CarriedItem : Weapon
 {
+	[Property] public float ThrowForce { get; set; } = 2000;
 	public override Ray AimRay => HasOwner ? Owner.EyeTransform.ForwardRay : base.AimRay;
 	public override bool CanSecondaryAttack() => !IsDeploying && NextSecondaryFire <= 0;
 	public override void SecondaryAttack() => GetComponent<SurvivorShove>().Swing();
@@ -45,7 +46,7 @@ public class CarriedItem : Weapon
 		// Stock scales the throw impulse with mass between 0.5 and 15 kg.
 		var mass = body.Mass.Clamp( 0.5f, 15 );
 		var scale = 0.5f + (mass - 0.5f) * (3.5f / 14.5f);
-		body.ApplyImpulse( direction * (2500 * scale) );
+		body.ApplyImpulse( direction * (ThrowForce * scale) );
 		body.AngularVelocity = Vector3.Random * (10 * scale).DegreeToRadian();
 	}
 }
