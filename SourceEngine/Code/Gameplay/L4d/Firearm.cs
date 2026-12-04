@@ -145,6 +145,7 @@ public class Firearm : BulletWeapon
 		if ( !IsActive || !HasOwner || !ViewModel.IsValid() ) return;
 		var show = !ShouldAvoid;
 		if ( ViewModel.Enabled == show ) return;
+		if ( !show && WeaponModel is ViewModel view && !view.TryFinishShotEffects() ) return;
 		ViewModel.Enabled = show;
 		if ( show )
 		{

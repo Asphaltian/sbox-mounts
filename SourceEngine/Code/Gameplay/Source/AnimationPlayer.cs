@@ -246,6 +246,10 @@ public sealed class AnimationPlayer : IDisposable
 		// A locomotion grid can have a single standing frame at its center and timed strides around it.
 		return _sequences.Get( name )?.BlendGrid.Select( cell => clips.TryGetValue( cell, out var stride ) ? stride.Duration : 0 ).DefaultIfEmpty().Max() ?? 0;
 	}
+	public bool HasPendingEvent( string name ) => IsReady && Current is not null &&
+		( _outgoingEvents?.Any( x => x.Event.Name == name ) == true ||
+		  _sequences.Get( Current )?.Events.Any( e => e.Name == name && e.Cycle * Duration > _eventTime ) == true );
+
 	public float Elapsed => _elapsed;
 	/// <summary>Source can advance a transition once its authored fade-out begins.</summary>
 	public bool InFadeOut => ClipTime >= Duration - (_sequences.Get( Current )?.FadeOut ?? 0);

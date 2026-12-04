@@ -375,6 +375,19 @@ public class ViewModel : BaseWeaponModel
 		foreach ( var flash in _muzzleFlashes )
 			WeaponEffects.MuzzleFlash( flash.Type, flash.Anchor, true, _mount, flash.Scale, flash.Particle );
 		_muzzleFlashes.Clear();
+		FlushWorldParticles();
+		LensApplied?.Invoke( view, stretch );
+	}
+
+	internal bool TryFinishShotEffects()
+	{
+		if ( _animation?.HasPendingEvent( "AE_CL_CREATE_PARTICLE_BRASS" ) == true ) return false;
+		FlushWorldParticles();
+		return true;
+	}
+
+	void FlushWorldParticles()
+	{
 		foreach ( var (particle, attachment, end) in _worldParticles )
 		{
 			var pose = attachment is null ? null : Renderer.GetAttachment( attachment );
@@ -384,7 +397,6 @@ public class ViewModel : BaseWeaponModel
 				MountedEffects.Spawn( particle, new Transform( DrawnPoint( port.Position ), port.Rotation ), _mount );
 		}
 		_worldParticles.Clear();
-		LensApplied?.Invoke( view, stretch );
 	}
 
 	internal void QueueParticle( string particle, string attachment, Vector3? end = null ) => _worldParticles.Add( (particle, attachment, end) );
