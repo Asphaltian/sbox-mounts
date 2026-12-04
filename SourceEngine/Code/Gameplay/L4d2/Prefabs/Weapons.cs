@@ -105,7 +105,7 @@ internal static class Weapons
 				configure?.Invoke( w );
 			}, vm =>
 			{
-				vm.UseEmptyReload = name == "pistol_dual";
+				vm.UseEmptyReload = bucket == WeaponBucket.Sidearm;
 				vm.ActivitySuffix = name switch
 				{
 					"molotov" or "vomitjar" => "_MOLOTOV",
