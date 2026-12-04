@@ -35,7 +35,7 @@ internal static class Weapons
 			"gnome" or "cola_bottles" => Supply<L4d.CarriedItem>(),
 			"first_aid_kit" => Supply<L4d.FirstAidKit>(),
 			"adrenaline" => Supply<Adrenaline>(),
-			"pain_pills" => Supply<L4d.PainPills>(),
+			"pain_pills" => Supply<L4d.PainPills>( view => view.Fire = "eq_painpills_use" ),
 			"chainsaw" => Set<Chainsaw>( WeaponBucket.Melee, WeaponHolds.MeleeTwoHanded, w =>
 			{
 				w.UsesAmmo = w.UsesClips = w.PrimaryAutomatic = true;
@@ -48,8 +48,8 @@ internal static class Weapons
 			_ => []
 		};
 
-		IEnumerable<EntityDefinition> Supply<T>() where T : Weapon, new() =>
-			Set<T>( WeaponBucket.Equipment, WeaponHolds.Item, w => w.UsesAmmo = w.UsesClips = false );
+		IEnumerable<EntityDefinition> Supply<T>( Action<ViewModel> view = null ) where T : Weapon, new() =>
+			Set<T>( WeaponBucket.Equipment, WeaponHolds.Item, w => w.UsesAmmo = w.UsesClips = false, view );
 
 		IEnumerable<EntityDefinition> Grenade<T>( Projectile.Kinds kind ) where T : L4d.SurvivorGrenade, new() =>
 			Set<T>( WeaponBucket.Explosive, "throwable", w =>
