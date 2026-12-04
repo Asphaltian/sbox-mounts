@@ -50,7 +50,8 @@ internal static class Weapons
 				w.AttackDamageTags = [DamageTags.Melee, "slash"];
 				w.SwingDelay = w.MissSwingDelay = 0.1f;
 			}, view => ((WeaponViewModel)view).MeleeActivities = ["ACT_VM_SWINGHIT"] ),
-			"defibrillator" or "upgradepack_explosive" or "upgradepack_incendiary"
+			"upgradepack_explosive" => Supply<ExplosiveAmmoPack>(),
+			"defibrillator" or "upgradepack_incendiary"
 				or "ammo_pack" => Supply<Equipment>(),
 			_ => []
 		};
