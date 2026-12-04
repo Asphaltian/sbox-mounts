@@ -4,12 +4,15 @@ internal sealed class WeaponData( VmtParameters script, IReadOnlyDictionary<stri
 	: L4d.WeaponData( script, arms, "Coach" )
 {
 	public Melee.Swing[] MeleeSwings { get; init; }
+	public string MeleeIdle { get; init; }
+	public string MeleeCrouch { get; init; }
+	public string MeleeShove { get; init; }
 	public bool DealsClubDamage { get; init; }
 }
 
 public sealed class Melee : MeleeWeapon
 {
-	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime );
+	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime, string BodyIdleAttack );
 
 	Swing _swing;
 	TimeSince _swingAge;

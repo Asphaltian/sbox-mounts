@@ -55,11 +55,14 @@ public sealed partial class Left4Dead2
 	internal override SourceModelWeaponData CreateWeaponData( VmtParameters script, VmtNode root ) =>
 		new L4d2.WeaponData( script, root.GetBlock( "CharacterViewmodelAddon" )?.Values )
 		{
+			MeleeIdle = script.String( "activity_idle" ),
+			MeleeCrouch = script.String( "activity_crouchidle" ),
+			MeleeShove = root.GetBlock( "secondaryattacks" )?.Children.FirstOrDefault()?.Values.GetValueOrDefault( "player_activity_idle" ),
 			MeleeSwings = root.GetBlock( "primaryattacks" )?.Children.Select( node =>
 			{
 				var attack = new VmtParameters( node.Values, "" );
 				return new L4d2.Melee.Swing( attack.String( "activity" ), attack.String( "startdir" ), attack.String( "enddir" ),
-					attack.Float( "starttime" ), attack.Float( "endtime" ) );
+					attack.Float( "starttime" ), attack.Float( "endtime" ), attack.String( "player_activity_idle" ) );
 			} ).Where( swing => !string.IsNullOrEmpty( swing.Activity ) ).ToArray(),
 			DealsClubDamage = script.String( "damage_flags" )?.Split( '|' )
 				.Any( part => int.TryParse( part, out var flags ) && (flags & (1 << 7)) != 0 ) == true, // DMG_CLUB
@@ -103,7 +106,7 @@ public sealed partial class Left4Dead2
 		"hunting_rifle" or "sniper_awp" or "sniper_scout" => "sniper",
 		"rifle_m60" => "sniper_military",
 		"grenade_launcher" => name,
-		"chainsaw" => name,
+		"chainsaw" or "pitchfork" or "shovel" => name,
 		"sniper_military" or "rifle_sg552" => name,
 		"pistol" or "pistol_magnum" => "pistol",
 		"pumpshotgun" or "shotgun_chrome" => "pumpshotgun",
