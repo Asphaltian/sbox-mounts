@@ -28,7 +28,12 @@ internal static class Weapons
 			"hunting_rifle" or "sniper_awp" or "sniper_military" or "sniper_scout" => Gun<L4d.HuntingRifle>( WeaponBucket.ShotgunOrPrecision, "rifle" ),
 			"autoshotgun" or "shotgun_spas" => Gun<L4d.AutoShotgun>( WeaponBucket.ShotgunOrPrecision, "shotgun", true ),
 			"pumpshotgun" or "shotgun_chrome" => Gun<L4d.Firearm>( WeaponBucket.ShotgunOrPrecision, "shotgun" ),
-			"grenade_launcher" => Set<ProjectileWeapon>( WeaponBucket.Primary, "rifle", w => w.Kind = Projectile.Kinds.ContactGrenade ),
+			"grenade_launcher" => Set<GrenadeLauncher>( WeaponBucket.Primary, "rifle", w =>
+			{
+				w.Kind = Projectile.Kinds.Custom;
+				w.AutoReload = true;
+				w.AutoReloadDelay = data.CycleTime ?? w.PrimaryDelay;
+			} ),
 			"pipe_bomb" => Grenade<L4d.PipeBomb>( Projectile.Kinds.L4dPipeBomb ),
 			"vomitjar" => Grenade<BileJar>( Projectile.Kinds.Custom ),
 			"molotov" => Grenade<L4d.Molotov>( Projectile.Kinds.L4dMolotov ),
