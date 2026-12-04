@@ -2,8 +2,10 @@ using System;
 
 namespace Source1.L4d2;
 
-public sealed class ExplosiveAmmoPile : Component, Component.IPressable
+[Alias( "Source1.L4d2.ExplosiveAmmoPile" )]
+public sealed class AmmoUpgradePile : Component, Component.IPressable
 {
+	[Property] public bool Incendiary { get; set; }
 	readonly HashSet<Guid> _collected = [];
 
 	bool IPressable.Press( IPressable.Event e )
@@ -20,29 +22,32 @@ public sealed class ExplosiveAmmoPile : Component, Component.IPressable
 		if ( _collected.Contains( survivor ) ) return;
 		var ray = player.EyeTransform.ForwardRay;
 		var hit = Scene.Trace.Ray( ray, player.ReachLength ).IgnoreGameObjectHierarchy( player.GameObject ).HitTriggers().Run();
-		if ( hit.GameObject?.GetComponentInParent<ExplosiveAmmoPile>() != this ) return;
+		if ( hit.GameObject?.GetComponentInParent<AmmoUpgradePile>() != this ) return;
 		var inventory = player.GetComponent<BaseInventoryComponent>();
 		if ( !inventory.IsValid() ) return;
 		var weapon = inventory.ActiveItem as Weapon;
-		if ( weapon?.GetComponent<ExplosiveRounds>( true ) is null )
-			weapon = inventory.Items.OfType<Weapon>().FirstOrDefault( w => w.GetComponent<ExplosiveRounds>( true ) is not null );
+		if ( weapon?.GetComponent<UpgradedRounds>( true ) is null )
+			weapon = inventory.Items.OfType<Weapon>().FirstOrDefault( w => w.GetComponent<UpgradedRounds>( true ) is not null );
 		if ( !weapon.IsValid() || weapon.ClipMaxSize <= 0 || weapon.IsReloading ) return;
 
-		weapon.GetComponent<ExplosiveRounds>( true ).Fill( weapon );
+		weapon.GetComponent<UpgradedRounds>( true ).Fill( weapon, Incendiary );
 		_collected.Add( survivor );
 	}
 }
 
-public sealed class ExplosiveRounds : Component
+[Alias( "Source1.L4d2.ExplosiveRounds" )]
+public sealed class UpgradedRounds : Component
 {
+	[Sync( SyncFlags.FromHost )] public bool Incendiary { get; private set; }
 	[Sync( SyncFlags.FromHost )] public int Remaining { get; private set; }
 
-	internal void Fill( Weapon weapon )
+	internal void Fill( Weapon weapon, bool incendiary )
 	{
 		var ordinary = Math.Max( 0, weapon.Clip1 - Remaining );
 		if ( ordinary > 0 && weapon.Ammo1 != int.MaxValue )
 			weapon.Inventory.SetAmmo( weapon.PrimaryAmmoType, weapon.Ammo1 + ordinary );
 		Remaining = weapon.Clip1 = weapon.ClipMaxSize;
+		Incendiary = incendiary;
 	}
 
 	protected override void OnStart() => GetComponent<Weapon>().ShotFired += Spend;
@@ -58,13 +63,14 @@ public sealed class ExplosiveRounds : Component
 		Remaining--;
 		if ( !shot.Hit || shot.HitObject?.GetComponentInParent<PlayerController>() is not null
 			|| shot.HitObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null ) return;
-		WorldImpact( shot.HitPosition, shot.Normal );
+		WorldImpact( shot.HitPosition, shot.Normal, Incendiary );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void WorldImpact( Vector3 position, Vector3 normal )
+	void WorldImpact( Vector3 position, Vector3 normal, bool incendiary )
 	{
 		if ( Application.IsDedicatedServer ) return;
-		MountedEffects.Spawn( "impact_explosive_ammo_world", new Transform( position, Rotation.LookAt( normal ) ), "l4d2" );
+		var particle = incendiary ? "impact_incendiary_generic" : "impact_explosive_ammo_world";
+		MountedEffects.Spawn( particle, new Transform( position, Rotation.LookAt( normal ) ), "l4d2" );
 	}
 }

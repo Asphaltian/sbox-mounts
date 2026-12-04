@@ -50,9 +50,12 @@ internal static class Weapons
 				w.AttackDamageTags = [DamageTags.Melee, "slash"];
 				w.SwingDelay = w.MissSwingDelay = 0.1f;
 			}, view => ((WeaponViewModel)view).MeleeActivities = ["ACT_VM_SWINGHIT"] ),
-			"upgradepack_explosive" => Supply<ExplosiveAmmoPack>(),
-			"defibrillator" or "upgradepack_incendiary"
-				or "ammo_pack" => Supply<Equipment>(),
+			"upgradepack_explosive" or "upgradepack_incendiary" => Set<AmmoUpgradePack>( WeaponBucket.Equipment, WeaponHolds.Item, w =>
+			{
+				w.UsesAmmo = w.UsesClips = false;
+				w.Incendiary = name == "upgradepack_incendiary";
+			} ),
+			"defibrillator" or "ammo_pack" => Supply<Equipment>(),
 			_ => []
 		};
 
@@ -96,7 +99,7 @@ internal static class Weapons
 				w.DisplayName = title;
 				w.HoldType = hold;
 				if ( bucket is WeaponBucket.Primary or WeaponBucket.ShotgunOrPrecision )
-					w.GameObject.AddComponent<ExplosiveRounds>();
+					w.GameObject.AddComponent<UpgradedRounds>();
 				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure<SurvivorShove>( w );
 				configure?.Invoke( w );
 			}, vm =>
