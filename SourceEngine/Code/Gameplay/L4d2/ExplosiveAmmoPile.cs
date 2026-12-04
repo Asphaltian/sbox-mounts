@@ -23,12 +23,12 @@ public sealed class ExplosiveAmmoPile : Component, Component.IPressable
 		if ( hit.GameObject?.GetComponentInParent<ExplosiveAmmoPile>() != this ) return;
 		var inventory = player.GetComponent<BaseInventoryComponent>();
 		if ( !inventory.IsValid() ) return;
-		var primary = inventory.Items.OfType<Weapon>().Where( w => (w is L4d.Firearm or GrenadeLauncher)
-			&& w.PreferredSlot is (int)WeaponBucket.Primary or (int)WeaponBucket.ShotgunOrPrecision );
-		var weapon = primary.FirstOrDefault( w => w == inventory.ActiveItem ) ?? primary.FirstOrDefault();
+		var weapon = inventory.ActiveItem as Weapon;
+		if ( weapon?.GetComponent<ExplosiveRounds>( true ) is null )
+			weapon = inventory.Items.OfType<Weapon>().FirstOrDefault( w => w.GetComponent<ExplosiveRounds>( true ) is not null );
 		if ( !weapon.IsValid() || weapon.ClipMaxSize <= 0 || weapon.IsReloading ) return;
 
-		weapon.GetOrAddComponent<ExplosiveRounds>().Fill( weapon );
+		weapon.GetComponent<ExplosiveRounds>( true ).Fill( weapon );
 		_collected.Add( survivor );
 	}
 }
@@ -45,10 +45,11 @@ public sealed class ExplosiveRounds : Component
 		Remaining = weapon.Clip1 = weapon.ClipMaxSize;
 	}
 
-	protected override void OnEnabled() => GetComponent<Weapon>().ShotFired += Spend;
-	protected override void OnDisabled()
+	protected override void OnStart() => GetComponent<Weapon>().ShotFired += Spend;
+
+	protected override void OnDestroy()
 	{
-		if ( GetComponent<Weapon>() is { } weapon ) weapon.ShotFired -= Spend;
+		if ( GetComponent<Weapon>( true ) is { } weapon ) weapon.ShotFired -= Spend;
 	}
 
 	void Spend( BaseCombatWeapon.ShotEffect shot )

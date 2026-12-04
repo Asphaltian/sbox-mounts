@@ -95,6 +95,8 @@ internal static class Weapons
 			{
 				w.DisplayName = title;
 				w.HoldType = hold;
+				if ( bucket is WeaponBucket.Primary or WeaponBucket.ShotgunOrPrecision )
+					w.GameObject.AddComponent<ExplosiveRounds>();
 				if ( w is not L4d.Claw ) L4d.SurvivorShove.Configure<SurvivorShove>( w );
 				configure?.Invoke( w );
 			}, vm =>
