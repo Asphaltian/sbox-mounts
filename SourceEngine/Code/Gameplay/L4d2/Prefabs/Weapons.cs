@@ -55,7 +55,7 @@ internal static class Weapons
 				w.UsesAmmo = w.UsesClips = false;
 				w.Incendiary = name == "upgradepack_incendiary";
 			} ),
-			"defibrillator" or "ammo_pack" => Supply<Equipment>(),
+			"defibrillator" => Supply<Equipment>(),
 			_ => []
 		};
 
