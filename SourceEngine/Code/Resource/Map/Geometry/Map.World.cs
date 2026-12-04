@@ -21,6 +21,7 @@ partial class MapLoader
 		var surfaces = _faceSurfaces;
 		ref var worldModel = ref bsp.Models[modelIndex];
 		var meshGroups = new Dictionary<(int Texture, int Page, bool NoDecals), WorldMaterialGroup>();
+		var overlays = new Dictionary<(int Texture, int Page, int Order), MeshGroup>();
 		var sharedGroups = new Dictionary<Material, WorldMaterialGroup>();
 		var waterGroups = new Dictionary<(int Texture, float Height), MeshGroup>();
 		var defaultMaterial = Material.Load( "materials/dev/reflectivity_30.vmat" );
@@ -60,7 +61,9 @@ partial class MapLoader
 						waterGroups.Add( waterKey, waterGroup );
 					}
 
+					int firstWaterIndex = waterGroup.Indices.Count;
 					BuildFace( bsp, ref face, projection, tangent, waterGroup, bsp.FaceVertexNormalOffsets[faceIdx] );
+					AddOverlays( faceIdx, groupKey.Item2, waterGroup, firstWaterIndex );
 					continue;
 				}
 
@@ -74,6 +77,7 @@ partial class MapLoader
 				materialGroup.Chunks.Add( cell, group );
 			}
 
+			int firstIndex = group.Indices.Count;
 			if ( face.DispInfo != -1 )
 			{
 				BuildDisplacement( bsp, ref face, ref surface, projection, tangent, group );
@@ -82,10 +86,24 @@ partial class MapLoader
 			{
 				BuildFace( bsp, ref face, projection, tangent, group, bsp.FaceVertexNormalOffsets[faceIdx] );
 			}
+			AddOverlays( faceIdx, groupKey.Item2, group, firstIndex );
 		}
 
 		BuildWaterModels( waterGroups, skybox );
-		return AssembleWorldModel( meshGroups, useAggregates, modelIndex, skybox );
+		return AssembleWorldModel( meshGroups, overlays.OrderBy( pair => pair.Key.Order ).Select( pair => pair.Value ), useAggregates, modelIndex, skybox );
+
+		void AddOverlays( int face, int page, MeshGroup receiver, int firstIndex )
+		{
+			if ( !bsp.FaceOverlays.TryGetValue( face, out var placements ) ) return;
+			foreach ( var overlay in placements )
+			{
+				var key = (overlay.Texture, page, overlay.Order);
+				if ( !overlays.TryGetValue( key, out var mesh ) )
+					overlays.Add( key, mesh = new MeshGroup( LoadWorldMaterial( bsp, overlay.Texture, page, defaultMaterial ) ) );
+				for ( int i = firstIndex; i < receiver.Indices.Count; i += 3 )
+					ClipOverlay( overlay, receiver.Vertices[receiver.Indices[i]], receiver.Vertices[receiver.Indices[i + 1]], receiver.Vertices[receiver.Indices[i + 2]], mesh );
+			}
+		}
 	}
 
 	static Vector3 FaceCell( BspFile bsp, BspFace face )
@@ -101,7 +119,7 @@ partial class MapLoader
 		return new Vector3( MathF.Floor( center.x ), MathF.Floor( center.y ), MathF.Floor( center.z ) );
 	}
 
-	(Model Surfaces, List<WorldAggregate> Aggregates) AssembleWorldModel( Dictionary<(int Texture, int Page, bool NoDecals), WorldMaterialGroup> groups, bool useAggregates, int modelIndex, bool skybox )
+	(Model Surfaces, List<WorldAggregate> Aggregates) AssembleWorldModel( Dictionary<(int Texture, int Page, bool NoDecals), WorldMaterialGroup> groups, IEnumerable<MeshGroup> overlays, bool useAggregates, int modelIndex, bool skybox )
 	{
 		var surfaceBuilder = Model.Builder;
 		var aggregates = new List<WorldAggregate>();
@@ -131,6 +149,14 @@ partial class MapLoader
 					hasSurfaces = true;
 				}
 			}
+		}
+
+		foreach ( var mesh in overlays )
+		{
+			if ( mesh.Indices.Count == 0 ) continue;
+			var (bounds, _) = BuildWorldMesh( surfaceBuilder, mesh.Material, [mesh], addTraceMesh: false );
+			renderBounds = renderBounds?.AddBBox( bounds ) ?? bounds;
+			hasSurfaces = true;
 		}
 
 		var surfaces = hasSurfaces ? CreateWorldModel( surfaceBuilder.WithViewBounds( renderBounds ?? default ), $"{(skybox ? "skybox_" : "")}{(modelIndex == 0 ? "surfaces" : $"brush_{modelIndex}")}.vmdl" ) : null;

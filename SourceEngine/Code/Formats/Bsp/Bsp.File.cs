@@ -61,6 +61,8 @@ internal partial class BspFile
 		VertNormals = ReadLump<Vector3>( stream, fileStart, lumps[30] );
 		VertNormalIndices = ReadLump<ushort>( stream, fileStart, lumps[31] );
 		ValidateGeometry();
+		if ( lumps[45].version == 0 )
+			ReadOverlays( ReadRaw( stream, fileStart, lumps[45] ) );
 		if ( format?.MultiblendLump is int multiblend )
 			DisplacementBlends = ReadDisplacementBlends( stream, fileStart, lumps[multiblend] );
 		Entities = ReadMapEntities( stream, header, entityPatch );
