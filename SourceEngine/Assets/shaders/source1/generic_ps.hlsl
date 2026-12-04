@@ -23,6 +23,7 @@ DynamicComboRule( Requires1( S_ADDITIVE_BLEND, S_TRANSLUCENT ) );
 #define CULL_MODE_ALREADY_SET
 #include "sbox/pixel.slangh"
 #include "frames.hlsl"
+#include "envmap.hlsl"
 #if S_MODE_DEPTH
 	RenderState( BlendEnable, false );
 #elif S_TRANSLUCENT
@@ -693,7 +694,7 @@ float4 SourceGenericPs( PixelInput i ) : SV_Target0
 			{
 				reflection = EnvMap::From( material.WorldPosition, i.vPositionSs, normalWs, saturate( g_flSourceEnvRoughness ).xx );
 			}
-			reflection *= mask * SourceProxyVector( g_vSourceEnvTint, g_vSourceEnvTintProxy ) * g_flSourceEnvMap;
+			reflection = SourceBoundEnvmap( reflection ) * mask * SourceProxyVector( g_vSourceEnvTint, g_vSourceEnvTintProxy ) * g_flSourceEnvMap;
 			if ( SourceUsesSkin() )
 				reflection *= lerp( 1, SourceFresnel( facing ), g_flSourceEnvFresnel );
 			else
