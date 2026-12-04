@@ -64,7 +64,12 @@ public class MeleeWeapon : Weapon
 		// Hit and miss recover at different speeds: replace the flat cooldown FirePrimary set.
 		SetNextPrimaryFire( tr.Hit ? SwingDelay : MissSwingDelay );
 
-		SwingEffects( new ShotEffect( tr.Hit ? tr.HitPosition : aim.Project( Range ), tr.Hit, tr.Normal, tr.GameObject, ImpactSurface( tr ), aim.Position ) );
+		ResolveSwing( aim, tr );
+	}
+
+	protected void ResolveSwing( Ray aim, SceneTraceResult tr, bool impactOnly = false )
+	{
+		SwingEffects( new ShotEffect( tr.Hit ? tr.HitPosition : aim.Project( Range ), tr.Hit, tr.Normal, tr.GameObject, ImpactSurface( tr ), aim.Position, NoEvents: impactOnly ) );
 
 		tr.Direction = aim.Forward;
 		var damage = Damage;

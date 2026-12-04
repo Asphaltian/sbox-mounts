@@ -42,10 +42,14 @@ public sealed partial class Left4Dead2
 	protected internal override bool UseDrawSequenceDuration => true;
 
 	internal override SourceModelWeaponData CreateWeaponData( VmtParameters script, VmtNode root ) =>
-		new L4d.WeaponData( script, root.GetBlock( "CharacterViewmodelAddon" )?.Values, "Coach" )
+		new L4d2.WeaponData( script, root.GetBlock( "CharacterViewmodelAddon" )?.Values )
 		{
-			MeleeActivities = root.GetBlock( "primaryattacks" )?.Children
-				.Select( attack => attack.Values.GetValueOrDefault( "activity" ) ).Where( activity => !string.IsNullOrEmpty( activity ) ).ToArray(),
+			MeleeSwings = root.GetBlock( "primaryattacks" )?.Children.Select( node =>
+			{
+				var attack = new VmtParameters( node.Values, "" );
+				return new L4d2.Melee.Swing( attack.String( "activity" ), attack.String( "startdir" ), attack.String( "enddir" ),
+					attack.Float( "starttime" ), attack.Float( "endtime" ) );
+			} ).Where( swing => !string.IsNullOrEmpty( swing.Activity ) ).ToArray(),
 			DealsClubDamage = script.String( "damage_flags" )?.Split( '|' )
 				.Any( part => int.TryParse( part, out var flags ) && (flags & (1 << 7)) != 0 ) == true, // DMG_CLUB
 			CasingEffect = script.String( "EjectBrassEffect" ),

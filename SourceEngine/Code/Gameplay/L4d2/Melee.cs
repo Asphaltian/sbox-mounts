@@ -1,11 +1,80 @@
 namespace Source1.L4d2;
 
+internal sealed class WeaponData( VmtParameters script, IReadOnlyDictionary<string, string> arms )
+	: L4d.WeaponData( script, arms, "Coach" )
+{
+	public Melee.Swing[] MeleeSwings { get; init; }
+	public bool DealsClubDamage { get; init; }
+}
+
 public sealed class Melee : MeleeWeapon
 {
+	internal sealed record Swing( string Activity, string StartDirection, string EndDirection, float StartTime, float EndTime );
+
+	Swing _swing;
+	TimeSince _swingAge;
+	int _nextSwing, _nextTrace;
+	readonly HashSet<GameObject> _struck = [];
+
+	public override void PrimaryAttack()
+	{
+		if ( Setup.Data is not WeaponData { MeleeSwings: { Length: > 0 } swings } )
+		{
+			base.PrimaryAttack();
+			return;
+		}
+
+		_swing = swings[_nextSwing % swings.Length];
+		_nextSwing = (_nextSwing + 1) % swings.Length;
+		_swingAge = 0;
+		_nextTrace = 0;
+		_struck.Clear();
+		SetNextPrimaryFire( SwingDelay );
+		SwingEffects( new ShotEffect( AimRay.Project( Range ), false, default, null, null, AimRay.Position ) );
+	}
+
+	protected override void OnControl()
+	{
+		base.OnControl();
+		if ( _swing is null || _swingAge < _swing.StartTime ) return;
+
+		// Advance through every part of the arc crossed this frame, including on a slow client.
+		const int segments = 24;
+		var duration = _swing.EndTime - _swing.StartTime;
+		var progress = duration > 0 ? ((_swingAge - _swing.StartTime) / duration).Clamp( 0, 1 ) : 1;
+		var eye = Owner.EyeTransform;
+		var start = Direction( _swing.StartDirection );
+		var end = Direction( _swing.EndDirection );
+		while ( _nextTrace <= progress * segments )
+		{
+			var t = (float)_nextTrace++ / segments;
+			var offset = Vector3.Lerp( start, end, t );
+			var aim = new Ray( eye.Position, eye.Rotation * (Vector3.Forward + offset).Normal );
+			var hit = Scene.Trace.Ray( aim, Range ).IgnoreGameObjectHierarchy( AimIgnoreRoot ).Run();
+			if ( hit.Hit && _struck.Add( hit.GameObject ) ) ResolveSwing( aim, hit, true );
+		}
+		if ( _nextTrace > segments ) _swing = null;
+	}
+
+	static Vector3 Direction( string direction )
+	{
+		if ( string.IsNullOrEmpty( direction ) ) return Vector3.Zero;
+		var side = direction.Contains( 'E' ) ? Vector3.Right : direction.Contains( 'W' ) ? Vector3.Left : Vector3.Zero;
+		var vertical = direction.Contains( 'N' ) ? Vector3.Up : direction.Contains( 'S' ) ? Vector3.Down : Vector3.Zero;
+		return (side + vertical).Normal;
+	}
+
+	protected override void OnHolstered()
+	{
+		_swing = null;
+		_nextSwing = 0;
+		base.OnHolstered();
+	}
+
 	protected override float DamageToProp( Prop prop )
 	{
 		const float propDamage = 175;
-		return Setup.Data is L4d.WeaponData { DealsClubDamage: true }
+		return Setup.Data is WeaponData { DealsClubDamage: true }
 			? propDamage * (prop.Model?.GetData<PropDamageModifiers>()?.Club ?? 1)
 			: propDamage;
 	}

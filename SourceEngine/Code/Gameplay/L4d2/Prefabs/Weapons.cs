@@ -14,7 +14,7 @@ internal static class Weapons
 				w.Range = 70; // Retail melee_range, shared by the handheld melee weapons.
 				w.Damage = data.PlayerDamage ?? w.Damage;
 				w.SwingDelay = w.MissSwingDelay = data.CycleTime ?? w.SwingDelay;
-			}, view => ((WeaponViewModel)view).MeleeActivities = (data as L4d.WeaponData)?.MeleeActivities );
+			}, view => ((WeaponViewModel)view).MeleeActivities = (data as WeaponData)?.MeleeSwings?.Select( swing => swing.Activity ).ToArray() );
 		name = name["weapon_".Length..];
 		if ( name.EndsWith( "_claw" ) )
 			return Set<L4d.Claw>( WeaponBucket.Melee, WeaponHolds.Fists, w => w.WorldModelPrefab = null,
