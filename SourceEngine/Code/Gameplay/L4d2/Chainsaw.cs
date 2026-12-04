@@ -10,6 +10,9 @@ public sealed class Chainsaw : MeleeWeapon
 	MotorState _motorState;
 	SoundHandle _motor;
 	SoundHandle _transition;
+	SoundHandle _fleshSound;
+	GameObject _lastCut;
+	TimeUntil _nextFleshSound;
 
 	protected override void OnEquipped()
 	{
@@ -61,6 +64,23 @@ public sealed class Chainsaw : MeleeWeapon
 	protected override void ApplySwing( SceneTraceResult contact, float damage )
 	{
 		if ( contact.Hit ) ShootBullet( contact, 100, 400, hitboxTags: false );
+	}
+
+	protected override void OnShootImpact( in ShotEffect shot )
+	{
+		if ( Splash( shot ) ) return;
+		ImpactPrefab( shot.HitObject, shot.Surface, shot.HitPosition, shot.Normal, GetShotDirection( shot ) );
+		if ( !shot.HitObject.IsValid() ) return;
+		var victim = shot.HitObject.GetComponentInParent<PlayerController>()?.GameObject
+			?? shot.HitObject.GetComponentInParent<Sandbox.Npcs.BaseNpc>()?.GameObject;
+		if ( victim is null || (victim == _lastCut && _nextFleshSound > 0) ) return;
+		if ( Sounds.Sound( "Chainsaw.Gore", "l4d2" ) is not { } sound ) return;
+
+		// Retail repeats the body-channel cue about once a second during sustained contact.
+		if ( victim == _lastCut ) _fleshSound?.Stop();
+		_lastCut = victim;
+		_nextFleshSound = 1;
+		_fleshSound = Sound.Play( sound, shot.HitPosition );
 	}
 
 	protected override void OnControl()
