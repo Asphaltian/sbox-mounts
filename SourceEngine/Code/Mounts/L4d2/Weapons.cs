@@ -101,6 +101,7 @@ public sealed partial class Left4Dead2
 		"rifle" or "rifle_ak47" or "rifle_desert" or "smg_mp5" => "rifle",
 		"smg" or "smg_silenced" => "smg",
 		"hunting_rifle" or "sniper_awp" or "sniper_scout" => "sniper",
+		"rifle_m60" => "sniper_military",
 		"sniper_military" or "rifle_sg552" => name,
 		"pistol" or "pistol_magnum" => "pistol",
 		"pumpshotgun" or "shotgun_chrome" => "pumpshotgun",
