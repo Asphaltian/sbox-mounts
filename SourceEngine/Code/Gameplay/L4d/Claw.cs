@@ -5,6 +5,10 @@ public sealed class Claw : MeleeWeapon
 	const float SwingWindow = 0.2f;
 	TimeUntil? _swingEnds;
 	[Property] public float DownwardReach { get; set; }
+	[Property] public bool SwingOnSecondary { get; set; }
+
+	protected override bool WantsPrimaryAttack() => base.WantsPrimaryAttack() || (SwingOnSecondary && Input.Down( "attack2" ));
+	internal override bool ShouldPlayIdle => SwingOnSecondary || base.ShouldPlayIdle;
 	internal override bool UseDefaultMuzzleFlash => false;
 
 	internal void ConfigureSwing( bool tank )
