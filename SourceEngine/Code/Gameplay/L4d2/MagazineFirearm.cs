@@ -9,6 +9,22 @@ public class MagazineFirearm : L4d.Firearm
 	internal override bool UsesBurstFire => Burst is { Rounds: > 1 };
 	protected virtual float ShotInterval => PrimaryDelay;
 
+	protected override void Think()
+	{
+		base.Think();
+
+		// An exhausted weapon stays in inventory with its viewmodel stowed until resupplied.
+		if ( !IsActive || !Owner.IsValid() || !ViewModel.IsValid() ) return;
+		var show = !ShouldAvoid;
+		if ( ViewModel.Enabled == show ) return;
+		ViewModel.Enabled = show;
+		if ( show )
+		{
+			ViewModel.GetComponentInChildren<BaseWeaponModel>()?.OnDeploy();
+			SetNextFire( DeployTime );
+		}
+	}
+
 	public override bool CanPrimaryAttack() => _nextBurst <= 0 && base.CanPrimaryAttack();
 
 	protected override void SetBurstCooldown( BurstSettings burst )

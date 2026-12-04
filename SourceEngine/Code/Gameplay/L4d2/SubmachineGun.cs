@@ -9,17 +9,6 @@ public sealed class SubmachineGun : MagazineFirearm, Component.IPressable
 		base.Think();
 		if ( !IsActive || !Owner.IsValid() ) return;
 		if ( Setup.Data is WeaponData data ) AccumulateSpread( data, 0 );
-
-		// An exhausted SMG stays in inventory with its viewmodel stowed until resupplied.
-		if ( !ViewModel.IsValid() ) return;
-		var show = !ShouldAvoid;
-		if ( ViewModel.Enabled == show ) return;
-		ViewModel.Enabled = show;
-		if ( show )
-		{
-			ViewModel.GetComponentInChildren<BaseWeaponModel>()?.OnDeploy();
-			SetNextFire( DeployTime );
-		}
 	}
 
 	private protected override float MovementSpread( L4d.WeaponData data )
