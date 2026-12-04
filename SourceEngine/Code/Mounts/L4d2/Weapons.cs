@@ -109,6 +109,10 @@ public sealed partial class Left4Dead2
 		"first_aid_kit" => "firstaidkit",
 		"pain_pills" => "pills",
 		"adrenaline" => name,
+		"gascan" or "propanetank" or "fireworkcrate" => "gascan",
+		"oxygentank" => "o2",
+		"gnome" => name,
+		"cola_bottles" => "cola",
 		_ => null
 	};
 }
