@@ -7,6 +7,20 @@ public abstract class SurvivorGrenade : ProjectileWeapon
 	public override bool CanSecondaryAttack() => !IsDeploying && !ThrowInProgress && NextSecondaryFire <= 0;
 	public override void SecondaryAttack() => GetComponent<SurvivorShove>().Swing();
 
+	bool _readyPose;
+
+	protected override void PlayThrowAnimation( string clip, bool released )
+	{
+		base.PlayThrowAnimation( clip, released );
+		_readyPose = !released;
+	}
+
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		body.Animation.Parameters.TrySet( "holdtype_pose", _readyPose ? 1f : 0f );
+	}
+
 	BaseWeaponModel _heldModel;
 	GameObject _particle, _extra;
 	SoundHandle _loop;
@@ -47,6 +61,8 @@ public abstract class SurvivorGrenade : ProjectileWeapon
 
 	protected override void OnHolstered()
 	{
+		_readyPose = false;
+		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_pose", 0f );
 		StopHeldEffects();
 		base.OnHolstered();
 	}

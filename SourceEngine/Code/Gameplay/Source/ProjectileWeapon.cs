@@ -306,6 +306,8 @@ public partial class ProjectileWeapon : Weapon
 
 	protected virtual bool UsesThrowEffects => Kind is Projectile.Kinds.Grenade or Projectile.Kinds.Bugbait;
 
+	protected virtual void PlayThrowAnimation( string clip, bool released ) => (WeaponModel as ViewModel)?.OnThrow( clip );
+
 	void PrimeThrow( bool low )
 	{
 		if ( Kind == Projectile.Kinds.Grenade && BlockSubmergedShot( blockBothTriggers: low, playEmptySound: !low ) ) return;
@@ -399,7 +401,7 @@ public partial class ProjectileWeapon : Weapon
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]
 	void ThrowEffects( string clip, bool released = false )
 	{
-		(WeaponModel as ViewModel)?.OnThrow( clip );
+		PlayThrowAnimation( clip, released );
 		if ( !released || !UsesThrowEffects ) return;
 
 		if ( WeaponModel is WeaponWorldModel world ) world.OnAttack();

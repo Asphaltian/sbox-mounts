@@ -47,7 +47,12 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 			actions: hold == "firstaidkit" ? [
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
 				new( FirstAidKit.HealFriend, FirstAidKit.Duration, Activity( "TERROR", "HEAL_FRIEND" ), Activity( "TERROR_CROUCH", "HEAL_FRIEND" ) )
-			] : null, sighted: hold == "sniper" ? (Activity( "IDLE", "SNIPER_ZOOMED" ), Activity( "CROUCHIDLE", "SNIPER_ZOOMED" )) : null,
+			] : null, alternateHold: hold switch
+			{
+				"sniper" => (Activity( "IDLE", "SNIPER_ZOOMED" ), Activity( "CROUCHIDLE", "SNIPER_ZOOMED" )),
+				"gren" => (Activity( "IDLE", "GREN_PULL_BACK" ), Activity( "CROUCHIDLE", "GREN_PULL_BACK" )),
+				_ => null
+			},
 			alternateAttack: (sequences.FindActivity( shove ), hold is "gascan" or "o2" ? null : Activity( "MELEE", "SHOVE_RIFLE_RUN" )), leftHandWeapon: hold == "elites", reloadEvents: (builder, name) => reloadEvents?.Invoke( builder, sequences.Get( name ) ) );
 	}
 }

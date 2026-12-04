@@ -10,7 +10,7 @@ internal static class HumanHoldGraph
 	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
 
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? sighted = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> reloadEvents = null )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> reloadEvents = null )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
@@ -23,7 +23,7 @@ internal static class HumanHoldGraph
 		var reload = builder.BoolParameter( "b_reload" );
 		var duck = builder.FloatParameter( "duck", 0, 1 );
 		var yaw = builder.FloatParameter( "aim_body_yaw", -180, 180 );
-		var holdPose = actions is { Length: > 0 } || sighted.HasValue ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
+		var holdPose = actions is { Length: > 0 } || alternateHold.HasValue ? builder.FloatParameter( "holdtype_pose", -1, 16 ) : default;
 		var attackVariant = alternateAttack is not null ? builder.FloatParameter( "holdtype_attack", 0, 8 ) : default;
 		var hasMovingAttack = alternateAttack?.Moving is not null;
 		var moveX = hasMovingAttack ? builder.FloatParameter( "move_x", -1000, 1000 ) : default;
@@ -82,8 +82,8 @@ internal static class HumanHoldGraph
 
 		var standing = Hold( idleName );
 		var pose = clips.ContainsKey( crouch ) ? builder.Blend( standing, Hold( crouch ), duck ) : standing;
-		if ( sighted is { } sights && clips.ContainsKey( sights.Standing ) && clips.ContainsKey( sights.Crouching ) )
-			pose = builder.Blend( pose, builder.Blend( Hold( sights.Standing ), Hold( sights.Crouching ), duck ), holdPose );
+		if ( alternateHold is { Standing: { } alternateStanding, Crouching: { } alternateCrouching } && clips.ContainsKey( alternateStanding ) && clips.ContainsKey( alternateCrouching ) )
+			pose = builder.Blend( pose, builder.Blend( Hold( alternateStanding ), Hold( alternateCrouching ), duck ), holdPose );
 		if ( aimed )
 		{
 			// Express the standing weapon's forward direction in the animated hold frame.
