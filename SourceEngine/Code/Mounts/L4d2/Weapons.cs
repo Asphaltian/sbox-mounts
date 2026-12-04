@@ -103,6 +103,7 @@ public sealed partial class Left4Dead2
 		"pistol" or "pistol_magnum" => "pistol",
 		"pumpshotgun" or "shotgun_chrome" => "pumpshotgun",
 		"autoshotgun" or "shotgun_spas" => "shotgun",
+		"pipe_bomb" or "molotov" or "vomitjar" => "gren",
 		"first_aid_kit" => "firstaidkit",
 		_ => null
 	};
