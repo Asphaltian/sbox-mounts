@@ -6,6 +6,12 @@ public sealed class Adrenaline : L4d.SurvivorConsumable
 	protected override float TemporaryHealthPoints => 25;
 	protected override bool NeedsHealing => false;
 
+	protected override void UpdateBodyAnimations( SkinnedModelRenderer body )
+	{
+		base.UpdateBodyAnimations( body );
+		ReloadSounds.Listen( body, this );
+	}
+
 	protected override void OnConsumed( GameObject holder )
 	{
 		var boost = holder.GetComponent<AdrenalineBoost>();

@@ -21,7 +21,7 @@ public sealed class ReloadSounds : Component, Component.IAnimationEvent
 
 	internal static void Listen( SkinnedModelRenderer body, Weapon weapon )
 	{
-		if ( !Application.IsDedicatedServer && weapon.IsReloading && weapon.WeaponModel is not ViewModel && weapon.HoldGraph is not null )
+		if ( !Application.IsDedicatedServer && weapon.WeaponModel is not ViewModel && weapon.HoldGraph is not null )
 			body.GetOrAddComponent<ReloadSounds>().Weapon = weapon;
 	}
 

@@ -11,7 +11,7 @@ internal static class HumanHoldGraph
 	internal readonly record struct TimedAction( int Pose, float Duration, string Standing, string Crouching, System.Action<ClipBuilder, Clip, string> AddEvents = null );
 
 	internal static Graph Build( Model donor, string idleName, string crouch, string shot, string load, bool aimed,
-		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> reloadEvents = null, string heldGesture = null, string deploy = null, (string Idle, string Moving)[] swings = null )
+		string weaponBone = null, string crouchShot = null, string crouchLoad = null, SourceAnimations source = null, string lowerIdle = null, string lowerCrouch = null, bool invertAim = false, bool parentPitch = false, TimedAction[] actions = null, (string Standing, string Crouching)? alternateHold = null, (string Idle, string Moving)? alternateAttack = null, bool leftHandWeapon = false, System.Action<ClipBuilder, string> gestureEvents = null, string heldGesture = null, string deploy = null, (string Idle, string Moving)[] swings = null )
 	{
 		var human = Skeleton.Load( "models/citizen_human/animgraphs/human.skel" );
 		var sequences = ModelSequences.Of( donor );
@@ -107,11 +107,11 @@ internal static class HumanHoldGraph
 		var off = machine.AddOffState();
 		var fade = new GraphBuilder.TransitionSettings { Duration = 0.08f, CanBeForced = true };
 
-		GraphBuilder.StateMachineBuilder.State Gesture( string sequence, string crouched, GraphBuilder.Node trigger, System.Action<ClipBuilder, string> events = null )
+		GraphBuilder.StateMachineBuilder.State Gesture( string sequence, string crouched, GraphBuilder.Node trigger )
 		{
 			if ( !clips.ContainsKey( sequence ) ) return off;
 			GraphBuilder.Node Play( string name, Clip action, Clip rest, Clip reference ) =>
-				builder.Clip( retarget.BakePose( action, rest, reference, b => events?.Invoke( b, name ) ), new() { ResetTime = trigger, SampleRootMotion = false } );
+				builder.Clip( retarget.BakePose( action, rest, reference, b => gestureEvents?.Invoke( b, name ) ), new() { ResetTime = trigger, SampleRootMotion = false } );
 			GraphBuilder.Node Standing( string name ) => Play( name, source is null ? clips[name] : Compose( idleName, name ), idle, neutral );
 			var node = Standing( sequence );
 			if ( swings?.Any( swing => swing.Idle == sequence || swing.Moving == sequence ) == true )
@@ -162,7 +162,7 @@ internal static class HumanHoldGraph
 				AddAttack( group.Key.Idle, null, group.Key.Moving, builder.And( primary, matches.Length == 1 ? matches[0] : builder.Or( matches ) ) );
 			}
 		}
-		gestures.Add( (Gesture( load, crouchLoad, reload, reloadEvents ), reload) );
+		gestures.Add( (Gesture( load, crouchLoad, reload ), reload) );
 		if ( alternateAttack is { } variant )
 			AddAttack( variant.Idle, null, variant.Moving, builder.And( attack, secondary ) );
 		foreach ( var from in gestures )

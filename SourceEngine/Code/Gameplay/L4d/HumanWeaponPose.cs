@@ -21,7 +21,7 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 
 	protected override Graph Build( string hold ) => Build( Host, hold, "survivor_namvet" );
 
-	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> reloadEvents = null,
+	internal static Graph Build( SourceGameMount mount, string hold, string survivor, System.Action<ClipBuilder, SourceModelSequenceData> soundEvents = null,
 		string useActivity = null, string idleFamily = null, string alternateFamily = null, string carryFamily = null, string reloadFamily = null )
 	{
 		var donor = Model.Load( $"mount://{mount.Ident}/models/survivors/{survivor}.mdl.vmdl" );
@@ -46,6 +46,12 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 		var shove = carryFamily is null ? "ACT_MELEE_SHOVE_RIFLE_IDLE" : $"ACT_MELEE_SWEEP_{carryFamily}";
 		idleFamily ??= family;
 		alternateFamily ??= hold switch { "sniper" => "SNIPER_ZOOMED", "gren" => "GREN_PULL_BACK", _ => null };
+		void BakeGestureSounds( ClipBuilder builder, string name )
+		{
+			if ( name == reload || (useActivity is not null && name == attack) )
+				soundEvents?.Invoke( builder, sequences.Get( name ) );
+		}
+
 		return HumanHoldGraph.Build( donor, Activity( "IDLE", idleFamily ), Activity( "CROUCHIDLE", idleFamily ),
 			attack, reload, useActivity is null && carryFamily is null && hold is not ("gren" or "firstaidkit"),
 			"ValveBiped.weapon_bone", source: mount.BuiltAnimations( donor.ResourcePath ), parentPitch: true,
@@ -53,6 +59,6 @@ public sealed class HumanWeaponPose : WeaponHoldPoseBuilder<Valve.Left4Dead>
 				new( FirstAidKit.HealSelf, FirstAidKit.Duration, Activity( "TERROR", "HEAL_SELF" ), Activity( "TERROR_CROUCH", "HEAL_SELF" ), (builder, clip, name) => BandageEvent.Bake( builder, clip, donor, sequences.Get( name ) ) ),
 				new( FirstAidKit.HealFriend, FirstAidKit.Duration, Activity( "TERROR", "HEAL_FRIEND" ), Activity( "TERROR_CROUCH", "HEAL_FRIEND" ) )
 			] : null, alternateHold: alternateFamily is null ? null : (Activity( "IDLE", alternateFamily ), Activity( "CROUCHIDLE", alternateFamily )),
-			alternateAttack: (sequences.FindActivity( shove ), carryFamily is null ? Activity( "MELEE", "SHOVE_RIFLE_RUN" ) : null ), leftHandWeapon: hold == "elites", reloadEvents: (builder, name) => reloadEvents?.Invoke( builder, sequences.Get( name ) ) );
+			alternateAttack: (sequences.FindActivity( shove ), carryFamily is null ? Activity( "MELEE", "SHOVE_RIFLE_RUN" ) : null ), leftHandWeapon: hold == "elites", gestureEvents: BakeGestureSounds );
 	}
 }
