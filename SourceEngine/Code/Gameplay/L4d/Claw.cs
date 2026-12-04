@@ -7,6 +7,17 @@ public sealed class Claw : MeleeWeapon
 	[Property] public float DownwardReach { get; set; }
 	internal override bool UseDefaultMuzzleFlash => false;
 
+	internal void ConfigureSwing( bool tank )
+	{
+		WorldModelPrefab = null;
+		PrimaryAutomatic = true;
+		Range = tank ? 56 : 52;
+		DownwardReach = tank ? 0 : 70;
+		if ( !tank ) AttackDamageTags = [DamageTags.Melee, "slash"];
+		SwingDelay = tank ? 1.5f : 1;
+		MissSwingDelay = tank ? 1 : 0.5f;
+	}
+
 	SceneTraceResult Contact( Ray aim ) =>
 		TraceSwing( this, aim, DownwardReach > 0 && aim.Forward.z < -0.95f ? DownwardReach : Range );
 

@@ -17,7 +17,7 @@ internal static class Weapons
 			}, view => ((WeaponViewModel)view).MeleeActivities = (data as WeaponData)?.MeleeSwings?.Select( swing => swing.Activity ).ToArray() );
 		name = name["weapon_".Length..];
 		if ( name.EndsWith( "_claw" ) )
-			return Set<L4d.Claw>( WeaponBucket.Melee, WeaponHolds.Fists, w => w.WorldModelPrefab = null,
+			return Set<L4d.Claw>( WeaponBucket.Melee, WeaponHolds.Fists, w => w.ConfigureSwing( name == "tank_claw" ),
 				view => view.ReplaceHands = false, data.ViewModel );
 		return name switch
 		{
