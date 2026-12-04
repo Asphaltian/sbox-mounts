@@ -955,6 +955,16 @@ public sealed class AnimationPlayer : IDisposable
 	public void Tick()
 	{
 		if ( !IsReady ) return;
+
+		// A client clock correction can move an in-progress clip behind events it already played.
+		ref var currentSlot = ref _slots[_slot];
+		if ( _eventTime >= 0 && currentSlot.Time < _eventTime && currentSlot.Rate > 0 )
+		{
+			var lost = _eventTime - currentSlot.Time;
+			currentSlot.Offset += lost;
+			_elapsed += lost / currentSlot.Rate;
+		}
+
 		ApplySequence( _renderer );
 		if ( _feet.Length > 0 )
 		{
@@ -1064,6 +1074,7 @@ public sealed class AnimationPlayer : IDisposable
 		var time = ClipTime;
 		var end = sequence.Looping ? time : MathF.Min( time, duration );
 		var previousTime = _eventTime;
+		if ( end <= previousTime ) return;
 		// Play can flush events again from a callback before it switches clips.
 		_eventTime = end;
 		var firstLoop = sequence.Looping ? Math.Max( 0, (int)(previousTime / duration) ) : 0;
