@@ -16,6 +16,8 @@ public partial class ProjectileWeapon : Weapon
 
 	[Property] public Projectile.Kinds Kind { get; set; }
 	[Property] public string ProjectileModel { get; set; }
+	/// <summary>Time from throw release to automatic redraw or weapon switch, when it differs from the animation.</summary>
+	[Property] public float? ThrowRecovery { get; set; }
 	[Property] public float ProjectileDamage { get; set; } = 100;
 	[Property] public float ExplosionRadius { get; set; } = 250;
 	[Property] public SecondaryFires Secondary { get; set; }
@@ -392,7 +394,7 @@ public partial class ProjectileWeapon : Weapon
 		_primed = false;
 		_releasePending = true;
 		_releaseAt = release.Delay;
-		_redrawAt = _throwStyle == ThrowStyle.Overhand ? release.Duration : release.Delay + Hl2.Grenade.RethrowDelay;
+		_redrawAt = ThrowRecovery ?? (_throwStyle == ThrowStyle.Overhand ? release.Duration : release.Delay + Hl2.Grenade.RethrowDelay);
 		var delay = Math.Max( PrimaryDelay, (float)_redrawAt + RedrawDuration );
 		if ( Kind == Projectile.Kinds.Bugbait ) SetNextPrimaryFire( delay );
 		else SetNextFire( delay );

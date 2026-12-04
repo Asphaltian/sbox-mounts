@@ -653,8 +653,11 @@ public class ViewModel : BaseWeaponModel
 				var weapon = _weapon;
 				if ( !weapon.IsValid() || !weapon.UsesPrimaryClip )
 				{
-					Play( weapon.IsValid() && !weapon.HasPrimaryAmmo() ? _clips.Idle : _clips.Draw, redraw: true );
-				};
+					var empty = weapon.IsValid() && !weapon.HasPrimaryAmmo();
+					// Keep the spent item out of view until the inventory switches weapons.
+					if ( !empty || weapon is not ProjectileWeapon { ThrowRecovery: not null } )
+						Play( empty ? _clips.Idle : _clips.Draw, redraw: true );
+				}
 			}
 			else if ( _pumpAfterShot && !string.IsNullOrEmpty( _clips.Pump ) )
 				PlayPump();

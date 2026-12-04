@@ -76,6 +76,8 @@ internal static class Weapons
 				w.ProjectileModel = data.WorldModel;
 				w.UsesClips = false;
 				w.StartingAmmo = 1;
+				w.ThrowReleaseDelay = 0.2f;
+				w.ThrowRecovery = 1.3f;
 				if ( kind == Projectile.Kinds.L4dPipeBomb ) w.ExplosionRadius = 400;
 			} );
 
