@@ -27,13 +27,21 @@ public sealed class Melee : MeleeWeapon
 			return;
 		}
 
-		_swing = swings[_nextSwing % swings.Length];
+		var index = _nextSwing % swings.Length;
+		_swing = swings[index];
 		_nextSwing = (_nextSwing + 1) % swings.Length;
 		_swingAge = 0;
 		_nextTrace = 0;
 		_struck.Clear();
 		SetNextPrimaryFire( SwingDelay );
-		SwingEffects( new ShotEffect( AimRay.Project( Range ), false, default, null, null, AimRay.Position ) );
+		PlaySwing( index, AimRay );
+	}
+
+	[Rpc.Broadcast( NetFlags.OwnerOnly )]
+	void PlaySwing( int index, Ray aim )
+	{
+		Holder?.Renderer?.Animation.Parameters.TrySet( "holdtype_attack", HumanHoldGraph.ComboAttackVariant( index ) );
+		OnShootEffects( new ShotEffect( aim.Project( Range ), false, default, null, null, aim.Position ) );
 	}
 
 	protected override void OnControl()
