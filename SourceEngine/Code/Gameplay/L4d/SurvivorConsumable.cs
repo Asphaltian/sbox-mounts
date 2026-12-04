@@ -6,6 +6,7 @@ public abstract class SurvivorConsumable : Weapon
 	protected abstract float TemporaryHealthPoints { get; }
 	protected virtual bool NeedsHealing => true;
 	protected virtual void OnConsumed( GameObject holder ) { }
+	protected virtual void PlayUseSound() { }
 
 	TimeUntil? _finishUse;
 	internal override bool UseDefaultMuzzleFlash => false;
@@ -79,7 +80,7 @@ public abstract class SurvivorConsumable : Weapon
 	void UseEffects()
 	{
 		WeaponModel?.OnAttack();
-		Sounds.PlayWeaponSound( this, "single_shot" );
+		PlayUseSound();
 		PostWeaponEvent( WeaponEvents.Attack );
 	}
 }
