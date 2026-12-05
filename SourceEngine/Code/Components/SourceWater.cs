@@ -70,6 +70,7 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 		commands.Reset();
 		commands.Attributes.Set( "SourceWaterHasReflection", false );
 		commands.Attributes.Set( "SourceWaterHasRefraction", false );
+		commands.Attributes.Set( "SourceWaterSSR", AboveWater && _opaqueSurface && ConsoleSystem.GetValue( "r.water.detail" ) == "2" );
 		Renderer.ExecuteBefore = commands;
 		var captureReflection = PlanarReflections && AboveWater && Reflect;
 		if ( !(captureReflection || Refract) || !camera.IsValid() || camera.Orthographic || camera.CustomProjectionMatrix is not null )
