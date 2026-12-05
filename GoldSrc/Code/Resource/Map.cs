@@ -12,6 +12,7 @@ internal sealed class MapLoader( string filePath ) : SceneLoader<GameMount>
 	// The serialized scene refers to generated resources by name. Keep them alive for its lifetime.
 	private MapBuilder builder;
 	internal Bsp.LandmarkVisibility VisibilityAt( int entity ) => builder?.LandmarkVisibility.GetValueOrDefault( entity );
+	internal bool HasLandmark( string name ) => builder?.HasLandmark( name ) == true;
 
 	protected override Texture GetThumbnail()
 	{
@@ -41,6 +42,7 @@ internal sealed partial class MapBuilder( GameMount host, string filePath, strin
 	private LightStyles _lightStyles;
 	private MapState _mapState;
 	internal Dictionary<int, LandmarkVisibility> LandmarkVisibility { get; } = [];
+	internal bool HasLandmark( string name ) => _entities.Keys.Any( e => e.ClassName == "info_landmark" && e.TargetName == name );
 
 	internal void Build()
 	{

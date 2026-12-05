@@ -16,12 +16,14 @@ public sealed partial class MapState : Component
 
 	public void ScheduleRemoval( MapEntity entity, float delay ) => _removals.Add( (entity, Time.Now + delay) );
 
+	internal System.Threading.Tasks.Task<bool> PrepareNavigation() => _navigation ??= Scene.NavMesh.Generate( Scene.PhysicsWorld );
+
 	protected override void OnFixedUpdate()
 	{
 		// A level transition replaces the collision world inside the same scene.
 		// Its previous navmesh can still return valid positions on the old map.
 		if ( Networking.IsHost && _navigation is null && !Scene.NavMesh.IsGenerating && GetComponentInParent<MapInstance>() is { IsLoaded: true } )
-			_navigation = Scene.NavMesh.Generate( Scene.PhysicsWorld );
+			_ = PrepareNavigation();
 		for ( int i = _removals.Count - 1; i >= 0; i-- )
 		{
 			var entry = _removals[i];

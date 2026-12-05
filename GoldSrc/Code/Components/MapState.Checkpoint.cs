@@ -8,6 +8,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 	private string _checkpoint;
 	private bool _loading;
 	private int _savingTrigger = -1;
+	private string _transitionSnapshot;
 	internal static bool SoloCampaign => Networking.IsHost && Connection.All.Count <= 1 && !Application.IsDedicatedServer;
 
 	internal static Component.IDamageable PlayerVitals( PlayerController player ) =>
@@ -48,6 +49,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public List<SavedActor> IncomingActors { get; set; } = [];
 		public Dictionary<string, int> Globals { get; set; } = [];
 		public Vector3 Position { get; set; }
+		public Vector3 Velocity { get; set; }
 		public Angles Eyes { get; set; }
 	}
 
@@ -79,6 +81,18 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		finally { _savingTrigger = -1; }
 	}
 
+	internal bool SaveTransition( out string snapshot )
+	{
+		snapshot = CaptureCheckpoint( transition: true );
+		if ( snapshot is null || SaveSystem() is not { } system ) return false;
+		_transitionSnapshot = snapshot;
+		try
+		{
+			return TypeLibrary.GetType( system.GetType() ).GetMethod( "Save" ).InvokeWithReturn<bool>( system, [CampaignTransition.RecoveryPath] );
+		}
+		finally { _transitionSnapshot = null; }
+	}
+
 	internal bool LoadCheckpoint()
 	{
 		if ( !SoloCampaign ) return false;
@@ -104,12 +118,19 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		if ( Networking.IsHost && death.Victim.GetComponent<PlayerController>( true ) is { IsProxy: false } ) LoadCheckpoint();
 	}
 
-	internal string CaptureCheckpoint()
+	internal string CaptureCheckpoint( bool transition = false )
 	{
+		if ( _transitionSnapshot is not null ) return _transitionSnapshot;
 		if ( !Networking.IsHost ) return null;
 		var player = LocalPlayer();
 		if ( !player.IsValid() ) return null;
-		var data = new Snapshot { Map = GetComponentInParent<MapInstance>().MapName, Position = player.WorldPosition, Eyes = player.EyeAngles };
+		var data = new Snapshot
+		{
+			Map = GetComponentInParent<MapInstance>().MapName,
+			Position = player.WorldPosition,
+			Eyes = player.EyeAngles,
+			Velocity = transition ? player.Body.Velocity : Vector3.Zero
+		};
 		foreach ( var pair in Globals ) data.Globals[pair.Key] = pair.Value;
 		foreach ( var entity in Entities )
 		{
@@ -152,6 +173,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		foreach ( var saved in data.IncomingActors )
 		{
 			var go = new GameObject( false ) { Parent = GameObject };
+			SceneUtility.MakeIdGuidsUnique( saved.Object );
 			go.Deserialize( saved.Object );
 			var actor = go.GetComponent<Monster>( true );
 			if ( !actor.IsValid() || !actor.Npc.IsValid() )
@@ -193,7 +215,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		if ( !player.IsValid() ) return;
 		player.WorldPosition = data.Position;
 		player.EyeAngles = data.Eyes;
-		player.Body.Velocity = Vector3.Zero;
+		player.Body.Velocity = data.Velocity;
 		player.Transform.ClearInterpolation();
 	}
 }
