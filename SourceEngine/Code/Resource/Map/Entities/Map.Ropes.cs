@@ -12,7 +12,8 @@ partial class MapLoader
 	private sealed partial class EntityBuilder
 	{
 		private ILookup<string, MapEntity> ropeTargets;
-		private readonly Dictionary<string, Texture> ropeTextures = new( StringComparer.OrdinalIgnoreCase );
+		private readonly record struct CableSurface( Texture Texture, bool Translucent, bool Additive, float Alpha );
+		private readonly Dictionary<string, CableSurface> ropeSurfaces = new( StringComparer.OrdinalIgnoreCase );
 
 		public void BuildRope( MapEntity entity )
 		{
@@ -27,7 +28,7 @@ partial class MapLoader
 			var width = entity.Number( "Width", 2 );
 			if ( delta.Length < 0.001f || width <= 0 ) return;
 			var path = VmtFile.NormalizePath( entity.Get( "RopeMaterial", "cable/cable" ), ".vmt" );
-			if ( !ropeTextures.TryGetValue( path, out var texture ) )
+			if ( !ropeSurfaces.TryGetValue( path, out var surface ) )
 			{
 				if ( owner.Host.GetContentPath( path, owner.ContentRoot ) is null ) return;
 				var vmt = VmtFile.Load( path, file => owner.Host.OpenContentFile( file, owner.ContentRoot ) );
@@ -36,8 +37,10 @@ partial class MapLoader
 				if ( string.IsNullOrWhiteSpace( name ) ) return;
 				var resource = owner.Host.GetContentPath( VmtFile.NormalizePath( name, ".vtf" ), owner.ContentRoot );
 				if ( resource is null ) return;
-				texture = Texture.Load( $"{resource}.vtex", false );
-				ropeTextures.Add( path, texture );
+				var texture = Texture.Load( $"{resource}.vtex", false );
+				if ( !texture.IsValid() ) return;
+				surface = new( texture, parameters.Boolean( "$translucent" ), parameters.Boolean( "$additive" ), Math.Clamp( parameters.Float( "$alpha", 1 ), 0, 1 ) );
+				ropeSurfaces.Add( path, surface );
 			}
 
 			var go = new GameObject( World, false, entity.Get( "targetname", "cable" ) );
@@ -45,14 +48,20 @@ partial class MapLoader
 			var line = go.AddComponent<LineRenderer>();
 			line.UseVectorPoints = true;
 			go.AddComponent<SourceMapCable>().LocalPoints = HangingCable( delta, entity.Number( "Slack" ) );
-			// Calibrated against the projected Source cable at the same 720p camera gate.
-			line.Width = width * 1.3f;
-			line.Opaque = false;
-			line.Color = Color.White.WithAlpha( 0.65f );
+			line.Width = width;
+			line.Opaque = !surface.Translucent && !surface.Additive && surface.Alpha == 1;
+			line.Additive = surface.Additive;
+			line.Color = Color.White.WithAlpha( surface.Alpha );
 			line.Lighting = true;
 			line.CastShadows = false;
 #pragma warning disable CS0618
-			line.Texturing = line.Texturing with { Texture = texture, WorldSpace = true, UnitsPerTexture = Math.Max( 0.1f, entity.Number( "TextureScale", 1 ) ) * Math.Max( 1, texture.Width ) };
+			line.Texturing = line.Texturing with
+			{
+				Texture = surface.Texture,
+				WorldSpace = true,
+				UnitsPerTexture = Math.Max( 0.1f, entity.Number( "TextureScale", 4 ) ) * surface.Texture.Height / 4,
+				Scroll = entity.Number( "ScrollSpeed" )
+			};
 #pragma warning restore CS0618
 			go.Enabled = true;
 		}
