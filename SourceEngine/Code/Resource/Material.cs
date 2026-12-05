@@ -153,9 +153,12 @@ internal sealed partial class SourceMaterialBuilder
 		if ( !IsSurfaceShader( material ) )
 			return;
 
-		material.Attributes.Set( "UsesBakedLightingFromProbe", IsLitSurfaceShader( material )
+		// SceneObject requires both attributes to bind a light probe to an unbaked draw.
+		var needsProbe = IsLitSurfaceShader( material )
 			&& material.GetFeature( "F_SOURCE_LIGHTMAP" ) == 0
-			&& material.GetFeature( "F_SOURCE_PROP_LIGHTING" ) == 0 );
+			&& material.GetFeature( "F_SOURCE_PROP_LIGHTING" ) == 0;
+		material.Attributes.Set( "NeedsLightProbe", needsProbe );
+		material.Attributes.Set( "UsesBakedLightingFromProbe", needsProbe );
 	}
 
 	internal static bool IsSurfaceShader( Material material ) => material.ShaderName is
