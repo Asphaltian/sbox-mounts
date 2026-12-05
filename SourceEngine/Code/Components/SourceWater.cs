@@ -122,7 +122,8 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 					ViewHash = HashCode.Combine( Id, 0 )
 				}
 			} );
-			commands.Attributes.Set( "SourceWaterReflection", target.ColorTexture );
+			// Resolve the capture's bindless index during playback, after DrawReflection selects its output.
+			commands.Attributes.Set( "SourceWaterReflectionIndex", target.ColorIndex );
 			commands.Attributes.Set( "SourceWaterReflectionViewport", view.Viewport );
 			commands.Attributes.Set( "SourceWaterHasReflection", view.IsValid );
 		}
@@ -167,7 +168,7 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 					ViewHash = HashCode.Combine( Id, 1 )
 				}
 			} );
-			commands.Attributes.Set( "SourceWaterRefraction", target.ColorTexture );
+			commands.Attributes.Set( "SourceWaterRefractionIndex", target.ColorIndex );
 			commands.Attributes.Set( "SourceWaterRefractionViewport", view.Viewport );
 			commands.Attributes.Set( "SourceWaterHasRefraction", view.IsValid );
 			return true;

@@ -64,8 +64,8 @@ SamplerState g_sSourceTint < Attribute( "g_tSourceTintSampler" ); Filter( ANISO 
 SamplerState g_sSourceCube < Attribute( "g_tSourceEnvCubeSampler" ); Filter( TRILINEAR ); AddressU( CLAMP ); AddressV( CLAMP ); AddressW( CLAMP ); >;
 SamplerState g_sSourceClamp < Filter( TRILINEAR ); AddressU( CLAMP ); AddressV( CLAMP ); AddressW( CLAMP ); >;
 Texture2D g_tSourceScene < Attribute( "FrameBufferCopyTexture" ); SrgbRead( false ); >;
-Texture2D g_tSourceWaterReflection < Attribute( "SourceWaterReflection" ); SrgbRead( false ); >;
-Texture2D g_tSourceWaterRefraction < Attribute( "SourceWaterRefraction" ); SrgbRead( false ); >;
+int g_nSourceWaterReflection < Attribute( "SourceWaterReflectionIndex" ); Default( 0 ); >;
+int g_nSourceWaterRefraction < Attribute( "SourceWaterRefractionIndex" ); Default( 0 ); >;
 bool g_bSourceWaterHasReflection < Attribute( "SourceWaterHasReflection" ); Default( 0 ); >;
 bool g_bSourceWaterHasRefraction < Attribute( "SourceWaterHasRefraction" ); Default( 0 ); >;
 float4 g_vSourceWaterReflectionViewport < Attribute( "SourceWaterReflectionViewport" ); Default4( 0, 0, 1, 1 ); >;
@@ -164,7 +164,7 @@ float4 SourceSampleScene( float2 position )
 		if ( g_bSourceWaterHasRefraction )
 		{
 			float2 captureUv = g_vSourceWaterRefractionViewport.xy + saturate( CalculateViewportUv( position ) ) * g_vSourceWaterRefractionViewport.zw;
-			return g_tSourceWaterRefraction.SampleLevel( g_sSourceClamp, captureUv, 0 );
+			return Bindless::GetTexture2D( g_nSourceWaterRefraction ).SampleLevel( g_sSourceClamp, captureUv, 0 );
 		}
 	#endif
 	float2 uv = saturate( CalculateViewportUv( position ) ) * g_vFrameBufferCopyInvSizeAndUvScale.zw;
@@ -347,7 +347,7 @@ float3 CheapWaterColor( PixelInput i )
 				reflectedOffset *= unwarpedWaterDepth;
 			float2 reflectionUv = saturate( CalculateViewportUv( i.vPositionSs.xy ) + reflectedOffset );
 			reflectionUv = g_vSourceWaterReflectionViewport.xy + reflectionUv * g_vSourceWaterReflectionViewport.zw;
-			reflection = g_tSourceWaterReflection.SampleLevel( g_sSourceClamp, reflectionUv, 0 ).rgb;
+			reflection = Bindless::GetTexture2D( g_nSourceWaterReflection ).SampleLevel( g_sSourceClamp, reflectionUv, 0 ).rgb;
 		}
 		else if ( g_flSourceHasEnvCube > 0.5 )
 		{
