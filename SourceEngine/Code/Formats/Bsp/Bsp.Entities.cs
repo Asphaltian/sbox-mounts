@@ -44,7 +44,13 @@ internal sealed class MapEntity( Dictionary<string, string> values, IReadOnlyLis
 	{
 		if ( !values.TryGetValue( key, out var text ) )
 			return fallback;
-		return ParseNumber( text, key );
+		if ( float.TryParse( text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value ) && float.IsFinite( value ) )
+			return value;
+
+		// Source reads scalar entity fields with atof, so "5,8" has a numeric prefix of 5.
+		var span = text.AsSpan().TrimStart();
+		var length = SourceNumber.PrefixLength( span );
+		return length == 0 ? 0 : ParseNumber( span[..length], key );
 	}
 
 	public Vector3 Vector( string key, Vector3 fallback = default )
