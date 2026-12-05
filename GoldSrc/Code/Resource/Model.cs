@@ -9,6 +9,11 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
 		type = default;
+		if ( name.StartsWith( "npc-", StringComparison.OrdinalIgnoreCase ) && name.EndsWith( ".ag", StringComparison.OrdinalIgnoreCase ) )
+		{
+			type = ResourceType.AnimationGraph;
+			return new StudioGraphLoader( name[4..^3] );
+		}
 		if ( !npcAnimations ) return null;
 		if ( name.Equals( "npc.skel", StringComparison.OrdinalIgnoreCase ) )
 		{
@@ -18,6 +23,25 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 		if ( !name.EndsWith( ".anim", StringComparison.OrdinalIgnoreCase ) ) return null;
 		type = ResourceType.AnimationClip;
 		return new StudioAnimationLoader( name[..^5] );
+	}
+
+	sealed class StudioGraphLoader( string recipe ) : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			var studio = (ModelLoader)Parent;
+			var parts = recipe.Split( "--", StringSplitOptions.None );
+			if ( parts.Length != 2 || Model.Load( studio.Path ) is not { IsError: false } ) return null;
+			studio.EnsureNpcAnimations();
+			var sequences = new List<StudioSequence>();
+			foreach ( var token in parts[0].Split( '.', StringSplitOptions.RemoveEmptyEntries ) )
+			{
+				if ( !int.TryParse( token, out var index ) || (uint)index >= studio.Sequences.Count ) return null;
+				sequences.Add( studio.Sequences[index] );
+			}
+			var parameters = parts[1].Length == 0 ? [] : parts[1].Split( '.' ).Select( p => p.Length == 0 ? null : p ).ToArray();
+			return studio.AnimationGraphs.GetGraph( sequences.ToArray(), studio.Controllers, parameters );
+		}
 	}
 
 	sealed class StudioAnimationLoader( string sequenceName = null ) : ResourceLoader<GameMount>
@@ -81,15 +105,15 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 			var source = mdlFile.SequenceTransforms[index++];
 			if ( source is null || string.IsNullOrWhiteSpace( sequence.Label ) ) continue;
 			var name = names[index - 1];
-			sequences.Add( CreateSequence( main, name, sequence, source.Transforms, source.PitchFrames ) );
+			sequences.Add( CreateSequence( sequences.Count, main, name, sequence, source.Transforms, source.PitchFrames ) );
 		}
 		var bones = mdlFile.Bones.ToArray();
 		PrepareSkeleton( mdlFile, main, bones, UniqueStudioNames( bones.Select( bone => bone.Name ).ToArray(), "unnamed bone" ) );
 		Sequences = sequences;
 	}
 
-	static StudioSequence CreateSequence( BinaryReader reader, string name, Mdl.SequenceDesc description, Transform[] frames, Transform[] pitchFrames )
-		=> new( name, description, Mdl.File.ReadEvents( reader, description ).OrderBy( x => x.Frame ).ToArray(), frames, pitchFrames );
+	static StudioSequence CreateSequence( int index, BinaryReader reader, string name, Mdl.SequenceDesc description, Transform[] frames, Transform[] pitchFrames )
+		=> new( index, name, description, Mdl.File.ReadEvents( reader, description ).OrderBy( x => x.Frame ).ToArray(), frames, pitchFrames );
 
 	void ReadAnimations( Mdl.File mdlFile, BinaryReader main, bool includePitchBlends )
 	{
@@ -356,7 +380,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 				animation.AddFrame( transforms.Slice( frameIndex * boneCount, boneCount ) );
 			}
 
-			sequences.Add( CreateSequence( main, animation.Name, sequence,
+			sequences.Add( CreateSequence( sequences.Count, main, animation.Name, sequence,
 				npcAnimations ? source.Transforms : null, source.PitchFrames ) );
 		}
 
