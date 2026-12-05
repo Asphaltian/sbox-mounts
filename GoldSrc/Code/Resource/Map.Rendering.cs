@@ -112,7 +112,6 @@ partial class MapBuilder
 			var renderer = parent.AddComponent<ModelRenderer>( false );
 			renderer.Model = geometry.Surfaces;
 			renderer.Tint = tint;
-			_lightStyles.Renderers.Add( renderer );
 			renderer.Enabled = true;
 		}
 		foreach ( var batch in geometry.StaticMeshes )
@@ -148,7 +147,6 @@ partial class MapBuilder
 				renderer.Fragments = aggregate.Fragments;
 				renderer.Model = aggregate.Model;
 				renderer.Tint = key.Tint;
-				_lightStyles.Renderers.Add( renderer );
 				renderer.Enabled = true;
 				child.Enabled = true;
 			}

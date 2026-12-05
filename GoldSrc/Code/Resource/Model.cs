@@ -457,7 +457,12 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 		material?.SetFeature( "F_FULLBRIGHT", flags.HasFlag( Mdl.LightingFlags.FullBright ) ? 1 : 0 );
 		material?.SetFeature( "F_ADDITIVE", flags.HasFlag( Mdl.LightingFlags.Additive ) ? 1 : 0 );
 		if ( material is not null )
+		{
+			var lit = (flags & (Mdl.LightingFlags.FullBright | Mdl.LightingFlags.Additive)) == 0;
+			material.Attributes.Set( "NeedsLightProbe", lit );
+			material.Attributes.Set( "UsesBakedLightingFromProbe", lit );
 			Host.BindSurface( material, name );
+		}
 		return material;
 	}
 
