@@ -203,6 +203,7 @@ public partial class Npc : BaseNpc
 		{
 			if ( _script.IsValid() ) UpdateScript();
 			else if ( ScriptedIdle is null ) UpdateLeap();
+			else AdvanceAction();
 		}
 		UpdateSequence();
 	}

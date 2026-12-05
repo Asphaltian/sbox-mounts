@@ -96,6 +96,8 @@ public partial class Npc
 	{
 		if ( ScriptGait is {} gait && Movement.IsValid() )
 		{
+			// Damage stops the approach to play a flinch. Finish it before resuming the route.
+			if ( AdvanceAction() ) return;
 			if ( _needsNavigationEntry )
 			{
 				if ( !_script.Map.NavigationReady ) return;
