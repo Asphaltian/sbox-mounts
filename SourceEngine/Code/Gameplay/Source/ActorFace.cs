@@ -20,7 +20,6 @@ public sealed class ActorFace : Component
 	Model _model;
 	ModelFlexRules _rules;
 	bool _canBlink;
-	float[] _trackWeights;
 	[Property] public bool RepeatExpression { get; set; }
 	[Property] public string PhonemeFile { get; set; } = "phonemes";
 	internal float MaxBlinkInterval { get; set; } = 4.5f;
@@ -82,30 +81,12 @@ public sealed class ActorFace : Component
 		var expression = _mount.FacialScene( Expression );
 		float expressionTime = ExpressionAge;
 		if ( RepeatExpression && expression is { Duration: > 0, LoopEnd: 0 } ) expressionTime %= expression.Duration;
-		var voice = renderer.Voice;
-		WaveSentence sentence = null;
-		IReadOnlyList<float> visemes = null;
-		if ( voice.IsValid() && !voice.Finished && voice.SoundFile is { } file )
-		{
-			if ( voice != speech?.VoiceHandle ) dialogue = null;
-			WaveSentence.BySound.TryGetValue( file, out sentence );
-			if ( sentence is null && _face.HasVisemePoses && dialogue?.IgnorePhonemes != true )
-			{
-				if ( file.Visemes is { } track )
-				{
-					_trackWeights ??= new float[Visemes.Count];
-					track.Sample( voice.Time, _trackWeights );
-					visemes = _trackWeights;
-				}
-				else if ( file.IsValidForPlayback )
-				{
-					voice.LipSync.Enabled = true;
-					visemes = voice.LipSync.Visemes;
-				}
-			}
-		}
-		_face.Update( sentence, voice?.Time ?? 0, blink, expression, expressionTime,
-			EyeTarget ?? (_npc.Animation is { IsLooking: true } animation ? animation.CalculateLookPosition() : null), dialogue, ageOfLine, visemes );
+		var voice = speech?.VoiceHandle;
+		var visemes = speech?.ResponseScene is not null && speech.Sentence is null && voice.IsValid() && _face.HasVisemePoses && dialogue?.IgnorePhonemes != true
+			? voice.LipSync : null;
+		if ( visemes is not null ) visemes.Enabled = true;
+		_face.Update( speech?.Sentence, speech?.VoiceHandle?.Time ?? 0, blink, expression, expressionTime,
+			EyeTarget ?? (_npc.Animation is { IsLooking: true } animation ? animation.CalculateLookPosition() : null), dialogue, ageOfLine, visemes?.Visemes );
 	}
 
 	protected override void OnDisabled() => _face?.Clear();
