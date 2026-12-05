@@ -2,8 +2,9 @@ using System;
 
 namespace Source1;
 
-internal sealed class ModelLoader( string fullPath ) : ResourceLoader<SourceGameMount>
+internal sealed class ModelLoader( string fullPath, bool mirrored = false ) : ResourceLoader<SourceGameMount>
 {
+	internal const string MirroredView = "mirrored.vmdl";
 	private volatile Task<SourceModel> _prepared;
 	private volatile WeakReference<Model> _built;
 
@@ -12,7 +13,7 @@ internal sealed class ModelLoader( string fullPath ) : ResourceLoader<SourceGame
 		// A synchronous caller can wait for an existing worker read without pumping the main thread.
 		var pending = _prepared;
 		var source = pending is null ? Host.ReadSourceModel( fullPath, animated: true ) : pending.GetAwaiter().GetResult();
-		var model = source.Build( Path );
+		var model = source.Build( Path, mirrored );
 		if ( model.IsValid() && !model.IsError )
 			_built = new( model );
 
@@ -62,6 +63,12 @@ internal sealed class ModelLoader( string fullPath ) : ResourceLoader<SourceGame
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
 		type = default;
+		if ( !mirrored && name == MirroredView )
+		{
+			type = ResourceType.Model;
+			return new ModelLoader( fullPath, true );
+		}
+
 		if ( name.Equals( SourceAnimations.SkeletonName, StringComparison.OrdinalIgnoreCase ) )
 		{
 			type = ResourceType.AnimationSkeleton;
@@ -82,7 +89,7 @@ internal sealed class ModelLoader( string fullPath ) : ResourceLoader<SourceGame
 	}
 }
 
-internal sealed partial class SourceModelBuilder( SourceGameMount mount, string fullPath )
+internal sealed partial class SourceModelBuilder( SourceGameMount mount, string fullPath, bool mirrored = false )
 {
 	private SourceGameMount Host { get; } = mount;
 	private string FullPath { get; } = fullPath;

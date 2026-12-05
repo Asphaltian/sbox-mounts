@@ -20,7 +20,19 @@ public sealed class MountedModel : Component
 	BoxCollider _bounds;
 
 	internal SourceGameMount SourceMount => Sandbox.Mounting.Directory.Get( MountName ) as SourceGameMount;
-	internal string ResourcePath => $"mount://{MountName}/{ResolvedModelPath}.vmdl";
+	internal string ResourcePath
+	{
+		get
+		{
+			var model = ResolvedModelPath;
+			var path = $"mount://{MountName}/{model}.vmdl";
+			if ( GetComponentInParent<ViewModel>( true ) is { } view
+				&& SourceMount?.FindWeaponScript( model, null, FallbackModelPath, view.WeaponClass ) is { BuiltRightHanded: false } script
+				&& string.Equals( script.ViewModel, model, StringComparison.OrdinalIgnoreCase ) )
+				return $"{path}/{ModelLoader.MirroredView}";
+			return path;
+		}
+	}
 
 	/// <summary>
 	/// The model this mount provides: <see cref="ModelPath"/>, else <see cref="FallbackModelPath"/>. A viewmodel's fallback is

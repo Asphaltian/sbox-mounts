@@ -680,7 +680,7 @@ public class ViewModel : BaseWeaponModel
 		var data = WeaponSetup.Of( _weapon )?.Data;
 		if ( data is null ) return;
 		_mirroredModel = Renderer.Model;
-		var mirror = data.BuiltRightHanded == false && data.ViewModel is { } path && Renderer.Model.Name.Contains( path, StringComparison.OrdinalIgnoreCase );
+		var mirror = Renderer.Model.Name.EndsWith( "/" + ModelLoader.MirroredView, StringComparison.OrdinalIgnoreCase );
 		Renderer.GameObject.LocalScale = mirror ? new Vector3( 1, -1, 1 ) : Vector3.One;
 		_eventAttachments = data.BuiltRightHanded == false && !mirror ? MirrorTwins( Renderer.Model ) : [];
 	}
