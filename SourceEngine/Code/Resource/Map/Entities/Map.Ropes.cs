@@ -53,7 +53,7 @@ partial class MapLoader
 			line.Additive = surface.Additive;
 			line.Color = Color.White.WithAlpha( surface.Alpha );
 			line.Lighting = true;
-			line.CastShadows = false;
+			line.CastShadows = line.Opaque && (entity.Integer( "effects" ) & 16) == 0;
 #pragma warning disable CS0618
 			line.Texturing = line.Texturing with
 			{
