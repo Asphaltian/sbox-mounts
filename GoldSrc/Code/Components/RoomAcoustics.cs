@@ -19,10 +19,16 @@ public sealed class RoomAcoustics : Component
 	{
 		if ( _next > 0 || !Scene.Camera.IsValid() ) return;
 		_next = 0.25f;
+		if ( GetComponent<MapState>() is not { } state )
+		{
+			RemoveProcessor();
+			return;
+		}
+
 		var ear = Scene.Camera.WorldPosition;
 		SoundRoom nearest = null;
 		float best = float.MaxValue;
-		foreach ( var room in GetComponent<MapState>().Entities.OfType<SoundRoom>() )
+		foreach ( var room in state.Entities.OfType<SoundRoom>() )
 		{
 			if ( !room.IsValid() ) continue;
 			float distance = ear.DistanceSquared( room.WorldPosition );
