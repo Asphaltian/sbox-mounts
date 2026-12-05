@@ -23,7 +23,7 @@ partial class MapLoader
 			};
 			child.Tags.Add( "world" );
 			child.Tags.Add( "source1_water" );
-			var renderer = child.AddComponent<ModelRenderer>();
+			var renderer = skybox ? child.AddComponent<SourceSkyboxWaterRenderer>() : child.AddComponent<ModelRenderer>();
 			renderer.Model = water.Model;
 			renderer.RenderType = ModelRenderer.ShadowRenderType.Off;
 			// CSkyboxView draws water with the sky world, without reflection/refraction views.
