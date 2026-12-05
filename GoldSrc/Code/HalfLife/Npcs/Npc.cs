@@ -1,5 +1,6 @@
 using System;
 using Sandbox.Npcs;
+using Sandbox.Npcs.Layers;
 
 namespace GoldSrc.HalfLife;
 
@@ -193,7 +194,8 @@ public partial class Npc : BaseNpc
 	protected override void OnUpdate()
 	{
 		if ( ScriptedIdle is null && !_script.IsValid() ) base.OnUpdate();
-		if ( MapNavigation.IsValid() ) MapNavigation.UpdatePosition = Movement?.MoveTarget.HasValue == true;
+		if ( MapNavigation.IsValid() && Movement is NavigationLayer { MovementMode: NavigationLayer.MovementModes.Kinematic } )
+			MapNavigation.UpdatePosition = Movement.MoveTarget.HasValue;
 		if ( !_loaded || Health <= 0 )
 			return;
 
@@ -276,11 +278,10 @@ public partial class Npc : BaseNpc
 			point = projected.Value;
 		}
 
-		if ( MapNavigation.IsValid() && !MapNavigation.UpdatePosition )
+		if ( MapNavigation.IsValid() && !Movement.MoveTarget.HasValue )
 		{
 			// A scripted teleport can move the actor while the nav agent is parked.
 			MapNavigation.SetAgentPosition( WorldPosition );
-			MapNavigation.UpdatePosition = true;
 		}
 		Movement.MoveTo( point, stop, Definition.Speed * pace, faceTarget );
 		return true;

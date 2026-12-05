@@ -1,5 +1,6 @@
 using System;
 using GoldSrc.Maps;
+using Sandbox.Npcs.Layers;
 
 namespace GoldSrc.HalfLife;
 
@@ -13,7 +14,10 @@ public partial class Npc
 	internal void HoldMapPosition()
 	{
 		MapNavigation = GetComponent<NavMeshAgent>( true );
-		if ( MapNavigation.IsValid() ) MapNavigation.UpdatePosition = false;
+		if ( !MapNavigation.IsValid() ) return;
+		if ( GetComponent<NavigationLayer>( true ) is { } navigation )
+			navigation.MovementMode = NavigationLayer.MovementModes.Kinematic;
+		MapNavigation.UpdatePosition = false;
 	}
 
 	private Transform _scriptMark;
@@ -105,7 +109,7 @@ public partial class Npc
 				MoveToward( _scriptMark.Position, 8, gait.GroundSpeed > 0 ? gait.GroundSpeed / Definition.Speed : 1 );
 				return;
 			}
-			if ( WorldPosition.Distance( destination.Value ) > 8 ) return;
+			if ( Movement.Status != MovementLayer.MovementStatus.Arrived ) return;
 			Movement.Stop();
 			WorldRotation = _scriptMark.Rotation;
 		}
