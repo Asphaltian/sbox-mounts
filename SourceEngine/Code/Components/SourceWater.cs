@@ -6,6 +6,9 @@ namespace Source1;
 [Title( "Source Water" ), Category( "Source Engine" )]
 public sealed class SourceWater : Component, Component.ExecuteInEditor
 {
+	[ConVar( "source1_water_planar_reflections", Help = "Render planar reflections for Source water that requests them." )]
+	public static bool PlanarReflections { get; set; }
+
 	[Property] public ModelRenderer Renderer { get; set; }
 	[Property] public Material Material { get; set; }
 	[Property] public Fog Atmosphere { get; set; }
@@ -68,7 +71,8 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 		commands.Attributes.Set( "SourceWaterHasReflection", false );
 		commands.Attributes.Set( "SourceWaterHasRefraction", false );
 		Renderer.ExecuteBefore = commands;
-		if ( !(AboveWater && Reflect || Refract) || !camera.IsValid() || camera.Orthographic || camera.CustomProjectionMatrix is not null )
+		var captureReflection = PlanarReflections && AboveWater && Reflect;
+		if ( !(captureReflection || Refract) || !camera.IsValid() || camera.Orthographic || camera.CustomProjectionMatrix is not null )
 			return false;
 		if ( !camera.GetFrustum().IsInside( Renderer.Bounds, partially: true ) )
 			return false;
@@ -76,7 +80,7 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 		var normal = WorldRotation.Up * (WorldScale.z < 0 ? -1 : 1);
 		if ( AboveWater != (Vector3.Dot( camera.WorldPosition - origin, normal ) >= 0) )
 			return false;
-		if ( !Reflect )
+		if ( !captureReflection )
 		{
 			var eye = WorldTransform.PointToLocal( camera.WorldPosition );
 			var bounds = Renderer.Model.Bounds;
@@ -103,7 +107,7 @@ public sealed class SourceWater : Component, Component.ExecuteInEditor
 			if ( !ReflectSkybox3D ) _reflectionExclusions.Add( "source1_skybox3d" );
 		}
 
-		if ( Reflect && AboveWater )
+		if ( captureReflection )
 		{
 			var target = commands.GetRenderTarget( "Source water reflection", 1, ImageFormat.RGBA16161616F, ImageFormat.None );
 			var view = commands.DrawReflection( camera, new Plane( origin, normal ), target, new ReflectionSetup
