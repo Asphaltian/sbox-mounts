@@ -25,7 +25,6 @@ public sealed class SentencePlayer : Component
 	bool _oneShot;
 	SoundHandle _handle;
 	internal SoundHandle VoiceHandle => _handle;
-	internal WaveSentence Sentence { get; private set; }
 	TimeUntil? _startSound;
 	internal FaceScene ResponseScene { get; private set; }
 	internal TimeSince ResponseAge { get; private set; }
@@ -129,7 +128,6 @@ public sealed class SentencePlayer : Component
 	{
 		_handle?.Stop();
 		ResponseScene = null;
-		Sentence = null;
 		_waves = [];
 		_speech = null;
 	}
@@ -149,7 +147,6 @@ public sealed class SentencePlayer : Component
 
 		if ( _startSound is { } start && start > 0 ) return;
 		if ( _handle.IsValid() ) return;
-		Sentence = null;
 
 		if ( Application.IsDedicatedServer ) return;
 		if ( _next >= _waves.Length )
@@ -184,8 +181,6 @@ public sealed class SentencePlayer : Component
 
 		if ( offset > Time.Delta * pitch ) _handle.Time = offset;
 		_startSound = null;
-		WaveSentence.BySound.TryGetValue( file, out var sentence );
-		Sentence = sentence;
 		_handle.Parent = GameObject;
 		_handle.FollowParent = true;
 		_handle.LocalTransform = new Transform( Mouth( npc ) );
