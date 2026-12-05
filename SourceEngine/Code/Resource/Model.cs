@@ -137,6 +137,11 @@ internal sealed partial class SourceModelBuilder( SourceGameMount mount, string 
 		AddMetadata( builder, mdl, boneNames, viewBounds );
 		AddHitboxes( builder, mdl, boneNames );
 		AddGameData( builder, mdl, physics );
+		if ( mdl.FlexRules is { } rules && Host.ExpressionFile( "phonemes" ) is { } phonemes )
+		{
+			var frames = SpeechMorphFrames.Build( rules, phonemes );
+			if ( frames.Count > 0 ) builder.WithData( frames );
+		}
 
 		string[] animatedBones = null;
 		if ( animations is not null )
