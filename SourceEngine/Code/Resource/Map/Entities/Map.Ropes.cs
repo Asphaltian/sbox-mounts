@@ -127,7 +127,7 @@ partial class MapLoader
 			if ( wind.GustDelay <= 0.1f ) wind.GustDelay = 10;
 			wind.ExtraGustDelay = Math.Max( 0, entity.Number( "maxgustdelay" ) );
 			wind.GustDuration = Math.Max( 0, entity.Number( "gustduration" ) );
-			wind.DirectionChange = Math.Clamp( entity.Integer( "gustdirchange" ), 0, 360 );
+			wind.DirectionChange = (int)Math.Clamp( entity.Number( "gustdirchange" ), 0, 360 );
 			go.Enabled = true;
 			return wind;
 
