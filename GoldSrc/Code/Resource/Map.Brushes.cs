@@ -45,10 +45,12 @@ partial class MapBuilder
 		if ( className == "func_ladder" )
 		{
 			var ladder = new GameObject( true, EntityName( entity ) ) { IsStatic = true };
-			ladder.WorldPosition = entity.Origin + (bspModel.Mins + bspModel.Maxs) * 0.5f;
+			var bounds = LadderBounds( bsp, bspModel, out var rotation );
+			ladder.WorldPosition = entity.Origin + rotation * bounds.Center;
+			ladder.WorldRotation = rotation;
 			ladder.Tags.Add( "ladder" );
 			var collider = ladder.AddComponent<BoxCollider>();
-			collider.Scale = bspModel.Maxs - bspModel.Mins;
+			collider.Scale = bounds.Size;
 			collider.IsTrigger = true;
 			collider.Static = true;
 			return;
@@ -77,10 +79,10 @@ partial class MapBuilder
 		{
 			_wiring.Add( () =>
 			{
-				var train = _mapState.Find( entity.Target ) as TrackTrain;
+				var train = _mapState.FindAll( entity.Target ).OfType<TrackTrain>().FirstOrDefault( x => !x.NoRotation );
 				if ( !train.IsValid() ) return;
 				var offset = entity.Origin - train.PlacedOrigin;
-				train.ControlBounds = new BBox( bspModel.Mins + offset, bspModel.Maxs + offset );
+				train.ControlBounds = new BBox( bspModel.Mins + offset, bspModel.Maxs + offset ).Grow( 1 );
 			} );
 			return;
 		}

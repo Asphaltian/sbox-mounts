@@ -6,6 +6,11 @@ public sealed class DeadSecurityGuard : PosedCorpse
 {
 	public enum Position { Back, Side, Stomach }
 	[Property] public Position Pose { get; set; }
+	internal override void ConfigureMapEntity( Bsp.Entity entity )
+	{
+		Pose = (Position)entity.GetInt( "pose" );
+	}
+
 	internal override string PoseName => Pose switch
 	{
 		Position.Side => "lying_on_side",

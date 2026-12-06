@@ -109,7 +109,7 @@ partial class MapBuilder
 		effect.FrameRate = entity.GetFloat( "framerate" );
 		effect.Scale = entity.GetFloat( "scale", 1 );
 		effect.RenderMode = entity.RenderMode;
-		effect.NoDissipation = entity.GetInt( "renderfx" ) == 14;
+		effect.NoDissipation = entity.GetInt( "renderfx" ) == SpriteEffect.NoDissipationFx;
 		effect.RenderAmount = entity.RenderAmt;
 		effect.RenderColor = new Color( entity.RenderColor.x / 255f, entity.RenderColor.y / 255f, entity.RenderColor.z / 255f );
 		effect.TextureFormat = sprite.TextureFormat;

@@ -5,6 +5,8 @@ namespace GoldSrc.Maps;
 [Title( "GoldSrc Sprite" ), Icon( "flare" )]
 public sealed class SpriteEffect : MapEntity
 {
+	internal const int NoDissipationFx = 14;
+
 	public sealed class Frame
 	{
 		public Sprite Sprite { get; set; }
@@ -47,7 +49,17 @@ public sealed class SpriteEffect : MapEntity
 
 	protected override void OnStart()
 	{
-		if ( !Temporary || !_initialized ) Initialize();
+		if ( !_initialized ) Initialize();
+	}
+
+	internal void RestorePlayback( bool on, float frame )
+	{
+		if ( !_initialized ) Initialize();
+		IsOn = on;
+		CurrentFrame = frame;
+		_lastThink = 0;
+		_nextThink = 0.1f;
+		UpdateRenderer();
 	}
 
 	public void Initialize()

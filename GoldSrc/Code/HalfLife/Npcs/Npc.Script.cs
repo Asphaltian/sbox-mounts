@@ -88,8 +88,7 @@ public partial class Npc
 
 	internal virtual void SpeakMapSentence( string sentence, float duration, GameObject listener, float volume, float attenuation, bool silenceFriends )
 	{
-		if ( !string.IsNullOrEmpty( sentence ) )
-			_audio?.Emit( $"!{sentence.TrimStart( '!' )}", WorldPosition, volume, VoicePitch, this as VoicedNpc, attenuation );
+		_audio?.EmitSentence( sentence, WorldPosition, volume, VoicePitch, this as VoicedNpc, attenuation );
 	}
 
 	protected virtual bool FaceScriptMark( Rotation mark )

@@ -5,6 +5,8 @@ namespace GoldSrc.HalfLife;
 
 public sealed class ModelCycler : Cycler, Component.IDamageable
 {
+	internal override bool CanSpeakSentence( bool followersOnly ) => !followersOnly;
+
 	public readonly record struct Playback( int Sequence, float Offset, float Started, bool Playing )
 	{
 		public float Time => Offset + (Playing ? Sandbox.Time.Now - Started : 0);

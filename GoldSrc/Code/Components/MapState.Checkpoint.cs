@@ -32,6 +32,9 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public HalfLife.Npc.SavedScript Script { get; set; }
 		public int? Count { get; set; }
 		public float? CounterValue { get; set; }
+		public float? ConveyorSpeed { get; set; }
+		public float? SpriteFrame { get; set; }
+		public bool? BrushOn { get; set; }
 		public bool Running { get; set; }
 		public float Elapsed { get; set; }
 		public int EventIndex { get; set; }
@@ -39,6 +42,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public BrushMover.SavedMove Move { get; set; }
 		public MonsterMaker.SavedMaker Maker { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
+		public PathNode.SavedPath Path { get; set; }
 	}
 
 	private sealed record SavedActor( System.Text.Json.Nodes.JsonObject Object, float Health, HalfLife.Npc.SavedScript Script );
@@ -148,7 +152,12 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			data.Entities[entity.EntityIndex] = entry;
 			switch ( entity )
 			{
+				case ToggleBrush wall: entry.ColliderEnabled = wall.Visible; break;
+				case WallBrush { Conveyor: true } belt: entry.ConveyorSpeed = belt.Speed; break;
+				case WallBrush wall when wall.Appearance.IsValid(): entry.BrushOn = wall.Appearance.Frame != 0; break;
+				case ButtonTarget button: entry.BrushOn = button.IsOn; break;
 				case Light light: entry.Running = light.IsOn; break;
+				case SpriteEffect sprite: entry.SpriteFrame = sprite.CurrentFrame; entry.Running = sprite.IsOn; break;
 				case Counter counter: entry.Count = counter.Remaining; break;
 				case GameCounter counter: entry.CounterValue = counter.Count; break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
@@ -159,6 +168,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case MonsterMaker maker: entry.Maker = maker.CaptureMaker(); break;
 				case BrushMover mover: entry.Move = mover.CaptureMove(); break;
 				case TrackTrain train: entry.Train = train.CaptureTrain(); break;
+				case PathNode node: entry.Path = node.CapturePath(); break;
 				case MultiSource source: entry.Inputs = source.InputStates; break;
 				case MultiManager manager:
 					entry.Running = manager.Running;
@@ -176,6 +186,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		var data = Json.Deserialize<Snapshot>( json );
 		if ( data?.Map != GetComponentInParent<MapInstance>().MapName ) return;
 		if ( filename?.StartsWith( "goldsrc/checkpoints/", StringComparison.Ordinal ) == true ) _checkpoint = filename;
+		Globals.Clear();
 		foreach ( var pair in data.Globals ) SetGlobal( pair.Key, pair.Value );
 		if ( GetComponent<LightStyles>() is { } styles )
 			foreach ( var (style, pattern) in data.LightPatterns ) styles.SetStyle( style, pattern );
@@ -201,11 +212,16 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		{
 			if ( !entity.IsValid() || entity.EntityIndex < 0 ) continue;
 			if ( !data.Entities.TryGetValue( entity.EntityIndex, out var entry ) ) { entity.Kill(); continue; }
-			if ( entity.GetComponent<Collider>( true ) is {} collider ) collider.Enabled = entry.ColliderEnabled;
+			if ( entity is ToggleBrush wall ) wall.SetVisible( entry.ColliderEnabled );
+			else if ( entity.GetComponent<Collider>( true ) is {} collider ) collider.Enabled = entry.ColliderEnabled;
 			switch ( entity )
 			{
 				case Light light when data.LightPatterns.ContainsKey( light.Style ): light.IsOn = entry.Running; break;
+				case SpriteEffect sprite when entry.SpriteFrame is float frame: sprite.RestorePlayback( entry.Running, frame ); break;
 				case Counter counter when entry.Count.HasValue: counter.Remaining = entry.Count.Value; break;
+				case WallBrush { Conveyor: true } belt when entry.ConveyorSpeed is float speed: belt.SetConveyorSpeed( speed ); break;
+				case WallBrush wallBrush when entry.BrushOn is bool wallOn && wallBrush.Appearance.IsValid(): wallBrush.Appearance.Frame = wallOn ? 1 : 0; break;
+				case ButtonTarget button when entry.BrushOn is bool buttonOn: button.SetOn( buttonOn ); break;
 				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
@@ -217,6 +233,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 				case MonsterMaker maker when entry.Count.HasValue: maker.Count = entry.Count.Value; break;
 				case BrushMover mover when entry.Move is not null: mover.RestoreMove( entry.Move ); break;
 				case TrackTrain train when entry.Train is not null: train.RestoreTrain( entry.Transform, entry.Train ); break;
+				case PathNode node when entry.Path is not null: node.RestorePath( entry.Path ); break;
 				case MultiSource source when entry.Inputs is not null: source.InputStates = entry.Inputs; source.Initialized = true; break;
 				case MultiManager manager:
 					manager.Running = entry.Running;

@@ -66,11 +66,11 @@ public sealed class TriggerVolume : MapEntity, Component.ITriggerListener
 		if ( !CanTrigger || !other.IsValid() || Hurt ) return;
 		if ( _fired && (FireOnce || Wait <= 0f) || Time.Now < _nextFire ) return;
 		var player = IsPlayer( other );
-		var monster = AllowMonsters && other.GetComponentInParent<Monster>().IsValid();
+		var monster = AllowMonsters && !player ? BrushInteraction.MonsterRoot( other.GameObject ) : null;
 		var pushable = AllowPushables && other.GameObject.Tags.Has( "goldsrc_pushable" );
-		if ( !(player && !NoClients || monster || pushable) ) return;
+		if ( !(player && !NoClients || monster.IsValid() || pushable) ) return;
 		var controller = other.GetComponentInParent<PlayerController>();
-		var activator = controller.IsValid() ? controller.GameObject : other.GameObject;
+		var activator = controller.IsValid() ? controller.GameObject : monster ?? other.GameObject;
 		if ( !IsMasterTriggered( activator ) ) return;
 
 		_fired = true;

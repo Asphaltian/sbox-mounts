@@ -15,7 +15,8 @@ public sealed class SparkBurst : Component
 
 	public static void Spawn( GameObject parent, Vector3 position )
 	{
-		var go = new GameObject( true, "GoldSrc spark tracers" ) { Parent = parent };
+		if ( Application.IsDedicatedServer ) return;
+		var go = new GameObject( true, "GoldSrc spark tracers" ) { Parent = parent, NetworkMode = NetworkMode.Never };
 		var burst = go.AddComponent<SparkBurst>();
 		burst._age = 0;
 		for ( var i = 0; i < 8; i++ )
@@ -102,7 +103,7 @@ public sealed class SparkShower : MapEntity
 			if ( _velocity.x * _velocity.x + _velocity.y * _velocity.y < 10 ) _life = 0;
 		}
 		if ( _nextBurst > 0 ) return;
-		if ( !Application.IsDedicatedServer ) SparkBurst.Spawn( GameObject.Parent, WorldPosition );
+		SparkBurst.Spawn( GameObject.Parent, WorldPosition );
 		_life -= 0.1f;
 		if ( _life <= 0 )
 		{

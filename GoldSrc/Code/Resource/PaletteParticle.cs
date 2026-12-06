@@ -1,4 +1,4 @@
-namespace GoldSrc.HalfLife;
+namespace GoldSrc;
 
 internal static class PaletteParticle
 {

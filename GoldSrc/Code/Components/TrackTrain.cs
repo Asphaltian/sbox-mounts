@@ -46,8 +46,13 @@ public sealed class TrackTrain : MapEntity
 	[Property] public BBox ControlBounds { get; set; }
 	public PathNode CurrentPath => _node;
 
-	public bool OnControls( GameObject player ) => !NoControl && player.IsValid()
-		&& ControlBounds.Contains( WorldTransform.PointToLocal( player.WorldPosition ) );
+	public bool OnControls( GameObject player )
+	{
+		if ( NoControl || !player.IsValid() ) return false;
+		var origin = player.WorldPosition;
+		if ( player.GetComponent<PlayerController>() is { } controller ) origin += Vector3.Up * (controller.CurrentHeight * 0.5f);
+		return ControlBounds.Contains( WorldTransform.PointToLocal( origin ) );
+	}
 
 	/// <summary>The looping "sounds" WAV, played while the train is moving.</summary>
 	[Property, Group( "Sounds" )] public SoundEvent MoveSound { get; set; }

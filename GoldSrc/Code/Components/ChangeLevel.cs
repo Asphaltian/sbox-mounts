@@ -101,7 +101,7 @@ public sealed class ChangeLevel : MapEntity, Component.ITriggerListener
 			} )
 			.Select( a => (Actor: a.PrepareTransfer( holder, instance.MapName ), Offset: a.WorldPosition - landmark.WorldPosition, a.WorldRotation) ).ToArray();
 		var offset = player.WorldPosition - landmark.WorldPosition;
-		var globals = Map.Globals.ToArray();
+		var globals = Map.Globals;
 		var eye = player.EyeAngles;
 		var velocity = player.Body.Velocity;
 		var name = LandmarkName;
@@ -110,9 +110,10 @@ public sealed class ChangeLevel : MapEntity, Component.ITriggerListener
 		var destination = Destination;
 
 		Fire( OnTrigger, activator );
+		var outgoingStates = globals.ToArray();
 		transition.Begin( instance, destination, name, checkpoint, next =>
 		{
-			foreach ( var pair in globals ) next.Map.SetGlobal( pair.Key, pair.Value );
+			foreach ( var pair in outgoingStates ) next.Map.SetGlobal( pair.Key, pair.Value );
 			foreach ( var actor in actors ) actor.Actor.Arrive( next, destination, actor.Offset, actor.WorldRotation );
 			foreach ( var train in trains )
 			{

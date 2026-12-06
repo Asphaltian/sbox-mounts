@@ -189,6 +189,8 @@ partial class MapBuilder
 				maker.ChildClass = entity.GetString( "monstertype" );
 				maker.ChildName = entity.GetString( "netname" );
 				maker.PrefabPath = $"mount://{Host.Ident}/entities/npcs/{maker.ChildClass}.prefab";
+				if ( Host.GetByPath( maker.PrefabPath ) is null )
+					maker.PrefabPath = $"mount://{Host.Ident}/entities/items/{maker.ChildClass}.prefab";
 				maker.Count = entity.GetInt( "monstercount" );
 				maker.MaxLive = entity.GetInt( "m_imaxlivechildren" );
 				maker.Interval = entity.GetFloat( "delay" );
@@ -232,11 +234,8 @@ partial class MapBuilder
 				fade.TargetName = entity.TargetName;
 				var rgb = entity.RenderColor / 255f;
 				fade.Tint = new Color( rgb.x, rgb.y, rgb.z, entity.RenderAmt / 255f );
-				fade.Duration = FadeTime( entity.GetFloat( "duration" ) );
-				fade.Hold = FadeTime( entity.GetFloat( "holdtime" ) );
-				fade.FadeIn = (entity.SpawnFlags & 1) != 0;
-				fade.Modulate = (entity.SpawnFlags & 2) != 0;
-				fade.OnlyActivator = (entity.SpawnFlags & 4) != 0;
+				fade.Duration = ScreenEffects.FixedUnsigned16( entity.GetFloat( "duration" ), 4096 );
+				fade.Hold = ScreenEffects.FixedUnsigned16( entity.GetFloat( "holdtime" ), 4096 );
 				if ( className == "player_loadsaved" )
 				{
 					var restart = go.AddComponent<RestartLevel>();
@@ -248,6 +247,9 @@ partial class MapBuilder
 					RegisterTarget( entity, restart );
 					return;
 				}
+				fade.FadeIn = (entity.SpawnFlags & 1) != 0;
+				fade.Modulate = (entity.SpawnFlags & 2) != 0;
+				fade.OnlyActivator = (entity.SpawnFlags & 4) != 0;
 				RegisterTarget( entity, fade );
 				WireTrigger( entity, fade );
 				return;
@@ -385,9 +387,6 @@ partial class MapBuilder
 		RegisterTarget( entity, cue );
 		return cue;
 	}
-
-	// ScreenFade sends both times as unsigned 4.12 fixed point.
-	private static float FadeTime( float seconds ) => (int)Math.Clamp( seconds * 4096f, 0f, ushort.MaxValue ) / 4096f;
 
 	internal static GameObject CreatePoint( Entity entity ) => new( true, EntityName( entity ) )
 	{

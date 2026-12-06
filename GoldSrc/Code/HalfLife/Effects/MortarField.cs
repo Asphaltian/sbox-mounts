@@ -66,7 +66,7 @@ public sealed class MortarField : MapEntity
 		var hit = strike.Scene.Trace.Ray( spot + Vector3.Up * 1024, spot + Vector3.Down * 1024 ).WithoutTags( "trigger" ).Run();
 		Flash( spot );
 		Blast.Detonate( strike, owner.IsValid() ? owner : strike, hit.EndPosition, hit.Normal, 200, hit.Hit, mortar: true );
-		GroundShake.Emit( strike.Scene, hit.EndPosition, 25, 150, 1, 750 );
+		ScreenEffects.Shake( strike.Scene, hit.EndPosition, 25, 150, 1, 750 );
 		strike.Destroy();
 	}
 
