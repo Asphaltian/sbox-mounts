@@ -33,6 +33,8 @@ internal sealed partial class PawnCatalog
 		public string[] ImpactTypes;
 		public bool Immune, Complains, Female, Gay, Cop, CowBoss;
 		public int HeadSkinIndex;
+		public float CowMilk;
+		public bool DiesAfterMilked;
 		public float RunDamage, Armor, HeadRatio, RifleHeadScale;
 		public string Shield;
 		public float HeadDrawScale = 1, AnthraxScale = 1;
@@ -579,6 +581,8 @@ internal sealed partial class PawnCatalog
 					case "DialogClass": data.Dialog = ReadObject(); break;
 					case "bIsGay": data.Gay = tag.BoolValue; break;
 					case "bIsFemale": data.Female = tag.BoolValue; break;
+					case "CowMilkMax": data.CowMilk = reader.ReadSingle(); break;
+					case "bDiesAfterMilked": data.DiesAfterMilked = tag.BoolValue; break;
 					case "TakesFireDamage": data.BurnDamageScale = reader.ReadSingle(); break;
 					case "TakesOnFireDamage": data.FireScale = reader.ReadSingle(); break;
 					case "TakesShockerDamage": data.ShockScale = reader.ReadSingle(); break;

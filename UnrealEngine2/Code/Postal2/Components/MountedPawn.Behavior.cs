@@ -239,7 +239,7 @@ public sealed partial class MountedPawn
 			ReportDrawnWeapon();
 		}
 		if ( ActiveSchedule is PhoneCallSchedule ongoing ) return ongoing;
-		if ( Stationary ) return GetSchedule<IdleSchedule>();
+		if ( Stationary || BeingMilked ) return GetSchedule<IdleSchedule>();
 		if ( ActiveSchedule is null && Phone.IsValid() && Game.Random.Float() < Call.Chance ) return GetSchedule<PhoneCallSchedule>();
 		if ( ActiveSchedule is null && Grazing is not null && ChooseGrazing() is { } grazing ) return grazing;
 		return Animal || Zombie ? GetSchedule<WanderSchedule>() : GetSchedule<BystanderWanderSchedule>();

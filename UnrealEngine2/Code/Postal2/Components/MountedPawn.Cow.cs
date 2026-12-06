@@ -10,6 +10,22 @@ public sealed partial class MountedPawn
 {
 	[Property] public float CowCalmDownChance { get; set; } = -1;
 	int scaredCowRuns;
+	[Property] public float MilkRemaining { get; set; }
+	[Property] public bool DiesAfterMilked { get; set; }
+	Weapons.Bucket milker;
+	bool BeingMilked => milker.IsValid() && milker.IsActive && milker.ActiveCow == this;
+
+	internal float DrawMilk( Weapons.Bucket bucket, float amount )
+	{
+		if ( BeingMilked && milker != bucket ) return 0;
+		milker = bucket;
+		if ( ActiveSchedule is WanderSchedule ) EndCurrentSchedule();
+		float drawn = System.MathF.Min( MilkRemaining, amount );
+		MilkRemaining -= drawn;
+		if ( MilkRemaining == 0 && DiesAfterMilked )
+			((IDamageable)this).OnDamage( new DamageInfo( Health, null, null ) );
+		return drawn;
+	}
 
 	public sealed record GrazingSettings( float FeedChance, float StandChance, float FeedTime, float StandTime );
 	[Property] public GrazingSettings Grazing { get; set; }

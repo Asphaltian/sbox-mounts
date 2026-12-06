@@ -409,6 +409,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				if ( Clip.Load( $"{path}/feed.anim" ) is { Duration: > 0 } feed && Clip.Load( $"{path}/{data.Idle}.anim" ) is { } stand )
 					npc.Grazing = new( data.FeedChance, data.StandBeforeFeedChance, feed.Duration, stand.Duration );
 			}
+			npc.MilkRemaining = data.CowMilk;
+			npc.DiesAfterMilked = data.DiesAfterMilked;
 			npc.Authority = data.Authority;
 			npc.ResistsCharge = data.Persistent || data.AuthorityClass;
 			npc.FriendOfAuthority = data.FriendOfAuthority;

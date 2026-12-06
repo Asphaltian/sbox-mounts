@@ -747,7 +747,7 @@ internal sealed partial class WeaponCatalog
 				else if ( key == "PLPawns/BucketWeapon" )
 				{
 					float prep = Inherited( key, e => e.StreamPrep ).Value, end = Inherited( key, e => e.StreamEnd ).Value;
-					setup = new BucketSetup( mesh, drawSpeed, prep, end );
+					setup = new BucketSetup( mesh, drawSpeed, prep, end, RegisterAmmo( context, Inherited( key, e => e.Ammo ), title ) );
 					context.Add( ResourceType.AnimationGraph, graph, new StreamingWeaponGraph( mesh, idleSpeed, drawSpeed, prep, Inherited( key, e => e.PrimarySpeed ).Value,
 						end, 0, new( "Holster", "Milk_Loop", "Load", [] ) ) );
 				}
