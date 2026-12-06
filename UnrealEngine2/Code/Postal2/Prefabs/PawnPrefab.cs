@@ -401,6 +401,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 					var contact = root.AddComponent<CowContact>();
 					contact.IgnoresMilkBucket = data.IgnoresMilkBucket;
 					contact.Duration = kick.Duration;
+					contact.RunDamage = data.RunDamage;
+					contact.Mass = data.Mass;
 				}
 				if ( Clip.Load( $"{path}/feed.anim" ) is { Duration: > 0 } feed && Clip.Load( $"{path}/{data.Idle}.anim" ) is { } stand )
 					npc.Grazing = new( data.FeedChance, data.StandBeforeFeedChance, feed.Duration, stand.Duration );

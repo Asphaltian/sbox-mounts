@@ -1,4 +1,5 @@
 using Sandbox;
+using Sandbox.Npcs;
 using Sandbox.Npcs.Layers;
 using Sandbox.Npcs.Schedules;
 using Sandbox.Npcs.Tasks;
@@ -108,6 +109,27 @@ public sealed partial class MountedPawn
 				if ( Status == TaskResult.Success ) ((MountedPawn)Npc).scaredCowRuns = 1;
 			}
 		}
+	}
+
+	internal bool TryRunningBump( CowContact contact, GameObject actor, BaseNpc npc, Vector3 point )
+	{
+		if ( ActiveSchedule is not ScaredCowSchedule ) return false;
+		if ( Health <= 0 || npc == this || npc is { Health: <= 0 } || SameGang( npc as MountedPawn )
+			|| (!npc.IsValid() && !actor.GetComponent<PlayerController>().IsValid())
+			|| actor.GetComponentInChildren<IDamageable>() is not { } target ) return true;
+
+		var direction = (actor.WorldPosition - WorldPosition).WithZ( 0 ).Normal;
+		if ( Vector3.Dot( WorldRotation.Forward, direction ) <= 0.8f
+			&& (npc?.GetComponent<NavMeshAgent>()?.Radius ?? 0) <= 50 * Units.InchesPerUnit ) return true;
+
+		var impulse = GetVelocity( GameObject ).WithZ( 0 ) * (contact.Mass * 0.01f);
+		impulse.z = impulse.Length * Game.Random.Float( 0.5f, 0.8f );
+		float amount = npc.IsValid() && npc is not MountedPawn { Animal: true } && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : contact.RunDamage;
+		ApplyAnimalImpact( actor, target, WorldPosition, point, impulse, amount );
+		Movement.Stop();
+		scaredCowRuns = 1;
+		EndCurrentSchedule();
+		return true;
 	}
 
 	void StrikeBehind()

@@ -12,10 +12,10 @@ public sealed partial class MountedPawn
 	[Property] public float RifleHeadHeight { get; set; }
 	[Property] public float RifleHeadScale { get; set; }
 
-	internal void ApplyAnimalImpact( GameObject victim, IDamageable target, Vector3 origin, Vector3 point, Vector3 impulse )
+	internal void ApplyAnimalImpact( GameObject victim, IDamageable target, Vector3 origin, Vector3 point, Vector3 impulse, float? damageAmount = null )
 	{
 		var npc = victim.GetComponent<BaseNpc>();
-		float amount = npc.IsValid() && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : 50;
+		float amount = damageAmount ?? (npc.IsValid() && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : 50);
 		var damage = new DamageInfo( amount, GameObject, GameObject ) { Origin = origin, Position = point, Impulse = impulse };
 		damage.Tags.Add( "blunt" );
 		target.OnDamage( damage );
