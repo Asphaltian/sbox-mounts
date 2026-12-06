@@ -296,6 +296,39 @@ internal sealed partial class RespawnMapLoader( string path, bool skybox = false
 	private R2.Mount Mount => (R2.Mount)Host;
 	private readonly List<Model> _models = [];
 
+	private string MapName => System.IO.Path.GetFileNameWithoutExtension( path ).ToLowerInvariant();
+
+	/// <summary>The level's name in the game's menus: a campaign level's mission (#SP_*_CAMPAIGN_NAME), a multiplayer map's #MP_*.</summary>
+	public override string Title => skybox ? null
+		: R2.Mount.Localize( MapName.StartsWith( "sp_" ) ? $"#{MapName}_campaign_name" : $"#{MapName}" ) is { } title && !title.StartsWith( '#' ) ? title : null;
+
+	/// <summary>
+	/// The level's picture in the game's menus: a multiplayer map's lobby image (menu_private_match.nut's mapImages, three of
+	/// them named apart from their map), a campaign level's mission select image from sp_levels, which only each mission's
+	/// first map has, so the mission's other maps take its.
+	/// </summary>
+	protected override Texture GetThumbnail()
+	{
+		var name = MapName;
+		var image = name switch
+		{
+			"mp_angel_city" => "loadscreens/mp_angle_city_r2_lobby",
+			"mp_lf_stacks" => "loadscreens/mp_stacks_lobby",
+			"mp_lf_meadow" => "loadscreens/mp_meadow_lobby",
+			_ when name.StartsWith( "mp_" ) => $"loadscreens/{name}_lobby",
+			_ => MissionImage( name ),
+		};
+		return image is null ? null : Mount.Assets?.LoadUiImage( image );
+	}
+
+	private string MissionImage( string level )
+	{
+		var levels = Mount.Assets?.ReadDataTable( "datatable/sp_levels.rpak" ) ?? [];
+		var mission = levels.FirstOrDefault( row => row.GetValueOrDefault( "level" ) == level )?.GetValueOrDefault( "levelNum" );
+		return levels.FirstOrDefault( row => row.GetValueOrDefault( "levelNum" ) == mission && !string.IsNullOrEmpty( row.GetValueOrDefault( "missionSelectImage" ) ) )
+			?.GetValueOrDefault( "missionSelectImage" );
+	}
+
 	/// <summary>The 3D skybox: the sky room's bounds, the sky_camera in it and how much bigger the room draws.</summary>
 	private readonly record struct SkyRoom( BBox Bounds, Vector3 Origin, float Scale );
 

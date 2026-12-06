@@ -81,6 +81,27 @@ public sealed class Mount : SourceGameMount
 		return $"mount://{Ident}/{path}";
 	}
 
+	/// <summary>A "#TOKEN" from the game's English strings (resource/r1_english.txt, UTF-16 "key" "value" pairs); other text as is.</summary>
+	internal static string Localize( string text )
+	{
+		if ( string.IsNullOrEmpty( text ) || text[0] != '#' ) return text ?? "";
+		var english = _english;
+		if ( english is null )
+		{
+			english = new Dictionary<string, string>( StringComparer.OrdinalIgnoreCase );
+			if ( Sandbox.Mounting.Directory.Get( "r2" ) is SourceGameMount mount && mount.TryOpenContentFile( "resource/r1_english.txt", out var stream ) )
+			{
+				using var reader = new StreamReader( stream, System.Text.Encoding.Unicode, true );
+				foreach ( System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches( reader.ReadToEnd(), "\"([^\"]+)\"\\s+\"([^\"]*)\"" ) )
+					english.TryAdd( m.Groups[1].Value, m.Groups[2].Value );
+				// Kept once read: the map picker can ask for titles before the mount's files are indexed.
+				_english = english;
+			}
+		}
+		return english.TryGetValue( text[1..], out var value ) ? value : text;
+	}
+	static Dictionary<string, string> _english;
+
 	private Lazy<MilesBank> miles = new( () => null );
 
 	/// <summary>The Miles sound bank (r2/sound), read when the mount registers its sounds.</summary>
