@@ -48,7 +48,7 @@ public sealed class BodyFire : Component
 			remaining -= delta;
 			pending += rate * delta;
 			int amount = remaining == 0 ? (int)System.MathF.Round( pending ) : (int)pending;
-			if ( amount * victim.FireScale >= 1 )
+			if ( amount * victim.BurnDamageScale * victim.FireScale >= 1 )
 			{
 				pending -= amount;
 				var hit = new DamageInfo( amount, attacker, GameObject ) { Position = WorldPosition, Origin = WorldPosition };

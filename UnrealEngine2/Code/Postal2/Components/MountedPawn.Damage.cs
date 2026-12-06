@@ -7,6 +7,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 public sealed partial class MountedPawn
 {
 	[Property] public Dictionary<string, float> RegionDamage { get; set; }
+	[Property] public float BurnDamageScale { get; set; } = 1;
 	[Property] public float Armor { get; set; }
 	[Property] public bool TakesHitsWithoutDamage { get; set; }
 	[Property] public float RifleHeadHeight { get; set; }
@@ -64,7 +65,11 @@ public sealed partial class MountedPawn
 		if ( Cat is { Whirling: true, Dervish: { } spin } ) scaleTaken = spin.DamageScale;
 		if ( scaleTaken != 1 && hit.AcceptedDamage > 0 )
 			hit.AcceptedDamage = System.MathF.Max( 1, (int)(hit.AcceptedDamage * scaleTaken) );
-		if ( info.Tags.Has( "burn" ) ) hit.AcceptedDamage *= FireScale;
+		if ( info.Tags.Has( "burn" ) )
+		{
+			if ( BurnDamageScale != 1 ) hit.AcceptedDamage = (int)(hit.AcceptedDamage * BurnDamageScale);
+			hit.AcceptedDamage *= FireScale;
+		}
 		if ( IsRifleHeadshot( info ) )
 		{
 			hit.AcceptedDamage = MaxHealth * RifleHeadScale;

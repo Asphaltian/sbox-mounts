@@ -44,7 +44,7 @@ internal sealed partial class PawnCatalog
 		public string Surface = "flesh", Controller;
 		public string[] WalkSteps, RunSteps, DeathSounds, IdleSounds, CowerSounds;
 		public Vector2 IdleInterval;
-		public float FireScale = 1, ShockScale = 1;
+		public float FireScale = 1, BurnDamageScale = 1, ShockScale = 1;
 		public string Dialog, Gang, HateGangTag, MeanBark, Whimper, MouthBone, DroppingModel;
 		public int BiteDamage;
 		public float PounceRate, CatchChance;
@@ -399,6 +399,7 @@ internal sealed partial class PawnCatalog
 					data.Death = "raptor_die"; data.Idle = "raptor_idle1"; data.Walk = "raptor_walk"; data.Run = "raptor_run"; data.RunRate = 1;
 					break;
 				case "People/CowPawn": case "People/ElephantPawn":
+					data.BurnDamageScale = 0.5f;
 					if ( key == "People/CowPawn" ) data.ImpactDamage = "BaseFX/SmashDamage";
 					else data.SameImpactScale = 0;
 					data.HitPoses = ["gore"]; data.HitStrength = 0.2f;
@@ -406,6 +407,7 @@ internal sealed partial class PawnCatalog
 					data.WalkRate = key == "People/CowPawn" ? 2.25f : 1;
 					break;
 				case "AWPawns/AWCowPawn":
+					data.BurnDamageScale = 0.5f;
 					data.WeekendCow = true;
 					data.HitPoses = ["stand"]; data.HitStrength = 0.2f; data.IdleChance = 0.4f;
 					data.Idle = "stand"; data.Run = "run"; data.WalkRate = 1;
@@ -577,6 +579,7 @@ internal sealed partial class PawnCatalog
 					case "DialogClass": data.Dialog = ReadObject(); break;
 					case "bIsGay": data.Gay = tag.BoolValue; break;
 					case "bIsFemale": data.Female = tag.BoolValue; break;
+					case "TakesFireDamage": data.BurnDamageScale = reader.ReadSingle(); break;
 					case "TakesOnFireDamage": data.FireScale = reader.ReadSingle(); break;
 					case "TakesShockerDamage": data.ShockScale = reader.ReadSingle(); break;
 					case "Barks" or "GrowlSounds" or "BitingSounds" or "HurtSounds" when tag.Type == 5:

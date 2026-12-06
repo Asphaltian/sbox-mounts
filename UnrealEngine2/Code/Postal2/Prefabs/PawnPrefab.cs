@@ -540,6 +540,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				steps.Walk = data.WalkSteps;
 				steps.Run = data.RunSteps;
 			}
+			npc.BurnDamageScale = data.BurnDamageScale;
 			npc.FireScale = data.CowBoss ? 0 : data.FireScale;
 			npc.RunsFromFire = data.RunsFromFire || (!data.Animal && npc.FireScale == 1);
 			if ( data.CanPatFire && LocomotionGraph.FindClipPath( Host, path, "s_flames", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is { } pat )
