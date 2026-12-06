@@ -162,6 +162,7 @@ internal sealed partial class WeaponCatalog
 		public float? FirePitchStart, FirePitchRand;
 		public int? MaxAmmo;
 		public int? MaxAmmoMP;
+		public Vector2? DeadNpcAmmo;
 		public int? AmmoGiveCount, MultiplayerAmmoGiveCount, PickupAmmoCount;
 		public bool? ReloadablePickup;
 		public float? Damage, AltDamage, StabDamage, Momentum, DisplayFov;
@@ -480,6 +481,7 @@ internal sealed partial class WeaponCatalog
 				data.PickupSkins = Inherited( pickup, e => e.Skins );
 				// A fresh reloadable pickup supplies its shells in the magazine.
 				data.MagazineOnlyPickup = Inherited( pickup, e => e.ReloadablePickup ) == true;
+				data.DeadNpcAmmo = Inherited( pickup, e => e.DeadNpcAmmo ) ?? default;
 				data.PickupAmmo = Inherited( pickup, e => e.AmmoGiveCount ) ?? 0;
 				data.MultiplayerPickupAmmo = Inherited( pickup, e => e.MultiplayerAmmoGiveCount );
 				string ammo = Inherited( key, e => e.Ammo );

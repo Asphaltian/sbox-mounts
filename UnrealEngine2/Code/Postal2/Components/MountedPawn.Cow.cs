@@ -90,7 +90,7 @@ public sealed partial class MountedPawn
 
 	void ScareCow()
 	{
-		if ( Health <= 0 || PanickingOnFire || ActiveSchedule is ScaredCowSchedule or BackKickSchedule ) return;
+		if ( Health <= 0 || PanickingOnFire || ActiveSchedule is ScaredCowSchedule or BackKickSchedule or CowChargeSchedule ) return;
 		scaredCowRuns = 2;
 		EndCurrentSchedule();
 	}
@@ -129,7 +129,9 @@ public sealed partial class MountedPawn
 
 	internal bool TryRunningBump( CowContact contact, GameObject actor, BaseNpc npc, Vector3 point )
 	{
-		if ( ActiveSchedule is not ScaredCowSchedule ) return false;
+		var charge = ActiveSchedule as CowChargeSchedule;
+		if ( charge is null && ActiveSchedule is not ScaredCowSchedule ) return false;
+		if ( charge is not null && !LoweredHorns ) return true;
 		if ( Health <= 0 || npc == this || npc is { Health: <= 0 } || SameGang( npc as MountedPawn )
 			|| (!npc.IsValid() && !actor.GetComponent<PlayerController>().IsValid())
 			|| actor.GetComponentInChildren<IDamageable>() is not { } target ) return true;
@@ -143,12 +145,18 @@ public sealed partial class MountedPawn
 		}
 		else
 		{
-			var impulse = GetVelocity( GameObject ).WithZ( 0 ) * (contact.Mass * 0.01f);
+			var impulse = GetVelocity( GameObject ).WithZ( 0 ) * (contact.Mass * (charge is null ? 0.01f : 0.013f));
 			impulse.z = impulse.Length * Game.Random.Float( 0.5f, 0.8f );
-			float amount = npc.IsValid() && npc is not MountedPawn { Animal: true } && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : contact.RunDamage;
+			float amount = npc is MountedPawn { Animal: false, ResistsCharge: false } ? npc.Health : charge is null ? contact.RunDamage : CowCharge.Damage;
 			ApplyAnimalImpact( actor, target, WorldPosition, point, impulse, amount );
 		}
 		Movement.Stop();
+		if ( charge is not null )
+		{
+			charge.Hit = true;
+			LoweredHorns = false;
+			return true;
+		}
 		scaredCowRuns = 1;
 		EndCurrentSchedule();
 		return true;

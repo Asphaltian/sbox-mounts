@@ -39,7 +39,7 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 
 	[Property] public int? MultiplayerPickupAmmo { get; set; }
 	[Property] public bool MagazineOnlyPickup { get; set; }
-	[Sync( SyncFlags.FromHost )] int? droppedReserve { get; set; }
+	[Sync( SyncFlags.FromHost )] protected int? droppedReserve { get; set; }
 
 	GameObject thrower;
 

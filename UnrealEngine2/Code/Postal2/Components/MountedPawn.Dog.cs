@@ -126,6 +126,20 @@ public sealed partial class MountedPawn
 
 		sealed class ReturnPickupTask( GameObject partner, float radius ) : MoveToTask( partner, radius )
 		{
+			Vector3 lastGoal = partner.WorldPosition;
+
+			protected override TaskResult OnUpdate()
+			{
+				var result = base.OnUpdate();
+				if ( result != TaskResult.Success || partner.WorldPosition.DistanceSquared( lastGoal ) <= radius * radius ) return result;
+				// The thrower can move between the final path update and arrival.
+				lastGoal = partner.WorldPosition;
+				var destination = partner.GetBounds().ClosestPoint( Npc.WorldPosition );
+				if ( destination.DistanceSquared( Npc.WorldPosition ) <= radius * radius ) return result;
+				Npc.Movement.MoveTo( destination, radius, Speed );
+				return TaskResult.Running;
+			}
+
 			protected override void OnEnd()
 			{
 				base.OnEnd();
@@ -192,8 +206,7 @@ public sealed partial class MountedPawn
 				item.LocalRotation = Rotation.FromPitch( -16000 * (360f / 65536) );
 				item.WorldScale = scale;
 				dog.RewardCompanion( partner, 5 );
-				if ( partner.GetComponent<PlayerController>() is { } player )
-					fetch.AddTask( new ReturnPickupTask( partner, agent.Radius + player.BodyRadius ) { Speed = dog.TrotSpeed } );
+				fetch.AddTask( new ReturnPickupTask( partner, 140 * Units.InchesPerUnit ) { Speed = dog.TrotSpeed } );
 				return TaskResult.Success;
 			}
 		}

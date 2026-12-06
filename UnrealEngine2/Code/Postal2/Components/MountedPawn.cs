@@ -222,6 +222,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			if ( Networking.IsHost && Health > 0 ) ReportZombie();
 		}
 		if ( Networking.IsHost && Zombie && Health > 0 && ActiveSchedule is Sandbox.Npcs.Schedules.WanderSchedule ) CheckWalkMoan();
+		if ( InAnimalRun && StampedeShakeInterval > 0 && !Application.IsDedicatedServer && Health > 0 && nextGroundShake <= 0 ) ShakeGround();
 		if ( coveringShooter is not null ) UpdateCoveringCrouch();
 		if ( Networking.IsHost && Cat.IsValid() ) CheckForCat();
 		if ( Networking.IsHost && Talkative > 0 ) CheckForPasserby();
@@ -239,6 +240,13 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		}
 		if ( !Stationary && Renderer.IsValid() && Animation.IsValid() )
 		{
+			if ( EnemyAbandonRadius > 0 )
+			{
+				var target = Animation.LookObject;
+				float pose = Animation.IsLooking && target.IsValid() && target.GetComponent<BaseNpc>().IsValid() && inventory?.ActiveItem is BaseCombatWeapon
+					? 1 + ((target.Id.GetHashCode() ^ GameObject.Id.GetHashCode()) & 1) : 0;
+				Renderer.Animation.Parameters.TrySet( "pistol_aim", pose );
+			}
 			if ( Animal ) Renderer.Animation.Parameters.TrySet( "airborne", !Animation.IsGrounded );
 			Renderer.Animation.Parameters.TrySet( "move_groundspeed", Animation.MoveVelocity.WithZ( 0 ).Length );
 			float yaw = Renderer.WorldRotation.Yaw();

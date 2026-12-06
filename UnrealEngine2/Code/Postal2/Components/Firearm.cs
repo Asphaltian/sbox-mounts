@@ -7,6 +7,10 @@ public partial class Firearm : CatWeapon
 {
 	internal static float SpreadAngle( float accuracy, float range ) => 2 * System.MathF.Atan( 500 * accuracy / range ).RadianToDegree();
 
+	[Property] public Vector2 DeadNpcAmmo { get; set; }
+
+	internal void RollDeathPickupAmmo() => droppedReserve = (int)Game.Random.Float( DeadNpcAmmo.x, DeadNpcAmmo.y );
+
 	[Property] public float GunshotRange { get; set; }
 
 	protected override void OnShootEffects( ShotEffect shot )

@@ -13,6 +13,7 @@ public sealed class GameMount : Base.GameMount
 	public override long? SteamAppId => 223470;
 	protected override float UnitsToInches => Units.InchesPerUnit;
 	internal (float Range, int Interval) DeadBodyMarker { get; set; }
+	internal float StampedeShakeInterval { get; set; }
 	internal float AnimalAttackRange { get; set; }
 	internal float AccessorySpin { get; set; }
 	internal float PlayerVisibilityRange { get; set; }

@@ -26,7 +26,9 @@ public sealed partial class MountedPawn
 
 	void IDamageable.IEvents.OnDied( IDamageable.DeathEvent death )
 	{
-		if ( !Networking.IsHost || Health <= 0 || Police || Animal || ActiveSchedule is not WatchNoiseSchedule watch
+		if ( !Networking.IsHost || Health <= 0 ) return;
+		if ( !Zombie && Hero is not null && Hero == death.Victim ) LoseCompanion();
+		if ( Police || Animal || ActiveSchedule is not WatchNoiseSchedule watch
 			|| watch.Victim != death.Victim || !death.Victim.IsValid() || !CanWitness( death.Victim ) ) return;
 		ReactToSpectacle( death.Victim.WorldPosition );
 	}

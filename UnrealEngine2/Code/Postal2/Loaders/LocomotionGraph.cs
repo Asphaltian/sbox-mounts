@@ -80,7 +80,17 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var glanceWeight = canGlance ? builder.FloatParameter( "glance_weight", 0, 1 ) : default;
 		var feed = canGraze ? FindClip( "feed" ) : null;
 		var feeding = feed is null ? default : builder.BoolParameter( "feed" );
+		var aim = armedRunRate > 0 ? builder.FloatParameter( "pistol_aim", 0, 2 ) : default;
+		var cowCharge = System.Array.IndexOf( gestures, "precharge" ) >= 0 ? FindClip( "charge" ) : null;
+		bool canStunCow = cowCharge is not null && FindClip( "stun_loop" ) is not null;
+		var stunnedCow = canStunCow ? builder.BoolParameter( "cow_stunned" ) : default;
+		var charging = cowCharge is null ? default : builder.FloatParameter( "cow_charge", 0, 1 );
 		var rest = builder.Clip( idle, new() { SampleRootMotion = false } );
+		if ( armedRunRate > 0 && FindClip( "shoot1" ) is { } shootOne && FindClip( "shoot2" ) is { } shootTwo )
+		{
+			var loop = new GraphBuilder.ClipSettings { SampleRootMotion = false, Looping = true };
+			rest = builder.BlendSpace( aim, looping: true ).Add( 0, rest ).Add( 1, builder.Clip( shootOne, loop ) ).Add( 2, builder.Clip( shootTwo, loop ) );
+		}
 		if ( feed is not null )
 		{
 			var posture = builder.StateMachine();
@@ -134,6 +144,8 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		if ( trotRate > 0 && trotSpeed > walkSpeed && trotSpeed < runSpeed )
 			motion.Add( trotSpeed, builder.Clip( walk, new() { SampleRootMotion = false, Speed = trotRate } ) );
 		var running = builder.Clip( run, new() { SampleRootMotion = false, Speed = runRate } );
+		if ( cowCharge is not null )
+			running = builder.Blend( running, builder.Clip( cowCharge, new() { SampleRootMotion = false, Speed = 4 } ), charging );
 		if ( armedRunRate > 0 && FindClip( "run" ) is { } armedRun )
 			running = builder.Blend( running, builder.Clip( armedRun, new() { SampleRootMotion = false, Speed = armedRunRate } ), gunWeight );
 		if ( zombie && FindClip( "z_charge_alt" ) is { } charge )
@@ -310,6 +322,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 				states.AddTransition( exit, normal, states.Completed( exit ), blend );
 				return enter;
 			}
+			if ( canStunCow ) ThreeStagePose( "stun", stunnedCow, "stun_loop" );
 			if ( canRest || dogBite )
 			{
 				var lieDown = ThreeStagePose( "lay", resting, "lay_on" );

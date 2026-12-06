@@ -44,6 +44,48 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		return new Ray( origin, opponent.IsValid() ? (CalculateAimPoint( opponent ) - origin).Normal : WorldRotation.Forward );
 	}
 
+	[Property] public string[] SpotSounds { get; set; }
+	[Property] public float SpotSoundChance { get; set; }
+	[Property] public float EnemyAbandonRadius { get; set; }
+
+	PlayerController protectedPlayer;
+
+	void FindProtectedPlayer()
+	{
+		if ( protectedPlayer.IsValid() && protectedPlayer.Active ) return;
+		protectedPlayer = null;
+		float nearest = float.MaxValue;
+		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
+		{
+			float distance = WorldPosition.DistanceSquared( player.WorldPosition );
+			if ( !player.Active || distance >= nearest ) continue;
+			nearest = distance;
+			protectedPlayer = player;
+		}
+	}
+
+	bool WithinPlayerRange( GameObject target ) => !protectedPlayer.IsValid()
+		|| protectedPlayer.WorldPosition.DistanceSquared( target.WorldPosition ) <= EnemyAbandonRadius * EnemyAbandonRadius;
+
+	[Property] public float DeathWeaponDropSpeed { get; set; }
+
+	protected override void OnDeath( IDamageable.DeathEvent death )
+	{
+		if ( DeathWeaponDropSpeed > 0 && inventory.IsValid() && inventory.ActiveItem is BaseCombatWeapon weapon )
+		{
+			var origin = CollisionCenter;
+			inventory.Drop( weapon );
+			if ( weapon.IsValid() && !weapon.Inventory.IsValid() )
+			{
+				if ( weapon is Weapons.Firearm firearm ) firearm.RollDeathPickupAmmo();
+				weapon.WorldPosition = origin;
+				if ( weapon.GetComponent<Rigidbody>() is { } body )
+					body.Velocity = new Vector3( Game.Random.Float() - Game.Random.Float(), Game.Random.Float() - Game.Random.Float(), Game.Random.Float() ) * DeathWeaponDropSpeed;
+			}
+		}
+		base.OnDeath( death );
+	}
+
 	void TossWeapon()
 	{
 		if ( GetComponent<BaseNpcInventory>() is not { ActiveItem: BaseCombatWeapon weapon } items ) return;
@@ -114,6 +156,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		{
 			if ( SafeDistance > 0 ) GetComponent<CarriedAccessories>()?.Drop();
 			warningTarget = opponent;
+			if ( SpotSoundChance > 0 && Game.Random.Float() < SpotSoundChance ) Vocalize( SpotSounds, interrupt: true );
 			if ( active is Weapons.Weapon && WarnPeople > 0 && Game.Random.Float() < WarnPeople && WarnBystanders() is { } shout ) return shout;
 		}
 		var engage = GetSchedule<CombatEngageSchedule>();
@@ -142,6 +185,11 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 
 	public override Relationship GetRelationship( GameObject other )
 	{
+		if ( EnemyAbandonRadius > 0 && other.IsValid() )
+		{
+			bool prey = other != GameObject && other.GetComponent<BaseNpc>() is { Health: > 0 } target && target is not MountedPawn { Animal: true };
+			return (prey || other == opponent) && WithinPlayerRange( other ) ? new( Disposition.Hostile ) : new( Disposition.Neutral );
+		}
 		if ( other.IsValid() && other == opponent ) return new( Disposition.Hostile );
 		if ( RaptorRoarTime > 0 && other.IsValid() && other != GameObject && other != Hero
 			&& (other.GetComponent<BaseNpc>() is { Health: > 0 } || other.GetComponent<PlayerController>().IsValid())

@@ -1,4 +1,5 @@
 using Sandbox;
+using Sandbox.Npcs;
 using Sandbox.Npcs.Schedules;
 using Sandbox.Npcs.Tasks;
 
@@ -44,7 +45,10 @@ public sealed partial class MountedPawn
 	{
 		if ( affection <= 0 || !Hero.IsValid() || target == Hero || ActiveSchedule is FetchSchedule { Carrying: true } ) return false;
 		if ( !IsLiveTarget( target ) ) return false;
-		if ( target.GetComponent<MountedPawn>() is { } pawn && (pawn.Hero == Hero || (!defending && pawn.PlayerIsFriend && Hero.GetComponent<PlayerController>().IsValid())) ) return false;
+		var npc = target.GetComponent<BaseNpc>();
+		if ( npc is MountedPawn companion && companion.Hero == Hero ) return false;
+		if ( !defending && Hero.GetComponent<PlayerController>().IsValid() &&
+			(npc is MountedPawn pawn ? pawn.PlayerIsFriend : npc?.GetDisposition( Hero ) == Disposition.Friendly) ) return false;
 		if ( target == quarry || ActiveSchedule is DogAttackSchedule attack && attack.Target == target ) return true;
 		EndCurrentSchedule();
 		danger = null;
@@ -54,8 +58,13 @@ public sealed partial class MountedPawn
 
 	void UpdateCompanion()
 	{
-		if ( !Hero.IsValid() ) affection = 0;
-		else if ( affection > 0 && nextAffectionLoss <= 0 )
+		if ( !Hero.IsValid() )
+		{
+			LoseCompanion();
+			return;
+		}
+
+		if ( affection > 0 && nextAffectionLoss <= 0 )
 		{
 			if ( ActiveSchedule is CompanionSchedule && meals > 0 ) TryLeaveDropping();
 			if ( affection < MaxAffection )
@@ -68,7 +77,7 @@ public sealed partial class MountedPawn
 			nextAffectionLoss = 10;
 		}
 
-		if ( affection == 0 && (!Hero.IsValid() || !wantsAttention) )
+		if ( affection == 0 && !wantsAttention )
 		{
 			LeaveCompanion();
 			if ( ActiveSchedule is CompanionSchedule ) EndCurrentSchedule();
@@ -94,10 +103,20 @@ public sealed partial class MountedPawn
 		meals--;
 	}
 
+	void LoseCompanion()
+	{
+		if ( ActiveSchedule is CompanionSchedule or FetchSchedule or ReadyForThrowSchedule or AskForAttentionSchedule ) EndCurrentSchedule();
+		fetchTarget = null;
+		fetchPartner = prospectiveHero = null;
+		readyForThrow = default;
+		LeaveCompanion();
+	}
+
 	void LeaveCompanion()
 	{
 		Hero = null;
-		meals = 0;
+		affection = meals = 0;
+		wantsAttention = false;
 		PlayerIsFriend = false;
 		hurtByOwner = false;
 	}
@@ -131,14 +150,14 @@ public sealed partial class MountedPawn
 	sealed class CompanionSchedule : BaseSchedule
 	{
 		const float NearHero = 450 * Units.InchesPerUnit;
-		bool restingHurt, dispersing;
+		bool resting, restingHurt, dispersing;
 		public bool RespondsToSpeech { get; private set; }
 
 		protected override bool ShouldCancel()
 		{
 			var dog = (MountedPawn)Npc;
 			return !dog.Hero.IsValid() || (restingHurt && !dog.hurtByOwner && dog.Health >= dog.MaxHealth)
-				|| ((restingHurt || dispersing) && dog.WorldPosition.DistanceSquared( dog.Hero.WorldPosition ) >= NearHero * NearHero);
+				|| ((resting || dispersing) && dog.WorldPosition.DistanceSquared( dog.Hero.WorldPosition ) >= NearHero * NearHero);
 		}
 
 		public override int Priority => SchedulePriorities.Ambient;
@@ -147,6 +166,7 @@ public sealed partial class MountedPawn
 			var dog = (MountedPawn)Npc;
 			if ( dog.WorldPosition.DistanceSquared( dog.Hero.WorldPosition ) < NearHero * NearHero )
 			{
+				resting = true;
 				RespondsToSpeech = true;
 				restingHurt = dog.hurtByOwner || (dog.Health < dog.MaxHealth && dog.HurtIdleDuration > 0 && Game.Random.Float() < 0.4f);
 				if ( restingHurt )
@@ -155,7 +175,8 @@ public sealed partial class MountedPawn
 					dog.PlayGesture( "limp" );
 					if ( dog.Whimper is not null ) dog.PlayVoice( dog.Whimper, false );
 				}
-				AddTask( new WaitTask( restingHurt ? dog.HurtIdleDuration : 0.5f ) );
+				else if ( Game.Random.Float() < 0.5f ) dog.Vocalize( dog.IdleSounds, idle: true );
+				AddTask( new WaitTask( restingHurt ? dog.HurtIdleDuration : dog.StandDuration ) );
 				return;
 			}
 
@@ -182,7 +203,7 @@ public sealed partial class MountedPawn
 		}
 		protected override void OnEnd()
 		{
-			dispersing = false;
+			resting = dispersing = false;
 			((MountedPawn)Npc).hurtByOwner = false;
 			if ( !restingHurt ) return;
 			restingHurt = false;

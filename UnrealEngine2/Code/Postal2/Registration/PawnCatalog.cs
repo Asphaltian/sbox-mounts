@@ -20,7 +20,8 @@ internal sealed partial class PawnCatalog
 		public float DeathRate = 1;
 		public bool IntegratedHead, StartsWithPistol;
 		public string PistolPickup, WeaponBone;
-		public float ArmedRunRate;
+		public float ArmedRunRate, PistolDropSpeed, EnemyAbandonRadius, SpotSoundChance;
+		public string[] SpotSounds;
 		public bool CanCarryFirearms => BystanderResponse && Walk is not null && Idle == "s_base1";
 		public byte DrawType, CharacterType;
 		public bool ForbidRagdoll;
@@ -38,6 +39,8 @@ internal sealed partial class PawnCatalog
 		public int HeadSkinIndex;
 		public float CowMilk;
 		public bool DiesAfterMilked;
+		public string PreChargeSound, HitWallSound;
+		public float PickTargetFreq, PickDudeFreq, ChargeSpeed, ChargeDamage;
 		public float RunDamage, Armor, HeadRatio, RifleHeadScale;
 		public string Shield;
 		public float HeadDrawScale = 1, AnthraxScale = 1;
@@ -126,7 +129,8 @@ internal sealed partial class PawnCatalog
 		public bool WeekendCow, IgnoresMilkBucket, RunsScaredWhenHit, RearsWhenHit, NoRearUp, FrontChargeOnly, Persistent, AuthorityClass;
 		public float Mass;
 		public string Trumpet, ChargingSound;
-		public float ChargingVolume, ChargingRadius;
+		public bool ShakesGround;
+		public float ChargingVolume, ChargingRadius, ShakeInterval;
 		public float CalmDownChance, FeedChance, StandBeforeFeedChance;
 		public string[] HurtSounds = [], Barks = [], Growls = [], BitingSounds = [];
 		public string[] Skins, BodyChoices, HeadChoices, BodyPackages, HeadPackages;
@@ -168,6 +172,7 @@ internal sealed partial class PawnCatalog
 		if ( entries.ContainsKey( "Postal2Game/GrossThingMarker" ) ) mount.GrossThingRange = Resolve( "Postal2Game/GrossThingMarker" ).Radius;
 		if ( entries.ContainsKey( "MoreGame/AuthorityOrderMarker" ) ) mount.PoliceOrderRange = Resolve( "MoreGame/AuthorityOrderMarker" ).Radius;
 		if ( entries.ContainsKey( "MoreGame/AnimalAttackMarker" ) ) mount.AnimalAttackRange = Resolve( "MoreGame/AnimalAttackMarker" ).Radius;
+		if ( entries.ContainsKey( "AWPawns/AWElephantShake" ) ) mount.StampedeShakeInterval = Resolve( "AWPawns/AWElephantShake" ).ShakeInterval;
 		var bodyMarker = Resolve( "Postal2Game/DeadBodyMarker" );
 		mount.DeadBodyMarker = (bodyMarker.Radius, bodyMarker.NotifyTime);
 		mount.AccessorySpin = Resolve( "Postal2Game/BoltonPart" ).AccessorySpin;
@@ -276,7 +281,7 @@ internal sealed partial class PawnCatalog
 				if ( data.Controller == "PLPawns/RaptorController" ) data = data with { RaptorPounceDamage = controller.BiteDamage, RaptorBiteDamage = controller.RaptorBiteDamage };
 				if ( data.PounceRate > 0 && !data.Immune )
 					data = data with { BiteDamage = controller.BiteDamage, MouthBone = controller.MouthBone, DroppingModel = controller.DroppingModel, CatchChance = controller.CatchesProjectiles ? data.CatchChance : 0 };
-				data = data with { RunDamage = controller.RunDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, FrontChargeOnly = controller.FrontChargeOnly, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
+				data = data with { SpotSounds = controller.SpotSounds, SpotSoundChance = controller.SpotSoundChance, EnemyAbandonRadius = controller.EnemyAbandonRadius, RunDamage = controller.RunDamage, ChargeDamage = controller.ChargeDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, FrontChargeOnly = controller.FrontChargeOnly, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
 					GunCrazy = data.GunCrazy || controller.GunCrazy, DrawWeaponWhenIdle = controller.DrawWeaponWhenIdle, HolsterFrequency = controller.BystanderResponse && !controller.DrawWeaponWhenIdle ? controller.HolsterFrequency : 0, SwitchWeaponFrequency = controller.SwitchWeaponFrequency, RunsFromFire = controller.RunsFromFire, ShakesOffFire = controller.ShakesOffFire, SuperChamp = controller.SuperChamp, HurtSounds = controller.HurtSounds.Length > 0 ? controller.HurtSounds : data.HurtSounds, IdleSounds = controller.IdleSounds ?? data.IdleSounds,
 					DervishEffects = weapons.CatEffects, DervishDamage = controller.DervishDamage, DervishLimit = controller.DervishLimit, FriendlyCatCalls = controller.FriendlyCatCalls, CatPickupSound = controller.CatPickupSound, IdleInterval = controller.IdleInterval == default ? data.IdleInterval : controller.IdleInterval,
 					UsesZombieController = controller.UsesZombieController, PainInterval = controller.PainInterval == default ? data.PainInterval : controller.PainInterval, DeathSounds = controller.DeathSounds ?? data.DeathSounds };
@@ -292,6 +297,7 @@ internal sealed partial class PawnCatalog
 			if ( data.PersonController && !data.NoExtendedAnims ) gestures = [.. gestures, "s_applause", "s_pant", "body_kick", .. LaughGestures];
 			if ( data.Controller == "PLPawns/RaptorController" ) gestures = [.. gestures, "raptor_roar", "raptor_pounce", "raptor_jump", "raptor_bite"];
 			if ( data.Zombie ) gestures = [.. gestures, .. ZombieAttacks];
+			if ( data.PickTargetFreq > 0 && data.ChargeSpeed > 0 ) gestures = [.. gestures, "precharge", "finishcharge"];
 			if ( data.RunsScaredWhenHit ) gestures = [.. gestures, "backkick"];
 			if ( data.RearsWhenHit ) gestures = data.NoRearUp ? [.. gestures, "idle", "buck", "gore"] : [.. gestures, "idle", "stand", "buck", "gore"];
 			if ( data.BiteDamage > 0 ) gestures = [.. gestures, "limp"];
@@ -338,7 +344,6 @@ internal sealed partial class PawnCatalog
 				case "AIPack/ElephantController": data.RearsWhenHit = true; break;
 				case "PLPawns/PLCowController": data.IgnoresMilkBucket = true; break;
 				case "AWPawns/AWCowController": data.RunsScaredWhenHit = true; break;
-				case "AWPawns/MadCowController": data.RunsScaredWhenHit = false; break;
 				case "AWPawns/AWCowHeadGaryController": data.IgnoresIgnition = true; break;
 				case "Postal2Holidays/HotBitch": data.FireScale = 0; break;
 				case "AWPStuff/SuperChamp": data.TakesHitsWithoutDamage = true; break;
@@ -621,6 +626,8 @@ internal sealed partial class PawnCatalog
 					case "PainSounds" or "CowHurtMoo" when tag.Type == 9: data.HurtSounds = reader.ReadArray( 1, ReadSound ); break;
 					case "Mass": data.Mass = reader.ReadSingle(); break;
 					case "bPersistent": data.Persistent = tag.BoolValue; break;
+					case "bScreenShake": data.ShakesGround = tag.BoolValue; break;
+					case "ShakeWait" when key == "AWPawns/AWElephantShake": data.ShakeInterval = reader.ReadSingle(); break;
 					case "ChargingSound" when tag.Type == 5: data.ChargingSound = ReadSound(); break;
 					case "ChargingVolume" when tag.Type == 4: data.ChargingVolume = reader.ReadSingle(); break;
 					case "ChargingRadius" when tag.Type == 4: data.ChargingRadius = reader.ReadSingle(); break;
@@ -699,6 +706,10 @@ internal sealed partial class PawnCatalog
 					case "GroundSpeed": data.Speed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "PounceSpeed": data.PounceSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "GroundSpeedMax": data.GroundSpeedMax = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "SpotSoundChance" when key == "PLPawns/LabMonkeyController": data.SpotSoundChance = reader.ReadSingle(); break;
+					case "SpotSounds" when key == "PLPawns/LabMonkeyController": data.SpotSounds = reader.ReadArray( 1, ReadSound ); break;
+					case "EnemyAbandonRadius" when key == "PLPawns/LabMonkeyController": data.EnemyAbandonRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "PistolDropVelocity" when key == "PLPawns/LabMonkey": data.PistolDropSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "PistolPickupClass" when key == "PLPawns/LabMonkey": data.PistolPickup = ReadObject(); break;
 					case "PistolBone" when key == "PLPawns/LabMonkey": data.WeaponBone = reader.ReadObjectName(); break;
 					case "bMonkeyAlreadyHasPistol": data.StartsWithPistol = tag.BoolValue; break;
@@ -722,6 +733,12 @@ internal sealed partial class PawnCatalog
 					case "WalkingPct": data.WalkingPct = reader.ReadSingle(); break;
 					case "FeedFreq": data.FeedChance = reader.ReadSingle(); break;
 					case "StandThenFeedFreq": data.StandBeforeFeedChance = reader.ReadSingle(); break;
+					case "HitWallSound" when key == "PLPawns/PLCowPawn": data.HitWallSound = ReadSound(); break;
+					case "PreChargeSound": data.PreChargeSound = ReadSound(); break;
+					case "PickTargetFreq": data.PickTargetFreq = reader.ReadSingle(); break;
+					case "PickDudeFreq": data.PickDudeFreq = reader.ReadSingle(); break;
+					case "ChargeGroundSpeed": data.ChargeSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "ChargeDamage" when tag.Type == 4: data.ChargeDamage = reader.ReadSingle(); break;
 					case "RunDamage": data.RunDamage = reader.ReadSingle(); break;
 					case "CalmDownFreq": data.CalmDownChance = reader.ReadSingle(); break;
 					case "HealthMax": data.Health = reader.ReadSingle(); break;

@@ -132,6 +132,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				hull.Scale = new( radius * 2, radius * 2, height );
 			}
 			var body = root.AddComponent<Rigidbody>();
+			// A charging cow applies its authored damage through CowContact.
+			if ( data.PickTargetFreq > 0 && data.ChargeSpeed > 0 ) body.EnableImpactDamage = false;
 			body.AngularDamping = 2;
 			body.Locking = new() { Pitch = true, Roll = true };
 			var agent = root.AddComponent<NavMeshAgent>();
@@ -351,6 +353,10 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.DogFriend = data.DogFriend;
 			npc.RefusesDonations = data.RefusesDonations;
 			if ( data.WeaponBone is not null ) npc.WeaponBone = data.WeaponBone;
+			npc.SpotSounds = data.SpotSounds;
+			npc.SpotSoundChance = data.SpotSoundChance;
+			npc.EnemyAbandonRadius = data.EnemyAbandonRadius;
+			npc.DeathWeaponDropSpeed = data.PistolDropSpeed;
 			npc.DrawWeaponWhenIdle = data.DrawWeaponWhenIdle || data.StartsWithPistol;
 			npc.GunCrazy = data.GunCrazy;
 			npc.RiotMode = data.RiotMode;
@@ -389,6 +395,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				{
 					npc.Rearing = new( gesture, pose.Duration, data.Trumpet, Host.AnimalAttackRange, Clip.Load( $"{path}/idle.anim" )?.Duration ?? 0,
 						Clip.Load( $"{path}/buck.anim" )?.Duration ?? 0, Clip.Load( $"{path}/gore.anim" )?.Duration ?? 0 );
+					if ( data.ShakesGround ) npc.StampedeShakeInterval = Host.StampedeShakeInterval;
 					var charge = root.AddComponent<ElephantContact>();
 					charge.Mass = data.Mass;
 					charge.FrontOnly = data.FrontChargeOnly;
@@ -399,6 +406,10 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			if ( data.RunsScaredWhenHit )
 			{
 				npc.CowCalmDownChance = data.CalmDownChance;
+				if ( data.PickTargetFreq > 0 && data.ChargeSpeed > 0 && Clip.Load( $"{path}/precharge.anim" ) is { } windup && Clip.Load( $"{path}/finishcharge.anim" ) is { } finish )
+					npc.CowCharge = new( data.PickTargetFreq * data.PickDudeFreq, data.ChargeSpeed, data.ChargeDamage, windup.Duration, finish.Duration, data.PreChargeSound );
+				if ( npc.CowCharge is not null && data.HitWallSound is not null && Clip.Load( $"{path}/stun_in.anim" ) is { } collapse && Clip.Load( $"{path}/stun_out.anim" ) is { } rise )
+					npc.WallStun = new( data.HitWallSound, collapse.Duration, rise.Duration );
 				if ( Clip.Load( $"{path}/backkick.anim" ) is { } kick )
 				{
 					var contact = root.AddComponent<CowContact>();

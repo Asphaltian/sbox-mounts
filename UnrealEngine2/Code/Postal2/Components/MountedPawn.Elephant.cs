@@ -12,6 +12,23 @@ public sealed partial class MountedPawn
 	[Property] public bool ResistsCharge { get; set; }
 	[Property] public RearUpReaction Rearing { get; set; }
 
+	[Property] public float StampedeShakeInterval { get; set; }
+	TimeUntil nextGroundShake;
+	CameraEffectSystem.ScreenShake groundShake;
+
+	void ShakeGround()
+	{
+		nextGroundShake = StampedeShakeInterval;
+		if ( Scene.Camera is not { } camera ) return;
+		var player = Scene.GetAllComponents<PlayerController>().FirstOrDefault( p => p.Active && !p.IsProxy );
+		if ( player is not { IsOnGround: true } ) return;
+		float strength = 80 * (1 - player.WorldPosition.Distance( WorldPosition ) / (1000 * Units.InchesPerUnit));
+		if ( strength <= 0 ) return;
+		float offset = strength * 0.3f + 1;
+		groundShake?.Stop();
+		groundShake = Scene.GetSystem<CameraEffectSystem>().AddShake( camera, offset * Units.InchesPerUnit, 800 / (4 * offset), 0.3f + strength * 0.02f );
+	}
+
 	internal bool IsCharging => ActiveSchedule is ChargeSchedule;
 
 	void ReactToSpray()

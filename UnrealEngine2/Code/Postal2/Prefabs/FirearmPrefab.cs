@@ -110,6 +110,7 @@ internal sealed class FirearmPrefab( string id, FirearmData data, string hold, i
 				weapon.ClipMaxSize = data.ClipSize;
 				weapon.ReloadTime = data.ReloadTween + Clip.Load( $"{mount}/{data.ViewModel}/Reload.anim" ).Duration / data.ReloadSpeed;
 			}
+			weapon.DeadNpcAmmo = data.DeadNpcAmmo;
 			weapon.StartingAmmo = data.PickupAmmo;
 			weapon.MagazineOnlyPickup = data.MagazineOnlyPickup;
 			weapon.MultiplayerPickupAmmo = data.MultiplayerPickupAmmo;
