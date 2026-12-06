@@ -91,7 +91,7 @@ partial class MapBuilder
 			npc.FadeCorpse = (entity.SpawnFlags & 512) != 0;
 			npc.Body = entity.GetInt( "body" );
 			npc.Skin = entity.GetInt( "skin" );
-			if ( entity.GetFloat( "health" ) > 0 ) npc.Health = entity.GetFloat( "health" );
+			if ( npc.Definition?.UsesSkillHealth != true && entity.GetFloat( "health" ) > 0 ) npc.Health = entity.GetFloat( "health" );
 			if ( entity.ClassName is "monster_generic" or "monster_furniture"
 				&& LoadMountedModel( entity.GetString( "model" ) ) is { IsError: false } model )
 			{

@@ -27,8 +27,6 @@ partial class MapBuilder
 		{
 			if ( !_entities.TryGetValue( bsp.Entities[i], out var component ) ) continue;
 			component.EntityIndex = i;
-			if ( component is Landmark )
-				LandmarkVisibility[i] = Bsp.LandmarkVisibility.From( bsp, bsp.Entities[i].Origin );
 			ordered.Add( component );
 		}
 
@@ -47,11 +45,29 @@ partial class MapBuilder
 	{
 		switch ( entity.ClassName )
 		{
-			case null or "worldspawn" or "info_null":
+			case "worldspawn":
+				if ( entity.GetInt( "startdark" ) != 0 || (entity.SpawnFlags & 1) != 0 )
+					_mapState.GameObject.AddComponent<LevelFadeIn>();
+				if ( entity.GetInt( "gametitle" ) != 0 || (entity.SpawnFlags & 2) != 0 )
+					_mapState.GameObject.AddComponent<GameTitle>().Message = ResolveTitle( "GAMETITLE" );
+				if ( entity.GetString( "chaptertitle" ) is { Length: > 0 } title )
+				{
+					var message = ResolveTitle( title );
+					if ( !string.IsNullOrEmpty( message.Text ) )
+					{
+						var chapter = new GameObject( true, "Chapter title" ).AddComponent<ChapterTitle>();
+						chapter.Message = message;
+						chapter.FireOnce = true;
+						RegisterTarget( entity, chapter, null, null, null );
+					}
+				}
+				return;
+
+			case null or "info_null":
 				return;
 
 			case "trigger" or "DelayedUse" or "info_target" or "info_teleport_destination":
-				var marker = CreatePoint( entity ).AddComponent<Relay>();
+				var marker = CreatePoint( entity ).AddComponent<MapPoint>();
 				marker.TargetName = entity.TargetName;
 				RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
 				return;

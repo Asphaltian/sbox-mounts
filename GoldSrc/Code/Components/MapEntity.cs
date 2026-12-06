@@ -164,3 +164,9 @@ public abstract class MapEntity : Component
 
 	[ThreadStatic] private static int _depth;
 }
+
+/// <summary>A named or positional entity with no simulation or use action.</summary>
+[Hide]
+public sealed class MapPoint : MapEntity
+{
+}

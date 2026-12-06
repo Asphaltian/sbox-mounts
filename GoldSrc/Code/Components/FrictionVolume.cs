@@ -7,29 +7,45 @@ public sealed class FrictionVolume : MapEntity, Component.ITriggerListener
 {
 	[Property] public float Multiplier { get; set; }
 
-	private sealed class ContactState( MoveModeWalk walk )
+	private sealed class ContactState
 	{
-		readonly float _friction = walk.Friction, _ground = walk.GroundAcceleration, _air = walk.AirAcceleration;
 		internal readonly List<FrictionVolume> Volumes = [];
+		readonly System.Action<float?> _apply;
 
-		internal void Apply()
+		internal ContactState( Component target )
 		{
-			var scale = Volumes.Count > 0 ? Volumes[^1].Multiplier : 1;
-			walk.Friction = _friction * scale;
-			walk.GroundAcceleration = _ground * scale;
-			walk.AirAcceleration = _air * scale;
+			if ( target is Collider collider )
+			{
+				var original = collider.Friction;
+				_apply = value => collider.Friction = value ?? original;
+				return;
+			}
+			var walk = (MoveModeWalk)target;
+			var friction = walk.Friction;
+			var ground = walk.GroundAcceleration;
+			var air = walk.AirAcceleration;
+			_apply = value =>
+			{
+				var scale = value ?? 1;
+				walk.Friction = friction * scale;
+				walk.GroundAcceleration = ground * scale;
+				walk.AirAcceleration = air * scale;
+			};
 		}
+
+		internal void Apply() => _apply( Volumes.Count > 0 ? Volumes[^1].Multiplier : null );
 	}
 
-	static readonly ConditionalWeakTable<MoveModeWalk, ContactState> States = new();
-	readonly Dictionary<GameObject, MoveModeWalk> _contacts = [];
+	static readonly ConditionalWeakTable<Component, ContactState> States = new();
+	readonly Dictionary<GameObject, Component> _contacts = [];
 
 	void ITriggerListener.OnTriggerEnter( GameObject other )
 	{
-		if ( !other.IsValid() || other.GetComponentInParent<PlayerController>() is not { IsProxy: false } player ) return;
-		var walk = player.GetComponent<MoveModeWalk>();
-		if ( !walk.IsValid() || !_contacts.TryAdd( other, walk ) ) return;
-		var state = States.GetValue( walk, static mode => new ContactState( mode ) );
+		if ( !other.IsValid() ) return;
+		Component target = other.GetComponentInParent<PlayerController>() is { IsProxy: false } player ? player.GetComponent<MoveModeWalk>()
+			: Networking.IsHost ? other.GetComponentInParent<PushableBrush>()?.GetComponent<BoxCollider>() : null;
+		if ( !target.IsValid() || !_contacts.TryAdd( other, target ) ) return;
+		var state = States.GetValue( target, static x => new ContactState( x ) );
 		if ( state.Volumes.Contains( this ) ) return;
 		state.Volumes.Add( this );
 		state.Apply();
@@ -37,19 +53,19 @@ public sealed class FrictionVolume : MapEntity, Component.ITriggerListener
 
 	void ITriggerListener.OnTriggerExit( GameObject other )
 	{
-		if ( other is not null && _contacts.Remove( other, out var walk ) && !_contacts.ContainsValue( walk ) ) Leave( walk );
+		if ( other is not null && _contacts.Remove( other, out var target ) && !_contacts.ContainsValue( target ) ) Leave( target );
 	}
 
-	void Leave( MoveModeWalk walk )
+	void Leave( Component target )
 	{
-		if ( !States.TryGetValue( walk, out var state ) || !state.Volumes.Remove( this ) ) return;
-		if ( walk.IsValid() ) state.Apply();
-		if ( state.Volumes.Count == 0 ) States.Remove( walk );
+		if ( !States.TryGetValue( target, out var state ) || !state.Volumes.Remove( this ) ) return;
+		if ( target.IsValid() ) state.Apply();
+		if ( state.Volumes.Count == 0 ) States.Remove( target );
 	}
 
 	protected override void OnDisabled()
 	{
-		foreach ( var walk in _contacts.Values ) Leave( walk );
+		foreach ( var target in _contacts.Values ) Leave( target );
 		_contacts.Clear();
 	}
 }

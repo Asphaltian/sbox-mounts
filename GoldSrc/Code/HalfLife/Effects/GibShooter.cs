@@ -14,9 +14,9 @@ public sealed class GibShooter : MapEntity
 	[Property] public float Speed { get; set; }
 	[Property] public float Variance { get; set; }
 	[Property] public float Lifetime { get; set; }
-	[Property] public float Scale { get; set; }
+	[Property] public float Scale { get; set; } = 1f;
 	[Property] public int Skin { get; set; }
-	[Property] public Color Tint { get; set; }
+	[Property] public Color Tint { get; set; } = Color.White;
 	[Property] public bool Additive { get; set; }
 	[Property] public string ImpactSound { get; set; }
 
@@ -38,8 +38,9 @@ public sealed class GibShooter : MapEntity
 		effect.Variance = entity.GetFloat( "m_flVariance" );
 		effect.Interval = PositiveOrDefault( entity.GetFloat( "delay" ), 0.1f );
 		effect.Lifetime = PositiveOrDefault( entity.GetFloat( "m_flGibLife" ), 25 );
-		effect.Scale = PositiveOrDefault( entity.GetFloat( "scale" ), 1 );
 		effect.Repeatable = (entity.SpawnFlags & 1) != 0;
+		if ( effect.Human ) return effect;
+		effect.Scale = PositiveOrDefault( entity.GetFloat( "scale" ), 1 );
 		effect.Skin = entity.GetInt( "skin" );
 		var rgb = entity.RenderColor;
 		effect.Tint = (rgb == Vector3.Zero || entity.RenderMode == 0 ? Color.White : new Color( rgb.x / 255, rgb.y / 255, rgb.z / 255 ))
@@ -83,9 +84,11 @@ public sealed class GibShooter : MapEntity
 			var renderer = go.AddComponent<ModelRenderer>();
 			renderer.Model = model;
 			renderer.Tint = Tint;
+
 			if ( Skin > 0 ) renderer.MaterialGroup = $"Skin {Skin}";
 			if ( model.Parts.All.FirstOrDefault() is { } part && part.Choices.Count > 1 )
 				renderer.SetBodyGroup( part.Name, random.Int( Human ? 1 : 0, part.Choices.Count - 1 ) );
+			if ( Tint.a < 1f ) Gib.SetFadeEnabled( renderer, true );
 			go.WorldScale = Vector3.One * Scale;
 		}
 		else if ( !Asset.StartsWith( "mount://" ) && mount.GetIndexedSprite( Asset ) is { } sprite )

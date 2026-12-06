@@ -13,6 +13,7 @@ public sealed class Gib : Component, Component.ICollisionListener
 	TimeUntil _fade;
 	bool _landed;
 	bool _fading;
+	float _fadeStartAlpha;
 	bool _fleshShard;
 	static readonly ConditionalWeakTable<Material, Material> FadeMaterials = new();
 
@@ -155,9 +156,10 @@ public sealed class Gib : Component, Component.ICollisionListener
 		if ( !_fading )
 		{
 			_fading = true;
+			_fadeStartAlpha = renderer.Tint.a;
 			SetFadeEnabled( renderer, true );
 		}
-		var alpha = 1 + (float)_fade * (_fleshShard ? 0.5f : 70f / 255f);
+		var alpha = _fadeStartAlpha + (float)_fade * (_fleshShard ? 0.5f : 70f / 255f);
 		if ( alpha <= 0 ) GameObject.Destroy();
 		else renderer.Tint = renderer.Tint.WithAlpha( alpha );
 	}

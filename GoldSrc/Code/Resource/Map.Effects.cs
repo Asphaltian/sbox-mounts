@@ -281,8 +281,6 @@ partial class MapBuilder
 		}
 		if ( _unsupportedEntities.Add( "env_beam:client-rendering" ) )
 			Log.Trace( $"{FilePath}: beams use LineRenderer; client texture phase/tiling, per-view culling and ring tessellation are reconstructed rather than verified 1:1." );
-		if ( beam.Ring && beam.NoiseAmplitude != 0 && _unsupportedEntities.Add( "env_beam:noise" ) )
-			Log.Trace( $"{FilePath}: ring beam noise displacement is not implemented." );
 		if ( beam.EndSprite is not null && _unsupportedEntities.Add( "env_laser:end-glow" ) )
 			Log.Trace( $"{FilePath}: laser endpoint glow is depth-tested and world-sized; view-dependent glow occlusion/scaling is unavailable." );
 		if ( (beam.SparkStart || beam.SparkEnd) && _unsupportedEntities.Add( "env_spark:particles" ) )

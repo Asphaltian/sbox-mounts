@@ -69,6 +69,12 @@ public partial class Npc : BaseNpc
 
 	protected override async void OnStart()
 	{
+		// A prefab can be cached across difficulty changes. Resolve its health on the host at spawn.
+		if ( Networking.IsHost && MaxHealth == 0 && Definition is { UsesSkillHealth: true } definition )
+		{
+			MaxHealth = definition.SpawnHealth;
+			if ( Health == 0 ) Health = MaxHealth;
+		}
 		base.OnStart();
 		_home = WorldPosition;
 		if ( this is ICollisionListener && Definition?.Movement != NpcMovement.Stationary && GetComponent<Rigidbody>() is { } body )

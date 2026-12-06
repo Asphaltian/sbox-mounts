@@ -7,11 +7,7 @@ public sealed class HeadBall : EnergyBall
 	internal override float LaunchSpeed => 32;
 	internal override float Lifetime => 3.9f;
 	internal override string HitTag => "shock";
-	internal override void PrepareLaunch()
-	{
-		Damage = 25;
-		_nextHunt = 0.1f;
-	}
+	internal override void PrepareLaunch() => _nextHunt = 0.1f;
 	TimeUntil _nextHunt;
 	bool _discharged;
 	PointLight _light;

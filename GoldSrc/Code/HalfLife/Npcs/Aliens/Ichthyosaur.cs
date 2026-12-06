@@ -2,7 +2,7 @@ namespace GoldSrc.HalfLife;
 
 [Title( "Ichthyosaur" ), Category( "Half-Life" )]
 [Alias( "GoldSrc.HalfLifeIchthyosaur" )]
-[NpcDefinition( "monster_ichthyosaur", "icky", MonsterClass.AlienMonster, 200, 32, 64, 150, Attack = NpcAttack.Melee, Damage = 35, Range = 80, Movement = NpcMovement.Swimming, IdleSequence = "idle", Gibs = GibSet.Alien, Blood = BloodColor.Yellow )]
+[NpcDefinition( "monster_ichthyosaur", "icky", MonsterClass.AlienMonster, 200, 32, 64, 150, HardHealth = 400, Attack = NpcAttack.Melee, Damage = 35, Range = 80, Movement = NpcMovement.Swimming, IdleSequence = "idle", Gibs = GibSet.Alien, Blood = BloodColor.Yellow )]
 public sealed class Ichthyosaur : SwimmingNpc
 {
 	internal override Maps.Monster AddMapActor() => GameObject.AddComponent<IchthyosaurMapActor>();

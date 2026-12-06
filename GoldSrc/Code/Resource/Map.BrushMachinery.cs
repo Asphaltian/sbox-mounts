@@ -93,10 +93,7 @@ partial class MapBuilder
 		pendulum.Damage = entity.GetFloat( "dmg" );
 		pendulum.StartOn = (entity.SpawnFlags & 1) != 0;
 		pendulum.AutoReturn = (entity.SpawnFlags & 16) != 0;
-		pendulum.Rope = (entity.SpawnFlags & 2) != 0;
 		RegisterTarget( entity, pendulum );
-		if ( pendulum.Rope )
-			Log.Trace( $"{FilePath}: {EntityName( entity )} requires player movement ownership for its rope attachment." );
 	}
 
 	private void AddMomentaryButton( GameObject go, Entity entity )

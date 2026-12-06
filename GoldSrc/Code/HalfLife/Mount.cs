@@ -72,6 +72,15 @@ public partial class HalfLifeMount : GameMount
 		var angles = entity.Angles;
 		switch ( entity.ClassName )
 		{
+			case "grenade":
+				return MapGrenade.Create( this, point, entity );
+			case "hornet":
+				var hornet = point.AddComponent<Hornet>();
+				hornet.ModelPath = Hornet.ModelAsset;
+				hornet.Velocity = entity.GetVector3( "velocity" );
+				hornet.DamageTag = hornet.HitTag;
+				hornet.PrepareLaunch();
+				break;
 			case "rpg_rocket":
 				var rpg = point.AddComponent<PlayerRocket>();
 				rpg.ModelPath = PlayerRocket.ModelAsset;
@@ -99,7 +108,10 @@ public partial class HalfLifeMount : GameMount
 
 	internal override MapEntity CreatePointEntity( Entity entity )
 	{
-		if ( entity.ClassName is "rpg_rocket" or "hvr_rocket" or "crossbow_bolt" ) return CreateMapProjectile( entity );
+		if ( entity.ClassName is "grenade" or "hornet" or "rpg_rocket" or "hvr_rocket" or "crossbow_bolt" ) return CreateMapProjectile( entity );
+		// Their owning systems configure these at runtime. Direct BSP placements stay dormant.
+		if ( entity.ClassName is "beam" or "bodyque" or "testhull" or "xen_hull" or "xen_ttrigger" or "monster_mortar" )
+			return MapBuilder.CreatePoint( entity ).AddComponent<MapPoint>();
 		if ( entity.ClassName == "laser_spot" ) return MapBuilder.CreatePoint( entity ).AddComponent<LaserSpot>();
 		if ( entity.ClassName == "garg_stomp" )
 		{

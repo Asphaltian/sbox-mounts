@@ -192,7 +192,7 @@ public sealed class MessageDisplay : GameObjectSystem<MessageDisplay>
 	/// A message is placed by its own size, but a block
 	/// aligned to the right or bottom edge lines up on the widest line rather than each line.
 	/// </summary>
-	private static float Align( float fraction, float size, float blockSize, float screen )
+	internal static float Align( float fraction, float size, float blockSize, float screen )
 	{
 		var position = fraction switch
 		{
@@ -208,7 +208,7 @@ public sealed class MessageDisplay : GameObjectSystem<MessageDisplay>
 	/// How far the message has faded, 0 while it's fully up and 1
 	/// when it's gone. Effect 2 has no fade in of its own - it writes out instead.
 	/// </summary>
-	private static float FadeBlend( in TitleMessage message, float time )
+	internal static float FadeBlend( in TitleMessage message, float time )
 	{
 		if ( message.Effect != WriteOut && message.FadeIn > 0f && time < message.FadeIn )
 			return (message.FadeIn - time) / message.FadeIn;

@@ -20,18 +20,13 @@ public sealed class ScriptedSequence : MapEntity
 	/// <summary>"m_iszPlay" - what the monster does once the script is triggered.</summary>
 	[Property] public string PlaySequence { get; set; }
 
+	private bool _searching;
+
 	protected override async void OnStart()
 	{
 		if ( !Networking.IsHost || !string.IsNullOrEmpty( TargetName ) || !string.IsNullOrEmpty( IdleSequence ) ) return;
-		while ( CanTrigger )
-		{
-			await Task.DelaySeconds( 1 );
-			if ( !CanTrigger || !Map.IsValid() ) return;
-			Actor = FindActor();
-			if ( !Actor.IsValid() ) continue;
-			Trigger();
-			return;
-		}
+		await Task.DelaySeconds( 1 );
+		if ( CanTrigger ) Trigger();
 	}
 
 	internal Monster FindActor()
@@ -47,11 +42,27 @@ public sealed class ScriptedSequence : MapEntity
 	private static bool Available( Monster m ) => m.IsValid() && !m.GameObject.IsDestroyed
 		&& (!m.Npc.IsValid() || m.Npc.Health > 0);
 
-	public override void Trigger( GameObject activator = null )
+	public override async void Trigger( GameObject activator = null )
 	{
-		if ( !CanTrigger || !Networking.IsHost || !Map.IsValid() ) return;
-		if ( !Actor.IsValid() ) Actor = FindActor();
-		if ( !Actor.IsValid() ) return;
+		if ( !CanTrigger || !Networking.IsHost || !Map.IsValid() || _searching ) return;
+		if ( !Available( Actor ) )
+		{
+			_searching = true;
+			try
+			{
+				while ( CanTrigger && Map.IsValid() )
+				{
+					Actor = FindActor();
+					if ( Actor.IsValid() ) break;
+					await Task.DelaySeconds( 1 );
+				}
+			}
+			finally
+			{
+				_searching = false;
+			}
+			if ( !CanTrigger || !Actor.IsValid() ) return;
+		}
 		if ( Actor.Npc.IsValid() )
 			Actor.Npc.StartScript( this, activator );
 		else

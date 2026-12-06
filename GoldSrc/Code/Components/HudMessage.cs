@@ -8,7 +8,7 @@ namespace GoldSrc.Maps;
 /// </summary>
 [Title( "GoldSrc Message" )]
 [Icon( "subtitles" )]
-public sealed class HudMessage : MapEntity
+public class HudMessage : MapEntity
 {
 	[Property] public TitleMessage Message { get; set; }
 
@@ -54,4 +54,23 @@ public sealed class HudMessage : MapEntity
 	private bool _fired;
 
 	public override void TurnOff( GameObject activator = null ) => Trigger( activator );
+}
+
+[Hide]
+public sealed class ChapterTitle : HudMessage
+{
+	protected override async void OnStart()
+	{
+		if ( !Networking.IsHost ) return;
+		await Task.DelaySeconds( 0.3f );
+		while ( IsValid )
+		{
+			if ( Scene.GetAllComponents<PlayerController>().FirstOrDefault() is {} player )
+			{
+				Trigger( player.GameObject );
+				return;
+			}
+			await Task.DelaySeconds( 0.2f );
+		}
+	}
 }

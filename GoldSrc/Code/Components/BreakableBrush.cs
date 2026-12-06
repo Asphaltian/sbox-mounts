@@ -42,7 +42,8 @@ public sealed class BreakableBrush : MapEntity, Component.IDamageable, Component
 		if ( damage.Tags.Has( "club" ) )
 		{
 			if ( CrowbarSensitive && BrushInteraction.IsPlayer( damage.Attacker )
-				&& (!damage.Weapon.IsValid() || damage.Weapon == damage.Attacker) )
+				&& (!damage.Weapon.IsValid() || damage.Weapon == damage.Attacker
+					|| damage.Weapon.GetComponent<BaseCombatWeapon>( true )?.Holder?.GameObject == damage.Attacker) )
 				amount = Health;
 			amount *= 2f;
 		}

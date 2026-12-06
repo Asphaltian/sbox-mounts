@@ -1,6 +1,6 @@
 namespace GoldSrc.Maps;
 
-public sealed class PushableBrush : Component, Component.IPressable
+public sealed class PushableBrush : Component, Component.IPressable, Component.ICollisionListener
 {
 	[Property] public MapState Map { get; set; }
 	[Property] public float Buoyancy { get; set; }
@@ -8,11 +8,15 @@ public sealed class PushableBrush : Component, Component.IPressable
 	private Rigidbody _body;
 	private BoxCollider _collider;
 	private PlayerController _puller;
+	private TimeUntil _nextSlideSound;
+	private bool _sliding;
+	private SoundHandle _slideSound;
 
 	protected override void OnStart()
 	{
 		_body = GetComponent<Rigidbody>();
 		_collider = GetComponent<BoxCollider>();
+		if ( Networking.IsHost && _body.IsValid() ) _body.CollisionUpdateEventsEnabled = true;
 	}
 
 	protected override void OnFixedUpdate()
@@ -35,7 +39,37 @@ public sealed class PushableBrush : Component, Component.IPressable
 		}
 		var next = horizontal.ClampLength( MaxSpeed ).WithZ( velocity.z );
 		if ( next != _body.Velocity ) _body.Velocity = next;
+		if ( _puller.IsValid() ) UpdateSlideSound( _puller );
 	}
+
+	void ICollisionListener.OnCollisionUpdate( Collision collision )
+	{
+		if ( Networking.IsHost && _nextSlideSound <= 0 && collision.Other.GameObject.IsValid() )
+			UpdateSlideSound( collision.Other.GameObject.GetComponentInParent<PlayerController>() );
+	}
+
+	private void UpdateSlideSound( PlayerController player )
+	{
+		if ( _nextSlideSound > 0 || !player.IsValid() || !player.IsOnGround || player.GroundObject == GameObject
+			|| !_collider.IsValid() || !_body.IsValid() || !Map.IsValid() ) return;
+		_nextSlideSound = 0.7f;
+		var bounds = _collider.GetWorldBounds();
+		var bottom = bounds.Center.WithZ( bounds.Mins.z );
+		var sample = _body.Velocity.WithZ( 0 ).LengthSquared > 1 && Scene.Trace.Ray( bottom + Vector3.Up * 2, bottom + Vector3.Down * 2 ).IgnoreGameObjectHierarchy( GameObject ).Run().Hit
+			? Map.SourceMount?.NpcAudio.Find( "debris/pushbox" ) : null;
+		if ( sample is not null || _sliding ) PlaySlideSound( sample );
+		_sliding = sample is not null;
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void PlaySlideSound( string sample )
+	{
+		_slideSound?.Stop();
+		if ( sample is not null && !Application.IsDedicatedServer )
+			_slideSound = GoldSrcSoundEvents.Play( SoundFile.Load( sample ), WorldPosition, 0.5f );
+	}
+
+	protected override void OnDisabled() => _slideSound?.Stop();
 
 	private float SubmergedDepth( out float height )
 	{

@@ -14,6 +14,10 @@ public sealed partial class MapState : Component
 	private System.Threading.Tasks.Task<bool> _navigation;
 	internal bool NavigationReady => _navigation?.IsCompletedSuccessfully == true;
 
+	internal Bsp.VisibilityRow VisibilityAt( Vector3 position ) =>
+		GetComponentInParent<MapInstance>() is { } instance && SourceMount?.GetByPath( instance.MapName ) is MapLoader loader
+			? loader.VisibilityAt( WorldTransform.PointToLocal( position ) ) : null;
+
 	public void ScheduleRemoval( MapEntity entity, float delay ) => _removals.Add( (entity, Time.Now + delay) );
 
 	internal System.Threading.Tasks.Task<bool> PrepareNavigation() => _navigation ??= Scene.NavMesh.Generate( Scene.PhysicsWorld );
@@ -76,7 +80,7 @@ public sealed partial class MapState : Component
 
 	public void KillManagerClones( string name )
 	{
-		foreach ( var clone in FindAll( name ).Where( x => x is MultiManager { IsClone: true } or Monster { SpawnedByMaker: true } ).ToArray() )
+		foreach ( var clone in FindAll( name ).Where( x => x is MultiManager { IsClone: true } or Monster { SpawnedByMaker: true } or Monster { FromPreviousMap: true } ).ToArray() )
 			clone.Kill();
 	}
 

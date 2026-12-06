@@ -2,7 +2,7 @@ namespace GoldSrc.HalfLife;
 
 [Title( "Nihilanth" ), Category( "Half-Life" )]
 [Alias( "GoldSrc.HalfLifeNihilanth" )]
-[NpcDefinition( "monster_nihilanth", "nihilanth", MonsterClass.AlienMilitary, 800, 32, 64, 80, Attack = NpcAttack.Projectile, Damage = 30, Range = 4096, Movement = NpcMovement.Flying, IdleSequence = "float", Blood = BloodColor.Yellow )]
+[NpcDefinition( "monster_nihilanth", "nihilanth", MonsterClass.AlienMilitary, 800, 32, 64, 80, HardHealth = 1000, Attack = NpcAttack.Projectile, Damage = 30, Range = 4096, Movement = NpcMovement.Flying, IdleSequence = "float", Blood = BloodColor.Yellow )]
 public sealed partial class Nihilanth : Npc
 {
 	internal override float ViewDot => -1;
@@ -24,7 +24,7 @@ public sealed partial class Nihilanth : Npc
 
 	void CheckRecharger()
 	{
-		if ( BrainExposed || _recharger.IsValid() || (Health >= Definition.Health / 2 && ActiveSpheres >= SphereCount / 2) ) return;
+		if ( BrainExposed || _recharger.IsValid() || (Health >= MaxHealth / 2 && ActiveSpheres >= SphereCount / 2) ) return;
 		var map = GetComponent<Maps.Monster>()?.Map;
 		if ( map.IsValid() )
 		{
@@ -69,7 +69,7 @@ public sealed partial class Nihilanth : Npc
 	bool IsBrainHit( DamageInfo info ) => BrainExposed && HitStudioModel( info ) && info.Damage > 2 && HitGroups( info ).Has( "hitgroup_2" );
 
 	internal override StudioSequence RestSequence => BrainExposed ? Find( "float_open" ) : base.RestSequence;
-	internal override float PlaybackRate => 2 - (Health / Definition.Health).Clamp( 0, 1 );
+	internal override float PlaybackRate => MaxHealth > 0 ? 2 - (Health / MaxHealth).Clamp( 0, 1 ) : 1;
 	internal override float HoverClearance => System.MathF.Max( 64, -(Find( "float" )?.Description.Min.z ?? 0) );
 
 	internal override float MovementPlaybackRate( StudioSequence sequence, float speed ) => PlaybackRate;
@@ -103,7 +103,7 @@ public sealed partial class Nihilanth : Npc
 	internal override void BeginAttack( GameObject target )
 	{
 		_enemy = target;
-		var sequence = BrainExposed && Health < Definition.Health / 2 ? "attack1_open" : Game.Random.Int( 0, 1 ) == 1 && FindTeleport( out _, out _ ) ? "attack2" : "attack1";
+		var sequence = BrainExposed && Health < MaxHealth / 2 ? "attack1_open" : Game.Random.Int( 0, 1 ) == 1 && FindTeleport( out _, out _ ) ? "attack2" : "attack1";
 		if ( Find( sequence ) is { } attack ) PlayAction( attack );
 	}
 
@@ -146,10 +146,10 @@ public sealed partial class Nihilanth : Npc
 		if ( Health <= 0 || !Renderer.IsValid() || !Renderer.Animation.IsValid ) return;
 		if ( Networking.IsHost )
 		{
-			if ( Health < Definition.Health && ActiveSpheres > 0 && _nextHeal <= 0 )
+			if ( Health < MaxHealth && ActiveSpheres > 0 && _nextHeal <= 0 )
 			{
 				ActiveSpheres--;
-				Health = System.MathF.Min( Definition.Health, Health + Definition.Health / SphereCount );
+				Health = System.MathF.Min( MaxHealth, Health + MaxHealth / SphereCount );
 				_nextHeal = 0.1f;
 			}
 			UpdateVolley();
@@ -203,7 +203,7 @@ public sealed partial class Nihilanth : Npc
 		if ( !HitStudioModel( info ) || hit.Instigator == GameObject || Health <= 0 ) return;
 		if ( IsBrainHit( info ) ) return;
 		BloodEffects.Stream( (int)Definition.Blood, info.Position, (info.Position - WorldPosition).Normal,
-			info.Damage + 100 * (1 - (Health + hit.AcceptedDamage) / Definition.Health) );
+			info.Damage + 100 * (1 - (Health + hit.AcceptedDamage) / MaxHealth) );
 	}
 
 	internal override void ConfigureMapEntity( Bsp.Entity entity )
@@ -237,7 +237,7 @@ public sealed partial class Nihilanth : Npc
 	{
 		base.OnDamaged( damage );
 		if ( Health <= 0 || _nextPain > 0 ) return;
-		if ( Health > Definition.Health / 2 )
+		if ( Health > MaxHealth / 2 )
 			EmitSound( "x/x_laugh", WorldPosition, attenuation: 0.2f );
 		else if ( BrainExposed )
 			EmitSound( $"x/x_pain{Game.Random.Int( 1, 2 )}.wav", WorldPosition, attenuation: 0.2f );

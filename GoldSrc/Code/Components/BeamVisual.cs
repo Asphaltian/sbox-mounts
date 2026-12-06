@@ -85,18 +85,7 @@ public sealed class BeamVisual : Component
 		if ( !Renderer.Enabled || Application.IsDedicatedServer ) return;
 		Renderer.VectorPoints.Clear();
 		if ( Ring )
-		{
-			var center = (StartPosition + EndPosition) * 0.5f;
-			var x = (EndPosition - StartPosition) * 0.5f;
-			var perpendicular = Vector3.Cross( x, Vector3.Up );
-			if ( perpendicular.LengthSquared < 0.0001f ) perpendicular = Vector3.Cross( x, Vector3.Forward );
-			var y = perpendicular.Normal * x.Length;
-			for ( var i = 0; i <= 64; i++ )
-			{
-				var angle = i * (MathF.PI * 2 / 64);
-				Renderer.VectorPoints.Add( center + x * MathF.Cos( angle ) + y * MathF.Sin( angle ) );
-			}
-		}
+			AddRingPoints();
 		else
 		{
 			Renderer.VectorPoints.Add( StartPosition );
@@ -135,6 +124,52 @@ public sealed class BeamVisual : Component
 		}
 	}
 
+	private void AddRingPoints()
+	{
+		var center = (StartPosition + EndPosition) * 0.5f;
+		var x = EndPosition - center;
+		var radius = x.Length;
+		if ( radius < 0.001f ) return;
+		var perpendicular = Vector3.Cross( x, Vector3.Up );
+		if ( perpendicular.LengthSquared < 0.0001f ) perpendicular = Vector3.Cross( x, Vector3.Forward );
+		var y = perpendicular.Normal * radius;
+		int segments = Math.Clamp( (int)((radius * 2 * (Noise >= 0.5f ? 0.25f : 0.075f) + 3) * MathF.PI), 8, NoiseSteps * 8 );
+		var camera = Scene.Camera;
+		bool distort = Noise > 0 && camera.IsValid();
+		var scale = Noise * MathF.Max( 0.5f, radius * MathF.Tau * 0.01f ) / 8;
+		var view = distort ? camera.WorldRotation : Rotation.Identity;
+		var up = view.Up * scale;
+		var right = view.Right * scale;
+		float phase = _age;
+		if ( distort ) UpdateNoise( NoiseSteps * 8 );
+		for ( int i = 0; i < segments; i++ )
+		{
+			float fraction = i / (float)segments;
+			var (sin, cos) = MathF.SinCos( fraction * MathF.Tau );
+			var point = center + x * sin + y * cos;
+			if ( distort )
+			{
+				var offset = _noise[i * NoiseSteps * 8 / segments] * scale;
+				point += offset * (camera.WorldRotation.Up + camera.WorldRotation.Right * MathF.Cos( fraction * MathF.PI * 24 + _age ));
+			}
+			Renderer.VectorPoints.Add( point );
+		}
+		Renderer.VectorPoints.Add( Renderer.VectorPoints[0] );
+	}
+
+	private void UpdateNoise( int steps )
+	{
+		if ( _noise?.Length == steps + 1 && _noiseTime == Time.NowDouble ) return;
+		_noiseTime = Time.NowDouble;
+		if ( _noise?.Length != steps + 1 ) _noise = new float[steps + 1];
+		for ( int span = NoiseSteps; span > 1; span /= 2 )
+		{
+			for ( int start = 0; start < steps; start += span )
+				_noise[start + span / 2] = (_noise[start] + _noise[start + span]) * 0.5f
+					+ (Random.Shared.NextSingle() - 0.5f) * span * 0.25f;
+		}
+	}
+
 	private void AddNoisePoints()
 	{
 		var delta = EndPosition - StartPosition;
@@ -145,17 +180,7 @@ public sealed class BeamVisual : Component
 		count = Math.Clamp( count, 2, NoiseSteps );
 		if ( count == 2 ) return;
 
-		_noise ??= new float[NoiseSteps + 1];
-		if ( _noiseTime != Time.NowDouble )
-		{
-			_noiseTime = Time.NowDouble;
-			for ( int span = NoiseSteps; span > 1; span /= 2 )
-			{
-				for ( int start = 0; start < NoiseSteps; start += span )
-					_noise[start + span / 2] = (_noise[start] + _noise[start + span]) * 0.5f
-						+ (Random.Shared.NextSingle() - 0.5f) * span * 0.25f;
-			}
-		}
+		UpdateNoise( NoiseSteps );
 
 		var axis = Vector3.Cross( Scene.Camera.WorldRotation.Forward, delta ).Normal * (length * 0.02f * Noise);
 		for ( int i = 1; i < count - 1; ++i )

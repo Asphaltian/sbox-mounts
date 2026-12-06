@@ -86,9 +86,7 @@ public sealed class ChangeLevel : MapEntity, Component.ITriggerListener
 		var trains = Map.Entities.OfType<TrackTrain>()
 			.Where( t => t.IsValid() && !t.NoRotation && !string.IsNullOrEmpty( t.GlobalName ) && InTransition( t.GameObject.GetBounds() ) )
 			.Select( t => (t.GlobalName, Offset: t.WorldPosition - landmark.WorldPosition, t.WorldRotation, t.Speed) ).ToArray();
-		var loader = Sandbox.Mounting.MountUtility.TryParse( instance.MapName, out var mount )
-			? Sandbox.Mounting.Directory.Get( mount )?.GetByPath( instance.MapName ) as MapLoader : null;
-		var visibility = loader?.VisibilityAt( landmark.EntityIndex );
+		var visibility = Map.VisibilityAt( landmark.WorldPosition );
 		var holder = new GameObject( player.GameObject, true, "Campaign transition" );
 		holder.Flags |= GameObjectFlags.NotSaved;
 		var transition = holder.AddComponent<CampaignTransition>();

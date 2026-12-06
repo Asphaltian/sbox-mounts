@@ -30,7 +30,7 @@ public sealed class GonarchNode : MapEntity
 	}
 }
 
-public sealed partial class Gonarch
+public sealed partial class Gonarch : Component.ICollisionListener
 {
 	// Persist the name through landmark transfers. The next BSP supplies its own node objects.
 	[Property] public string PathNode { get; set; }
@@ -40,6 +40,50 @@ public sealed partial class Gonarch
 	GonarchNode _node;
 	TimeUntil _wait;
 	bool _fired;
+	Collider _clip;
+	bool _standingOnClip;
+
+	protected override void OnFixedUpdate()
+	{
+		base.OnFixedUpdate();
+		if ( !Networking.IsHost || Health <= 0 || PhysicsCarrier.IsValid() ) return;
+		if ( !_standingOnClip || _clip.IsValid() && _clip.Active ) return;
+		var body = GetComponent<Rigidbody>();
+		if ( !body.IsValid() || body.PhysicsBody is not { } hull || body.Velocity.z >= 0 ) return;
+
+		// Land the standing slidebox on the next floor when the route drops out from under it.
+		var to = WorldPosition + (body.Velocity + Scene.PhysicsWorld.Gravity * Time.Delta) * Time.Delta;
+		var tr = Scene.Trace.Body( hull, WorldTransform, to ).IgnoreGameObjectHierarchy( GameObject ).WithTag( "world" ).Run();
+		if ( !tr.Hit || tr.StartedSolid || tr.Normal.z < 0.7f ) return;
+		WorldPosition = tr.EndPosition;
+		Launch( Vector3.Zero );
+		_standingOnClip = false;
+	}
+
+	void ICollisionListener.OnCollisionUpdate( Collision collision )
+	{
+		if ( Networking.IsHost && collision.Other.Collider is { } collider && collider.GameObject.Tags.Has( MonsterClip.BrushTag ) )
+			_clip = collider;
+	}
+
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( !Networking.IsHost ) return;
+		if ( !IsAirborne || PhysicsCarrier.IsValid() || Health <= 0 || !Sandbox.Npcs.NpcConVars.Enabled )
+		{
+			_standingOnClip = false;
+			return;
+		}
+		if ( !_clip.IsValid() || !_clip.Active ) return;
+
+		// The authored route can cross a monster-only floor. It supports the hull but is
+		// invisible to ground traces and the navigation mesh.
+		var foot = WorldPosition;
+		_standingOnClip = _clip.FindClosestPoint( foot + Vector3.Up * 4 ).DistanceSquared( foot ) <= 1;
+		if ( _standingOnClip )
+			FollowNode( GetComponent<Rigidbody>() );
+	}
 
 	static float HealthFactor => SuitItem.Skill switch { <= 1 => 1, 2 => 1.5f, _ => 2 };
 
@@ -49,7 +93,9 @@ public sealed partial class Gonarch
 		Health = MaxHealth = 150 * HealthFactor;
 	}
 
-	protected override void Think()
+	protected override void Think() => FollowNode( null );
+
+	void FollowNode( Rigidbody clipBody )
 	{
 		if ( string.IsNullOrEmpty( PathNode ) || HoldingNode || RestSequence is null )
 		{
@@ -78,6 +124,13 @@ public sealed partial class Gonarch
 			if ( (_node.WorldPosition - WorldPosition).WithZ( 0 ).Length > radius )
 			{
 				if ( !Movement.IsValid() ) return;
+				if ( clipBody.IsValid() )
+				{
+					var direction = (_node.WorldPosition - WorldPosition).WithZ( 0 ).Normal;
+					WorldRotation = Rotation.LookAt( direction );
+					clipBody.Velocity = (direction * NodeSpeed()).WithZ( clipBody.Velocity.z );
+					return;
+				}
 				if ( Movement is NavigationLayer mover && IsOnGround && GetComponent<NavMeshAgent>() is { IsNavigating: true } agent )
 				{
 					// Coarse nav polygons can pass below the BSP floor at a ledge. Let physics
@@ -90,11 +143,11 @@ public sealed partial class Gonarch
 						? NavigationLayer.MovementModes.Kinematic : NavigationLayer.MovementModes.Physics;
 				}
 				if ( Movement.Status == MovementLayer.MovementStatus.Moving ) return;
-				var gait = Activity( _node.Run ? Run : Walk );
-				MoveToward( _node.WorldPosition, radius * 0.75f, gait is { GroundSpeed: > 0 } ? gait.GroundSpeed / Definition.Speed : 1 );
+				MoveToward( _node.WorldPosition, radius * 0.75f, NodeSpeed() / Definition.Speed );
 				return;
 			}
 			Movement?.Stop();
+			if ( clipBody.IsValid() ) clipBody.Velocity = Vector3.Up * clipBody.Velocity.z;
 			if ( Movement is NavigationLayer routeMover ) routeMover.MovementMode = NavigationLayer.MovementModes.Physics;
 			if ( _node.WorldRotation.Yaw() != 0 ) WorldRotation = _node.WorldRotation;
 			_wait = _node.Delay;
@@ -112,6 +165,8 @@ public sealed partial class Gonarch
 		FireReachTarget();
 		_node = null;
 	}
+
+	float NodeSpeed() => Activity( _node.Run ? Run : Walk ) is { GroundSpeed: > 0 } gait ? gait.GroundSpeed : Definition.Speed;
 
 	void FireReachTarget()
 	{

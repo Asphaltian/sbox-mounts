@@ -6,6 +6,7 @@ namespace GoldSrc.HalfLife;
 public sealed partial class Gonarch : Npc
 {
 	internal override float ViewDot => 0.3f;
+	internal override void OnModelLoaded( ModelLoader loader ) => EyeHeight = loader.EyePosition.z;
 
 	internal override NpcSounds Sounds { get; } = new( Alert: "gonarch/gon_alert", Death: "gonarch/gon_die", Attack: "gonarch/gon_attack" );
 	StudioSequence[] _claws;

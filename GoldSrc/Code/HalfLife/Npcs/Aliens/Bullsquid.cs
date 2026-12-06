@@ -4,7 +4,7 @@ namespace GoldSrc.HalfLife;
 
 [Title( "Bullsquid" ), Category( "Half-Life" )]
 [Alias( "GoldSrc.HalfLifeBullsquid" )]
-[NpcDefinition( "monster_bullchicken", "bullsquid", MonsterClass.AlienPredator, 40, 32, 64, 130, Attack = NpcAttack.Projectile, Damage = 10, Range = 784, StrikeEvents = new[] { 1 }, Gibs = GibSet.Alien, Blood = BloodColor.Yellow )]
+[NpcDefinition( "monster_bullchicken", "bullsquid", MonsterClass.AlienPredator, 40, 32, 64, 130, HardHealth = 120, Attack = NpcAttack.Projectile, Damage = 10, Range = 784, StrikeEvents = new[] { 1 }, Gibs = GibSet.Alien, Blood = BloodColor.Yellow )]
 public sealed partial class Bullsquid : Npc
 {
 	internal override float ViewDot => 0.2f;
