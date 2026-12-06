@@ -90,7 +90,7 @@ public abstract class MapEntity : Component
 	/// <summary>
 	/// The receiving end of a "killtarget" key. GoldSrc removes the entity outright.
 	/// </summary>
-	public void Kill()
+	public virtual void Kill()
 	{
 		if ( !CanTrigger ) return;
 		_killed = true;

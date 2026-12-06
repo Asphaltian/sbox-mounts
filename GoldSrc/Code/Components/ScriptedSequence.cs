@@ -11,6 +11,7 @@ namespace GoldSrc.Maps;
 public sealed class ScriptedSequence : MapEntity
 {
 	/// <summary>The monster this script possesses, from "m_iszEntity".</summary>
+	[Property] public bool RemoveOnFinish { get; set; }
 	[Property] public int MoveTo { get; set; }
 	[Property] public Monster Actor { get; set; }
 	[Property] public string ActorName { get; set; }
@@ -20,7 +21,7 @@ public sealed class ScriptedSequence : MapEntity
 
 	public override void Trigger( GameObject activator = null )
 	{
-		if ( !CanTrigger ) return;
+		if ( !CanTrigger || !Networking.IsHost || !Map.IsValid() ) return;
 		if ( !Actor.IsValid() ) Actor = Map.FindAll( ActorName ).OfType<Monster>().FirstOrDefault();
 		if ( !Actor.IsValid() ) return;
 		if ( Actor.Npc.IsValid() )
@@ -31,5 +32,9 @@ public sealed class ScriptedSequence : MapEntity
 
 	public override void TurnOff( GameObject activator = null ) => Trigger( activator );
 
-	internal void Finish( GameObject activator ) => Fire( OnTrigger, activator );
+	internal void Finish( GameObject activator )
+	{
+		if ( RemoveOnFinish && Map.IsValid() ) RemoveAfter( 0.1f );
+		Fire( OnTrigger, activator );
+	}
 }

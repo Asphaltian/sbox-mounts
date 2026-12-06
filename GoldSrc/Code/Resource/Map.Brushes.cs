@@ -16,6 +16,13 @@ partial class MapBuilder
 		var bspModel = bsp.Models[modelIndex];
 		var className = entity.ClassName;
 
+		if ( Host.CreateVolumeEntity( entity, new BBox( bspModel.Mins, bspModel.Maxs ) ) is { } customVolume )
+		{
+			customVolume.TargetName = entity.TargetName;
+			RegisterTarget( entity, customVolume );
+			return;
+		}
+
 		if ( className == "func_monsterclip" )
 		{
 			var clip = new GameObject( false, EntityName( entity ) ) { IsStatic = true, WorldPosition = entity.Origin };
@@ -71,7 +78,7 @@ partial class MapBuilder
 			return;
 		}
 
-		var rotating = className is "func_door_rotating" or "func_rot_button" or "func_rotating"
+		var rotating = className is "func_tank" or "func_tankrocket" or "func_tankmortar" or "func_tanklaser" or "func_door_rotating" or "func_rot_button" or "func_rotating"
 			or "func_pendulum" or "func_platrot" or "momentary_rot_button" or "func_trackchange" or "func_trackautochange";
 		var center = rotating || className is "func_tracktrain" or "func_train" ? Vector3.Zero : (bspModel.Mins + bspModel.Maxs) * 0.5f;
 
@@ -207,6 +214,12 @@ partial class MapBuilder
 				break;
 
 			default:
+				if ( Host.CreateBrushEntity( go, entity ) is { } custom )
+				{
+					custom.TargetName = entity.TargetName;
+					RegisterTarget( entity, custom );
+					break;
+				}
 				var passive = go.AddComponent<Relay>();
 				passive.TargetName = entity.TargetName;
 				RegisterTarget( entity, passive, null, null, null, nameof( MapEntity.Kill ) );
@@ -286,13 +299,7 @@ partial class MapBuilder
 				RegisterTarget( entity, checkpoint, null, null, null, nameof( MapEntity.Kill ) );
 				return;
 			}
-			var cue = volume.AddComponent<CdAudio>();
-			cue.TargetName = entity.TargetName;
-			cue.Track = entity.GetInt( "health" );
-			var file = CdAudio.FileName( cue.Track );
-			if ( file is not null && Host.FindMountPath( $"media/{file}.mp3" ) is {} path )
-				cue.SoundPath = $"mount://{Host.Ident}/{path}.vsnd";
-			RegisterTarget( entity, cue );
+			AddCdAudio( volume, entity );
 			return;
 		}
 		if ( SpawnLevelTrigger( entity, bspModel ) || className == "trigger_camera" )

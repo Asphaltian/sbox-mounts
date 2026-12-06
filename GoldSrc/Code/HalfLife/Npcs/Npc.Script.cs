@@ -92,6 +92,12 @@ public partial class Npc
 			_audio?.Emit( $"!{sentence.TrimStart( '!' )}", WorldPosition, volume, VoicePitch, this as VoicedNpc, attenuation );
 	}
 
+	protected virtual bool FaceScriptMark( Rotation mark )
+	{
+		WorldRotation = Rotation.FromYaw( mark.Yaw() );
+		return true;
+	}
+
 	private void UpdateScript()
 	{
 		if ( ScriptGait is {} gait && Movement.IsValid() )
@@ -115,6 +121,7 @@ public partial class Npc
 			Movement.Stop();
 			WorldRotation = _scriptMark.Rotation;
 		}
+		if ( ScriptApproach == 5 && !FaceScriptMark( _scriptMark.Rotation ) ) return;
 		ScriptApproach = 0;
 
 		if ( _pendingScript is not null )

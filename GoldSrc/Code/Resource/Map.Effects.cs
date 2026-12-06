@@ -44,9 +44,7 @@ partial class MapBuilder
 		}
 		var unsupported = entity.ClassName switch
 		{
-			"env_bubbles" => "brush-volume bubble simulation and the temporary-effect renderer are unavailable",
 			"env_shooter" or "gibshooter" => "gib body selection, bounce physics, collision sounds and fade lifetime are unavailable",
-			"env_blood" => "blood stream/spray temporary effects and player-relative placement are unavailable",
 			_ => null
 		};
 		if ( unsupported is not null )
@@ -73,13 +71,17 @@ partial class MapBuilder
 		if ( entity.ClassName is not ("env_sprite" or "env_glow") )
 			return false;
 
+		var effect = CreateSprite( Host, entity, out _ );
+		if ( effect.IsValid() ) RegisterTarget( entity, effect );
+		else Log.Trace( $"{FilePath}: missing or unsupported sprite on '{EntityName( entity )}'." );
+		return true;
+	}
+
+	internal static SpriteEffect CreateSprite( GameMount host, Entity entity, out SpriteFile sprite )
+	{
 		var model = entity.GetString( "model" );
-		var sprite = string.IsNullOrEmpty( model ) ? null : Host.GetSprite( model );
-		if ( sprite is null )
-		{
-			Log.Trace( $"{FilePath}: {entity.ClassName} '{entity.TargetName}' has missing or unsupported sprite '{model}'." );
-			return true;
-		}
+		sprite = string.IsNullOrEmpty( model ) ? null : host.GetSprite( model );
+		if ( sprite is null ) return null;
 		var go = new GameObject( true, EntityName( entity ) );
 		go.WorldPosition = entity.Origin;
 		var angles = entity.Angles;
@@ -101,11 +103,11 @@ partial class MapBuilder
 		effect.RenderAmount = entity.RenderAmt;
 		effect.RenderColor = new Color( entity.RenderColor.x / 255f, entity.RenderColor.y / 255f, entity.RenderColor.z / 255f );
 		effect.TextureFormat = sprite.TextureFormat;
-		var path = Host.FindMountPath( model );
+		var path = host.FindMountPath( model );
 		for ( var i = 0; i < sprite.Frames.Count; i++ )
 		{
 			var frame = sprite.Frames[i];
-			var texture = Texture.Load( $"mount://{Host.Ident}/{path}/frame{i}.vtex" );
+			var texture = Texture.Load( $"mount://{host.Ident}/{path}/frame{i}.vtex" );
 			var resource = Sprite.FromTexture( texture );
 			resource.Animations[0].Origin = new Vector2( -frame.X / (float)frame.Width, frame.Y / (float)frame.Height );
 			resource.EmbeddedResource = new Sandbox.Resources.EmbeddedResource { ResourceCompiler = "embed" };
@@ -126,12 +128,11 @@ partial class MapBuilder
 			_ => SpriteRenderer.BillboardMode.Always
 		};
 		if ( entity.GetInt( "renderfx" ) is not (0 or 14) )
-			Log.Trace( $"{FilePath}: sprite '{model}' renderfx {entity.GetInt( "renderfx" )} is unsupported." );
+			Log.Trace( $"sprite '{model}' renderfx {entity.GetInt( "renderfx" )} is unsupported." );
 		if ( sprite.Orientation == 1 )
-			Log.Trace( $"{FilePath}: sprite '{model}' facing-upright orientation uses camera-plane upright rendering; per-view facing-position billboards are unavailable." );
-		RegisterTarget( entity, effect );
+			Log.Trace( $"sprite '{model}' facing-upright orientation uses camera-plane upright rendering; per-view facing-position billboards are unavailable." );
 		effect.Initialize();
-		return true;
+		return effect;
 	}
 
 	private EffectSprite LoadEffectSprite( string model )

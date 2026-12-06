@@ -36,7 +36,7 @@ public sealed class SpriteEffect : MapEntity
 	[Property] public Vector3 Velocity { get; set; }
 
 	public bool IsOn { get; private set; }
-	public float CurrentFrame { get; private set; }
+	public float CurrentFrame { get; internal set; }
 	private TimeSince _lastThink;
 	private TimeUntil _nextThink;
 	private bool _animate;

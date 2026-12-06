@@ -65,6 +65,7 @@ public sealed class MessageDisplay : GameObjectSystem<MessageDisplay>
 	{
 		public TitleMessage Message;
 		public float StartTime;
+		public int? Channel;
 		public Layout Layout;
 	}
 
@@ -74,20 +75,22 @@ public sealed class MessageDisplay : GameObjectSystem<MessageDisplay>
 	/// Put a message on screen. Ignores one whose text is already up, and
 	/// drops any other message sharing its position, so only one occupies a spot at a time.
 	/// </summary>
-	public void Show( TitleMessage message )
+	public void Show( TitleMessage message ) => Show( message, null );
+
+	internal void Show( TitleMessage message, int? channel )
 	{
 		if ( string.IsNullOrEmpty( message.Text ) )
 			return;
 
-		if ( _shown.Any( x => x.Message.Text == message.Text ) )
+		if ( !channel.HasValue && _shown.Any( x => x.Message.Text == message.Text ) )
 			return;
 
-		_shown.RemoveAll( x => x.Message.Position.AlmostEqual( message.Position ) );
+		_shown.RemoveAll( x => channel.HasValue ? x.Channel == channel : x.Message.Position.AlmostEqual( message.Position ) );
 
 		if ( _shown.Count >= MaxMessages )
 			return;
 
-		_shown.Add( new Shown { Message = message, StartTime = Time.Now } );
+		_shown.Add( new Shown { Message = message, StartTime = Time.Now, Channel = channel } );
 	}
 
 	private void Draw()

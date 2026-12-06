@@ -11,6 +11,9 @@ public sealed class PlayerRocket : RocketProjectile
 	internal RocketLauncher Launcher { get; set; }
 	float _nextSteer;
 
+	internal static PlayerRocket Launch( GameObject source, Vector3 position, Vector3 direction, float damage )
+		=> Fire<PlayerRocket>( source, "mount://hl1/valve/models/rpgrocket.mdl.vmdl", damage, null, position, direction, 250 );
+
 	internal override void PrepareLaunch()
 	{
 		var forward = WorldRotation.Forward;

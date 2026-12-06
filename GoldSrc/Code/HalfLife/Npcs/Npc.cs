@@ -24,6 +24,7 @@ public partial class Npc : BaseNpc
 	[Sync( SyncFlags.FromHost )] float ActionRate { get; set; } = 1;
 	protected float ActionTime => (float)ActionStart * ActionRate;
 	internal virtual float PlaybackRate => 1;
+	internal virtual void ConfigureMapEntity( Bsp.Entity entity ) { }
 	[Sync( SyncFlags.FromHost )] byte AimBlend { get; set; }
 
 	internal void SetAimBlend( StudioSequence sequence, Vector3 direction )

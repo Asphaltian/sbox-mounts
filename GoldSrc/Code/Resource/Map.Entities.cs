@@ -126,14 +126,14 @@ partial class MapBuilder
 		}
 		if ( SpawnEffectEntity( entity ) ) return;
 		var className = entity.ClassName;
-		if ( TrySpawnPickup( entity ) || TrySpawnNpc( bsp, entity ) ) return;
+		if ( Host.TrySpawnPickup( this, entity ) || TrySpawnNpc( bsp, entity ) ) return;
 		var isMonster = MonsterModel( entity ) is not null;
 
 		var handled = isMonster || className is "path_track" or "path_corner" or "multi_manager"
 			or "player_loadsaved" or "env_fade" or "speaker" or "monstermaker" or "env_shake" or "scripted_sentence" or "ambient_generic" or "env_message" or "trigger_auto" or "trigger_relay"
-			or "scripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
+			or "scripted_sequence" or "aiscripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
 			or "info_landmark" or "trigger_changetarget" or "info_target" or "info_teleport_destination"
-			or "game_counter" or "game_counter_set" or "env_render";
+			or "game_counter" or "game_counter_set" or "env_render" or "target_cdaudio";
 
 		if ( !handled && string.IsNullOrEmpty( entity.TargetName ) && string.IsNullOrEmpty( entity.Target ) )
 		{
@@ -344,14 +344,29 @@ partial class MapBuilder
 				AddMessage( go, entity );
 				return;
 
-			case "scripted_sequence":
+			case "scripted_sequence" or "aiscripted_sequence":
 				SpawnScriptedSequence( go, entity );
+				return;
+
+			case "target_cdaudio":
+				AddCdAudio( go, entity ).Radius = entity.GetFloat( "radius" );
 				return;
 
 			default:
 				AddRelay( go, entity );
 				return;
 		}
+	}
+
+	private CdAudio AddCdAudio( GameObject go, Entity entity )
+	{
+		var cue = go.AddComponent<CdAudio>();
+		cue.TargetName = entity.TargetName;
+		cue.Track = entity.GetInt( "health" );
+		if ( CdAudio.FileName( cue.Track ) is { } file && Host.FindMountPath( $"media/{file}.mp3" ) is { } path )
+			cue.SoundPath = $"mount://{Host.Ident}/{path}.vsnd";
+		RegisterTarget( entity, cue );
+		return cue;
 	}
 
 	// ScreenFade sends both times as unsigned 4.12 fixed point.
@@ -363,7 +378,7 @@ partial class MapBuilder
 		WorldRotation = entity.Rotation
 	};
 
-	private static string EntityName( Entity entity )
+	internal static string EntityName( Entity entity )
 		=> string.IsNullOrEmpty( entity.TargetName ) ? entity.ClassName : $"{entity.ClassName} ({entity.TargetName})";
 
 	private void AddRelay( GameObject go, Entity entity )

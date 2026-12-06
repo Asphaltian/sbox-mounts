@@ -2,10 +2,10 @@ namespace GoldSrc.HalfLife;
 
 internal static partial class Blast
 {
-	internal static Vector3 Detonate( GameObject inflictor, GameObject owner, Vector3 contact, Vector3 normal, float damage, bool hit, GameMount mount = null, float? normalDamage = null )
+	internal static Vector3 Detonate( GameObject inflictor, GameObject owner, Vector3 contact, Vector3 normal, float damage, bool hit, GameMount mount = null, float? normalDamage = null, bool mortar = false )
 	{
 		var origin = hit ? contact + normal * ((damage - 24) * 0.6f) : contact;
-		DamageInRadius( inflictor, owner, origin, normalDamage ?? damage, damage * 2.5f, damage, "blast" );
+		DamageInRadius( inflictor, owner, origin, normalDamage ?? damage, damage * 2.5f, damage, mortar ? ["blast", "mortar"] : ["blast"] );
 		ShowExplosion( origin, contact, normal, damage, hit, mount?.Ident );
 		mount ??= Sandbox.Mounting.Directory.Get( "hl1" ) as HalfLifeMount;
 		if ( mount is not null )

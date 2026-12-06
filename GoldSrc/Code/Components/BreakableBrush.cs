@@ -81,9 +81,22 @@ public sealed class BreakableBrush : MapEntity, Component.IDamageable, Component
 		var pitch = 95 + Game.Random.Int( 0, 29 );
 		if ( pitch > 97 && pitch < 103 ) pitch = 100;
 		Play( BreakSounds, MathF.Min( Game.Random.Float( 0.85f, 1f ) + MathF.Abs( Health ) / 100f, 1f ), pitch / 100f );
-		foreach ( var collider in GetComponentsInChildren<Collider>( true ) ) collider.Enabled = false;
+		OpenPassage();
 		Fire( OnTrigger, detached: true );
 		RemoveAfter( 0.1f );
+	}
+
+	public override void Kill()
+	{
+		if ( CanTrigger && !_broken ) OpenPassage();
+		base.Kill();
+	}
+
+	void OpenPassage()
+	{
+		var bounds = GameObject.GetBounds();
+		foreach ( var collider in GetComponentsInChildren<Collider>( true ) ) collider.Enabled = false;
+		if ( Networking.IsHost && Map.IsValid() && Map.NavigationReady ) Scene.NavMesh.RequestTilesGeneration( bounds );
 	}
 
 	protected override void OnFixedUpdate()

@@ -101,6 +101,7 @@ partial class MapBuilder
 				npc.ModelPath = model.ResourcePath;
 				npc.Renderer.Model = model;
 			}
+			npc.ConfigureMapEntity( entity );
 			RegisterMonster( go, entity, npc.Renderer, npc );
 		}
 		else if ( !string.IsNullOrEmpty( entity.TargetName ) )
@@ -143,7 +144,7 @@ partial class MapBuilder
 		_monsterList.Add( (entity.ClassName, monster) );
 	}
 
-	private Model LoadMountedModel( string relativePath )
+	internal Model LoadMountedModel( string relativePath )
 	{
 		if ( string.IsNullOrEmpty( relativePath ) )
 			return null;
@@ -162,7 +163,7 @@ partial class MapBuilder
 	/// A scientist's -1 means "pick a head, any head", and head 2 is Luther, who gets his own skin
 	/// so his hands match his face.
 	/// </summary>
-	private static void ApplyBody( SkinnedModelRenderer renderer, Entity entity )
+	internal static void ApplyBody( SkinnedModelRenderer renderer, Entity entity )
 	{
 		const int ScientistHeads = 4;
 		const int HeadLuther = 2;
@@ -204,6 +205,7 @@ partial class MapBuilder
 		var script = go.AddComponent<ScriptedSequence>();
 		script.TargetName = entity.TargetName;
 		script.MoveTo = entity.GetInt( "m_fMoveTo" );
+		script.RemoveOnFinish = (entity.SpawnFlags & 4) == 0;
 		script.ActorName = entity.GetString( "m_iszEntity" );
 		script.PlaySequence = entity.GetString( "m_iszPlay" );
 

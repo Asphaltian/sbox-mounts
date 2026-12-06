@@ -41,6 +41,7 @@ public sealed class BeamEffect : MapEntity
 	private bool _thinking;
 	private TimeUntil _nextThink;
 	private float _damageTime;
+	private TimeUntil? _pulse;
 	private bool _initialized;
 	private bool ServerSide => Life == 0 && !Ring;
 
@@ -150,8 +151,39 @@ public sealed class BeamEffect : MapEntity
 		}
 	}
 
+	internal void HitWithLaser( Vector3 origin, SceneTraceResult trace )
+	{
+		WorldPosition = origin;
+		ApplyDamage( trace, Damage );
+	}
+
+	internal void Pulse( Vector3 start, Vector3 end )
+	{
+		Initialize();
+		WorldPosition = start;
+		TurnOn();
+		_thinking = false;
+		_pulse = 0.1f;
+		UpdateLaser( end );
+		Sparks( start, end );
+	}
+
+	void UpdateLaser( Vector3 end )
+	{
+		if ( !PersistentVisual.IsValid() ) return;
+		PersistentVisual.StartPosition = WorldPosition;
+		PersistentVisual.EndPosition = end;
+		PersistentVisual.Refresh();
+		if ( _endSprite.IsValid() ) _endSprite.WorldPosition = end;
+	}
+
 	protected override void OnUpdate()
 	{
+		if ( _pulse is { } pulse && pulse <= 0 )
+		{
+			_pulse = null;
+			TurnOff();
+		}
 		UpdateRenderer();
 		if ( !_thinking || _nextThink > 0 ) return;
 		if ( Laser )
@@ -159,10 +191,7 @@ public sealed class BeamEffect : MapEntity
 			var target = RandomTarget( EndTarget );
 			if ( target.IsValid() ) FirePosition = target.WorldPosition;
 			var trace = Scene.Trace.Ray( WorldPosition, FirePosition ).UseHitboxes().Run();
-			PersistentVisual.StartPosition = WorldPosition;
-			PersistentVisual.EndPosition = trace.EndPosition;
-			PersistentVisual.Refresh();
-			if ( _endSprite.IsValid() ) _endSprite.WorldPosition = trace.EndPosition;
+			UpdateLaser( trace.EndPosition );
 			ApplyDamage( trace, Damage * (Time.Now - _damageTime) );
 			if ( !CanTrigger ) return;
 			Sparks( WorldPosition, trace.EndPosition );

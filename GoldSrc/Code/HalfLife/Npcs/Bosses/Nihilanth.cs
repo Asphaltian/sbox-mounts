@@ -150,7 +150,7 @@ public sealed partial class Nihilanth : Npc
 		var info = hit.DamageInfo;
 		if ( !HitStudioModel( info ) || hit.Instigator == GameObject || Health <= 0 ) return;
 		if ( IsBrainHit( info ) ) return;
-		BloodEffects.Stream( Definition.Blood, info.Position, (info.Position - WorldPosition).Normal,
+		BloodEffects.Stream( (int)Definition.Blood, info.Position, (info.Position - WorldPosition).Normal,
 			info.Damage + 100 * (1 - (Health + hit.AcceptedDamage) / Definition.Health) );
 	}
 
