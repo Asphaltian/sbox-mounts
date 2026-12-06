@@ -13,6 +13,7 @@ public sealed class Bucket : Weapon
 	[Property] public string[] MilkingSounds { get; set; }
 	[Sync( SyncFlags.FromHost )] bool collecting { get; set; }
 	SoundHandle milkSound;
+	[Property] public Material MilkMaterial { get; set; }
 
 	public override bool CanPrimaryAttack() => preparing is null && Holder is PlayerController { Velocity.LengthSquared: 0 } && base.CanPrimaryAttack();
 	public override bool CanSecondaryAttack() => false;
@@ -37,6 +38,9 @@ public sealed class Bucket : Weapon
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
+		if ( ViewModel.IsValid() && preparing is null && Inventory.IsValid() && Inventory.GetAmmo( PrimaryAmmoType ) > 0.75f * PrimaryAmmoType.MaxReserve
+			&& ViewModel.GetComponentInChildren<ModelRenderer>() is { } renderer && renderer.Materials.GetOverride( 2 ) != MilkMaterial )
+			renderer.Materials.SetOverride( 2, MilkMaterial );
 		if ( Networking.IsHost ) collecting = CollectMilk();
 		if ( !Application.IsHeadless && IsActive && collecting && milkSound?.IsPlaying != true && MilkingSounds is { Length: > 0 } )
 			milkSound = PlayHolderSound( SoundFile.Load( Game.Random.FromArray( MilkingSounds ) ) );

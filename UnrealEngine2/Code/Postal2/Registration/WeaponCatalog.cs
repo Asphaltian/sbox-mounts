@@ -69,7 +69,7 @@ internal sealed partial class WeaponCatalog
 		public float SplatSizeStart, SplatSizeRange;
 		public string DervishMesh, DustClass, BloodMistClass, DervishMoveSound, DervishAttackSound, DervishEndSound;
 		public float? DervishTimeMax, DervishAccel, DervishGroundSpeed, DervishEndRadius, DervishDamage, DervishAttachTime, DervishSoundRadius;
-		public string Mesh, Ammo, Icon, Texture, BoxColor, ContactSkin, ModeSwitchSound;
+		public string Mesh, Ammo, Icon, Texture, BoxColor, ContactSkin, ModeSwitchSound, MilkMaterial;
 		public string[] FireLines, HitLines, MilkingSounds;
 		public byte? Group;
 		public byte? FireMode;
@@ -747,7 +747,7 @@ internal sealed partial class WeaponCatalog
 				else if ( key == "PLPawns/BucketWeapon" )
 				{
 					float prep = Inherited( key, e => e.StreamPrep ).Value, end = Inherited( key, e => e.StreamEnd ).Value;
-					setup = new BucketSetup( mesh, drawSpeed, prep, end, RegisterAmmo( context, Inherited( key, e => e.Ammo ), title ), classes[key].MilkingSounds );
+					setup = new BucketSetup( mesh, drawSpeed, prep, end, RegisterAmmo( context, Inherited( key, e => e.Ammo ), title ), classes[key].MilkingSounds, classes[key].MilkMaterial );
 					context.Add( ResourceType.AnimationGraph, graph, new StreamingWeaponGraph( mesh, idleSpeed, drawSpeed, prep, Inherited( key, e => e.PrimarySpeed ).Value,
 						end, 0, new( "Holster", "Milk_Loop", "Load", [] ) ) );
 				}

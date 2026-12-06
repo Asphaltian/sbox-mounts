@@ -238,8 +238,7 @@ internal sealed partial class WeaponCatalog
 				case "TexSprites" when name == "AWEffects" && tag.Type == 5:
 				case "BloodSprites" when tag.Type == 5:
 				case "ProjTexture" when tag.Type == 5:
-					int material = reader.ReadIndex();
-					string path = Base.GameMount.MaterialPath( package.ClassName( material ), package.ObjectPath( material, name ) ) + ".vmat";
+					string path = MaterialPath();
 					if ( tag.Name != "ProjTexture" ) (entry.BloodSprites ??= new string[5])[tag.ArrayIndex] = path;
 					else entry.ProjectedMaterial = path;
 					break;
@@ -521,6 +520,7 @@ internal sealed partial class WeaponCatalog
 				case "StaticMesh": entry.Model = Reference(); break;
 				case "SwitchSound" when tag.Type == 5: entry.ModeSwitchSound = Reference(); break;
 				case "CurrentColor" when tag.Type == 5: entry.BoxColor = Reference(); break;
+				case "MilkTex": entry.MilkMaterial = MaterialPath(); break;
 				case "MilkingSounds" when tag.Type == 9: entry.MilkingSounds = reader.ReadArray( tag, Reference ); break;
 				case "DudeCommentaryFire" when tag.Type == 9: entry.FireLines = reader.ReadArray( tag, Reference ); break;
 				case "DudeCommentaryHit" when tag.Type == 9: entry.HitLines = reader.ReadArray( tag, Reference ); break;
@@ -539,6 +539,12 @@ internal sealed partial class WeaponCatalog
 		entry.DefaultsLoaded = true;
 
 		void NotifySound( string notify ) => (entry.NotifySounds ??= new())[notify] = new( Reference() );
+
+		string MaterialPath()
+		{
+			int id = reader.ReadIndex();
+			return Base.GameMount.MaterialPath( package.ClassName( id ), package.ObjectPath( id, name ) ) + ".vmat";
+		}
 
 		string Reference()
 		{
