@@ -77,6 +77,7 @@ public sealed class TriggerVolume : MapEntity, Component.ITriggerListener
 		_nextFire = Time.Now + Wait;
 		bool remove = FireOnce || Wait <= 0f;
 		Fire( OnTrigger, activator, detached: remove );
+		if ( controller.IsValid() ) GetComponent<HudMessage>()?.ShowTo( controller );
 		if ( remove ) RemoveAfter( 0.1f );
 	}
 

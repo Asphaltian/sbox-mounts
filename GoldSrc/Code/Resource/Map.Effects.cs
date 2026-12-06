@@ -22,6 +22,16 @@ partial class MapBuilder
 			SpawnExplosion( entity );
 			return true;
 		}
+		if ( entity.ClassName == "spark_shower" )
+		{
+			var shower = CreatePoint( entity ).AddComponent<SparkShower>();
+			var angles = entity.Angles;
+			// CShower uses the angle components directly as a velocity vector.
+			shower.Direction = new Vector3( angles.pitch, angles.yaw, angles.roll );
+			shower.TargetName = entity.TargetName;
+			RegisterTarget( entity, shower, null, null, null, nameof( MapEntity.Kill ) );
+			return true;
+		}
 		if ( entity.ClassName == "env_sound" )
 		{
 			var roomObject = new GameObject( true, EntityName( entity ) ) { WorldPosition = entity.Origin };
@@ -173,11 +183,17 @@ partial class MapBuilder
 		explosion.NoSmoke = (entity.SpawnFlags & 8) != 0;
 		explosion.NoDecal = (entity.SpawnFlags & 16) != 0;
 		explosion.NoSparks = (entity.SpawnFlags & 32) != 0;
+		RegisterTarget( entity, explosion );
+		PrepareExplosion( explosion );
+	}
+
+	private void PrepareExplosion( ExplosionEffect explosion )
+	{
+		explosion.Map = _mapState;
 		if ( !explosion.NoFireball ) explosion.Fireball = LoadEffectSprite( "sprites/zerogxplode.spr" );
 		if ( !explosion.NoSmoke ) explosion.Smoke = LoadEffectSprite( "sprites/steam1.spr" );
 		explosion.ExplosionSounds = Enumerable.Range( 3, 3 ).Select( i => BuildSoundEvent( $"weapons/explode{i}.wav", 1, 0.3f ) ).ToArray();
 		if ( !explosion.NoDecal ) explosion.Scorches = [Host.GetDecal( "{scorch1" ), Host.GetDecal( "{scorch2" )];
-		RegisterTarget( entity, explosion );
 		_explosions.Add( explosion );
 		if ( _unsupportedEntities.Add( "env_explosion:client-effects" ) )
 			Log.Trace( $"{FilePath}: env_explosion uses decoded fireball/smoke sprites; client explosion lights and secondary particles are not implemented, and smoke motion/color and spark tracer parameters are reconstructed rather than verified 1:1." );

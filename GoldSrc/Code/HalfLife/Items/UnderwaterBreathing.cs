@@ -5,41 +5,27 @@ namespace GoldSrc.HalfLife;
 [Hide]
 public sealed class UnderwaterBreathing : Component
 {
-	[Property] public string MapPath { get; set; }
-	[Property] public LiquidBrush[] Brushes { get; set; } = [];
+	private MapState _map;
 	TimeUntil _next;
-	Maps.MapLoader _loader;
 
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || _next > 0 ) return;
 		_next = 0.2f;
-		_loader ??= (Sandbox.Mounting.Directory.Get( "hl1" ) as HalfLifeMount)?.GetByPath( MapPath ) as Maps.MapLoader;
-		if ( _loader is null ) return;
+		if ( !_map.IsValid() ) _map = GetComponent<MapState>();
+		if ( !_map.IsValid() ) return;
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 		{
 			if ( player.Body.IsValid() && player.Body.Tags.Has( "noclip" ) ) continue;
 			var breath = player.GetComponent<AirSupply>();
-			if ( IsSubmerged( player.EyePosition ) && IsSubmerged( player.WorldPosition + Vector3.Up )
-				&& IsSubmerged( player.WorldPosition + Vector3.Up * (player.CurrentHeight * 0.5f) ) )
+			if ( _map.IsSubmerged( player.EyePosition ) && _map.IsSubmerged( player.WorldPosition + Vector3.Up )
+				&& _map.IsSubmerged( player.WorldPosition + Vector3.Up * (player.CurrentHeight * 0.5f) ) )
 			{
 				if ( !breath.IsValid() ) breath = player.GameObject.AddComponent<AirSupply>();
 				breath.Submerge();
 			}
 			else if ( breath.IsValid() ) breath.Surface();
 		}
-	}
-
-	internal bool IsSubmerged( Vector3 position )
-	{
-		if ( LiquidBrush.IsLiquid( _loader.ContentsAt( WorldTransform.PointToLocal( position ) ) ) ) return true;
-		foreach ( var brush in Brushes )
-		{
-			if ( !brush.IsValid() || !brush.Active ) continue;
-			var point = brush.WorldTransform.PointToLocal( position ) + brush.ModelBounds.Center;
-			if ( brush.ModelBounds.Contains( point ) && _loader.ContentsAt( point, brush.Root ) != -1 ) return true;
-		}
-		return false;
 	}
 }
 

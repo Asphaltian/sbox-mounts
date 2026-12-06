@@ -96,7 +96,7 @@ public sealed class Apache : Aircraft
 		var port = (_rockets % 5) switch { 0 => basis.Right, 1 => basis.Left, 2 => basis.Up, 3 => basis.Down, _ => Vector3.Zero };
 		var source = WorldPosition + basis.Forward * 31.5f + basis.Right * (105 * side) + basis.Down * 118.5f + port * 10;
 		Blast.Smoke( source, 2 );
-		NpcProjectile.Fire<HelicopterRocket>( this, null, source, basis.Forward );
+		NpcProjectile.Fire<HelicopterRocket>( GameObject, ProjectilePath, HelicopterRocket.BlastDamage, null, source, basis.Forward, null );
 		_rockets--;
 		if ( _rockets == 0 )
 		{

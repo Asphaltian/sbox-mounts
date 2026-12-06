@@ -31,6 +31,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public float? Health { get; set; }
 		public HalfLife.Npc.SavedScript Script { get; set; }
 		public int? Count { get; set; }
+		public float? CounterValue { get; set; }
 		public bool Running { get; set; }
 		public float Elapsed { get; set; }
 		public int EventIndex { get; set; }
@@ -48,6 +49,7 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public Dictionary<int, SavedEntity> Entities { get; set; } = [];
 		public List<SavedActor> IncomingActors { get; set; } = [];
 		public Dictionary<string, int> Globals { get; set; } = [];
+		public Dictionary<int, string> LightPatterns { get; set; } = [];
 		public Vector3 Position { get; set; }
 		public Vector3 Velocity { get; set; }
 		public Angles Eyes { get; set; }
@@ -132,6 +134,9 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			Velocity = transition ? player.Body.Velocity : Vector3.Zero
 		};
 		foreach ( var pair in Globals ) data.Globals[pair.Key] = pair.Value;
+		if ( GetComponent<LightStyles>() is { } styles )
+			foreach ( var (style, pattern) in styles.Patterns )
+				if ( style >= 32 ) data.LightPatterns[style] = pattern;
 		foreach ( var entity in Entities )
 		{
 			if ( !entity.IsValid() || entity.GameObject.IsDestroyed ) continue;
@@ -143,6 +148,9 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			data.Entities[entity.EntityIndex] = entry;
 			switch ( entity )
 			{
+				case Light light: entry.Running = light.IsOn; break;
+				case Counter counter: entry.Count = counter.Remaining; break;
+				case GameCounter counter: entry.CounterValue = counter.Count; break;
 				case WallCharger charger: entry.Count = charger.Juice; break;
 				case Monster actor when actor.Npc.IsValid():
 					entry.Health = actor.Npc.Health;
@@ -169,6 +177,8 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		if ( data?.Map != GetComponentInParent<MapInstance>().MapName ) return;
 		if ( filename?.StartsWith( "goldsrc/checkpoints/", StringComparison.Ordinal ) == true ) _checkpoint = filename;
 		foreach ( var pair in data.Globals ) SetGlobal( pair.Key, pair.Value );
+		if ( GetComponent<LightStyles>() is { } styles )
+			foreach ( var (style, pattern) in data.LightPatterns ) styles.SetStyle( style, pattern );
 		var player = LocalPlayer();
 		foreach ( var saved in data.IncomingActors )
 		{
@@ -194,6 +204,9 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 			if ( entity.GetComponent<Collider>( true ) is {} collider ) collider.Enabled = entry.ColliderEnabled;
 			switch ( entity )
 			{
+				case Light light when data.LightPatterns.ContainsKey( light.Style ): light.IsOn = entry.Running; break;
+				case Counter counter when entry.Count.HasValue: counter.Remaining = entry.Count.Value; break;
+				case GameCounter counter when entry.CounterValue.HasValue: counter.Count = entry.CounterValue.Value; break;
 				case WallCharger charger when entry.Count.HasValue: charger.Juice = entry.Count.Value; break;
 				case Monster actor when actor.Npc.IsValid() && entry.Health.HasValue:
 					actor.Npc.Health = entry.Health.Value;

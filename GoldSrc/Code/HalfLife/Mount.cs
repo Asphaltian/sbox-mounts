@@ -19,12 +19,23 @@ public partial class HalfLifeMount : GameMount
 
 	internal override NpcRegistry CreateNpcRegistry() => new();
 
-	internal override void ConfigureWater( GameObject world, string mapPath, LiquidBrush[] brushes )
+	internal override void ConfigurePlayerStarts( List<SpawnPoint> starts )
 	{
-		var breathing = world.AddComponent<UnderwaterBreathing>();
-		breathing.MapPath = mapPath;
-		breathing.Brushes = brushes;
+		var campaign = starts.FirstOrDefault( x => x.GameObject.Name == "info_player_start" );
+		var multiplayerClass = starts.Any( x => x.GameObject.Name == "info_player_deathmatch" ) ? "info_player_deathmatch" : "info_player_coop";
+		var multiplayer = starts.Where( x => x.GameObject.Name == multiplayerClass ).ToList();
+		if ( multiplayer.Count == 0 && !campaign.IsValid() ) return;
+		foreach ( var start in starts )
+			if ( start != campaign && start.GameObject.Name != multiplayerClass ) start.Destroy();
+
+		if ( !campaign.IsValid() || multiplayer.Count == 0 ) return;
+		var selector = campaign.GameObject.AddComponent<PlayerStarts>( false );
+		selector.Campaign = campaign;
+		selector.Multiplayer = multiplayer;
+		selector.Enabled = true;
 	}
+
+	internal override void ConfigureWater( GameObject world ) => world.AddComponent<UnderwaterBreathing>();
 
 	internal override void MountGameEntities( MountContext context, Dictionary<string, string> models )
 	{
@@ -54,10 +65,70 @@ public partial class HalfLifeMount : GameMount
 			_ => null
 		};
 
+	private MapEntity CreateMapProjectile( Entity entity )
+	{
+		var point = MapBuilder.CreatePoint( entity );
+		point.NetworkMode = NetworkMode.Object;
+		var angles = entity.Angles;
+		switch ( entity.ClassName )
+		{
+			case "rpg_rocket":
+				var rpg = point.AddComponent<PlayerRocket>();
+				rpg.ModelPath = PlayerRocket.ModelAsset;
+				rpg.Damage = PlayerRocket.BaseDamage;
+				rpg.PrepareLaunch();
+				point.WorldRotation = Rotation.From( -angles.pitch, angles.yaw, angles.roll );
+				break;
+			case "hvr_rocket":
+				var hvr = point.AddComponent<HelicopterRocket>();
+				if ( FindMountPath( "models/hvr.mdl" ) is { } model ) hvr.ModelPath = $"mount://{Ident}/{model}.vmdl";
+				hvr.Velocity = entity.GetVector3( "velocity" );
+				hvr.Damage = HelicopterRocket.BlastDamage;
+				point.WorldRotation = Rotation.From( -angles.pitch, angles.yaw, angles.roll );
+				break;
+			case "crossbow_bolt":
+				var bolt = point.AddComponent<CrossbowBolt>();
+				bolt.ModelPath = CrossbowBolt.ModelAsset;
+				bolt.Damage = Crossbow.BoltDamage;
+				bolt.RollSpeed = entity.GetVector3( "avelocity" ).z;
+				bolt.Velocity = entity.GetVector3( "velocity" );
+				break;
+		}
+		return point.AddComponent<Relay>();
+	}
+
 	internal override MapEntity CreatePointEntity( Entity entity )
 	{
+		if ( entity.ClassName is "rpg_rocket" or "hvr_rocket" or "crossbow_bolt" ) return CreateMapProjectile( entity );
+		if ( entity.ClassName == "laser_spot" ) return MapBuilder.CreatePoint( entity ).AddComponent<LaserSpot>();
+		if ( entity.ClassName == "garg_stomp" )
+		{
+			var go = MapBuilder.CreatePoint( entity );
+			go.NetworkMode = NetworkMode.Object;
+			var wave = go.AddComponent<StompWave>();
+			var distance = entity.GetFloat( "scale" );
+			wave.TravelDistance = distance;
+			wave.End = entity.Origin + entity.GetVector3( "movedir" ) * distance;
+			wave.Speed = entity.GetFloat( "speed" );
+			return wave;
+		}
+		if ( entity.ClassName == "streak_spiral" )
+		{
+			var spiral = MapBuilder.CreatePoint( entity ).AddComponent<StreakSpiral>();
+			spiral.Height = entity.GetFloat( "dmg" );
+			spiral.Radius = entity.GetFloat( "scale" );
+			spiral.Duration = entity.GetFloat( "speed" );
+			spiral.Elapsed = entity.GetFloat( "health" );
+			return spiral;
+		}
 		if ( entity.ClassName is "env_shooter" or "gibshooter" ) return GibShooter.Create( this, entity );
 		if ( entity.ClassName == "monster_tripmine" ) return PlacedCharge.CreateMapMine( entity );
+		if ( entity.ClassName == "monster_satchel" )
+		{
+			var point = MapBuilder.CreatePoint( entity );
+			point.NetworkMode = NetworkMode.Object;
+			return PlacedCharge.AddSatchel( point );
+		}
 		if ( entity.ClassName == "monster_tentaclemaw" ) return TentacleMaw.Create( this, entity );
 		if ( entity.ClassName == "env_blood" ) return BloodEmitter.Create( entity );
 		if ( entity.ClassName is "node_viewer" or "node_viewer_human" or "node_viewer_large" or "node_viewer_fly" )
@@ -80,6 +151,22 @@ public partial class HalfLifeMount : GameMount
 		if ( entity.ClassName.StartsWith( "monster_cine", System.StringComparison.Ordinal ) )
 			return CinematicActor.Create( this, entity );
 		if ( entity.ClassName == "cycler_wreckage" ) return SmokingWreckage.Create( this, entity );
+		if ( entity.ClassName == "game_end" )
+		{
+			var go = MapBuilder.CreatePoint( entity );
+			go.NetworkMode = NetworkMode.Object;
+			return go.AddComponent<GameEnd>();
+		}
+		if ( entity.ClassName == "game_score" )
+		{
+			var go = MapBuilder.CreatePoint( entity );
+			go.NetworkMode = NetworkMode.Object;
+			var rule = go.AddComponent<GameScore>();
+			rule.Points = entity.GetInt( "points" );
+			rule.AllowNegative = (entity.SpawnFlags & 1) != 0;
+			rule.AwardToTeam = (entity.SpawnFlags & 2) != 0;
+			return rule;
+		}
 		if ( entity.ClassName == "game_player_equip" ) return PlayerEquip.Create( this, entity );
 		if ( entity.ClassName == "game_player_hurt" )
 		{
@@ -183,7 +270,7 @@ public partial class HalfLifeMount : GameMount
 		foreach ( var (className, title, model, pool, amount) in pickups )
 		{
 			if ( !models.TryGetValue( $"models/{model}.mdl", out var modelPath ) ) continue;
-			var loader = new AmmoPickupLoader( title, modelPath, pool, amount );
+			var loader = new AmmoPickupLoader( title, modelPath, pool, amount, className == "ammo_rpgclip" ? 1 : 0 );
 			loader.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{className}.prefab", loader );
 		}

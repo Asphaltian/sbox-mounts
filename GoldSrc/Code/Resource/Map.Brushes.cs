@@ -139,7 +139,22 @@ partial class MapBuilder
 		if ( !passable && !(className is "func_door" or "func_water" && entity.GetInt( "skin" ) != 0)
 			&& className is not ("func_illusionary" or "func_buyzone") )
 		{
-			AddCollider( go, geometry.Physics, isStatic );
+			if ( className == "func_pushable" )
+			{
+				go.NetworkMode = NetworkMode.Object;
+				go.Tags.Add( "world" );
+				var size = bspModel.Maxs - bspModel.Mins;
+				go.AddComponent<BoxCollider>().Scale = size;
+				go.WorldPosition += Vector3.Up;
+				var body = go.AddComponent<Rigidbody>();
+				body.Locking = new PhysicsLock { Pitch = true, Yaw = true, Roll = true };
+				body.MassOverride = 50;
+				var pushable = go.AddComponent<PushableBrush>();
+				pushable.Map = _mapState;
+				pushable.Buoyancy = (int)((int)entity.GetFloat( "buoyancy" ) * size.x * size.y * 0.0005f);
+				pushable.MaxSpeed = 400 - Math.Min( 399, entity.GetFloat( "friction" ) );
+			}
+			else AddCollider( go, geometry.Physics, isStatic );
 			if ( tint.a > 0f )
 				_decalReceivers.Add( (bspModel, go, center) );
 		}
@@ -348,7 +363,11 @@ partial class MapBuilder
 		trigger.TargetOnce = (entity.SpawnFlags & 1) != 0;
 
 		if ( trigger.Hurt ) RegisterTarget( entity, trigger );
-		else RegisterTarget( entity, trigger, null, null, null, nameof( MapEntity.Kill ) );
+		else
+		{
+			RegisterTarget( entity, trigger, null, null, null, nameof( MapEntity.Kill ) );
+			AddTriggerMessage( go, entity );
+		}
 		WireTrigger( entity, trigger );
 	}
 

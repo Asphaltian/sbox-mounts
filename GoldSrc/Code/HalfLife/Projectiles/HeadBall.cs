@@ -19,6 +19,7 @@ public sealed class HeadBall : EnergyBall
 	protected override void OnStart()
 	{
 		base.OnStart();
+		if ( Glow.IsValid() ) Glow.PlaybackSpeed = 0;
 		_light = GameObject.AddComponent<PointLight>();
 		_light.Shadows = false;
 	}

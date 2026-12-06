@@ -24,7 +24,7 @@ public sealed class MovementTrigger : MapEntity, Component.ITriggerListener
 		_collider = GetComponent<Collider>();
 	}
 
-	void ITriggerListener.OnTriggerEnter( Collider other ) => Touch( other );
+	void ITriggerListener.OnTriggerEnter( Collider other ) => Touch( other?.GameObject );
 
 	protected override void OnFixedUpdate()
 	{
@@ -32,10 +32,10 @@ public sealed class MovementTrigger : MapEntity, Component.ITriggerListener
 		_touching.Clear();
 		_touching.AddRange( _collider.Touching );
 		foreach ( var other in _touching )
-			Touch( other );
+			if ( other.IsValid() ) Touch( other.GameObject );
 	}
 
-	private void Touch( Collider other )
+	internal void Touch( GameObject other )
 	{
 		if ( !CanTrigger || !other.IsValid() ) return;
 		var player = other.GetComponentInParent<PlayerController>();

@@ -30,14 +30,14 @@ public sealed class PlayerEquip : MapEntity
 
 	protected override void OnFixedUpdate()
 	{
-		if ( UseOnly || !Networking.IsHost || Networking.MaxPlayers <= 1 || _nextCheck > 0 ) return;
+		if ( UseOnly || !Networking.IsHost || _nextCheck > 0 ) return;
 		_nextCheck = 0.25f;
 		_spawned.RemoveWhere( player => !player.IsValid() );
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 		{
 			if ( _spawned.Contains( player ) || !player.GetComponentInChildren<BaseInventoryComponent>().IsValid() ) continue;
 			_spawned.Add( player );
-			if ( IsMasterTriggered( player.GameObject ) ) Trigger( player.GameObject );
+			if ( !MapState.SoloCampaign && IsMasterTriggered( player.GameObject ) ) Trigger( player.GameObject );
 		}
 	}
 

@@ -11,7 +11,7 @@ public sealed partial class Nihilanth : Npc
 	const int SphereCount = 20;
 	[Sync( SyncFlags.FromHost )] public int ActiveSpheres { get; private set; } = SphereCount;
 	internal override NpcSounds Sounds { get; } = new( Death: "x/x_die1.wav" );
-	static readonly string[] Clips = ["float_open", "attack1", "attack1_open", "attack2", "walk_r", "walk_l", "walk_u", "walk_d"];
+	static readonly string[] Clips = ["float_open", "attack1", "attack1_open", "attack2", "walk_r", "walk_l", "walk_u", "walk_d", "recharge"];
 	internal override string[] ExtraActions => Clips;
 	// The original encounter checks recharger levels 1 through 9 on successive activities.
 	[Sync( SyncFlags.FromHost )] int ExhaustedRechargers { get; set; }
@@ -19,10 +19,51 @@ public sealed partial class Nihilanth : Npc
 	internal override void FinishAction( string name ) => CheckRecharger();
 	internal override void FinishMovementCycle() => CheckRecharger();
 
+	Maps.MapEntity _recharger;
+	bool _drawingPower;
+
 	void CheckRecharger()
 	{
-		if ( !BrainExposed && (Health < Definition.Health / 2 || ActiveSpheres < SphereCount / 2) )
-			ExhaustedRechargers++;
+		if ( BrainExposed || _recharger.IsValid() || (Health >= Definition.Health / 2 && ActiveSpheres >= SphereCount / 2) ) return;
+		var map = GetComponent<Maps.Monster>()?.Map;
+		if ( map.IsValid() )
+		{
+			var closest = 8192f * 8192f;
+			foreach ( var crystal in map.FindAll( $"n_recharger{ExhaustedRechargers + 1}" ) )
+			{
+				var distance = (crystal.WorldPosition - WorldPosition).LengthSquared;
+				if ( distance >= closest ) continue;
+				closest = distance;
+				_recharger = crystal;
+			}
+		}
+		if ( !_recharger.IsValid() ) ExhaustedRechargers++;
+	}
+
+	protected override void Think()
+	{
+		if ( !_recharger.IsValid() )
+		{
+			_drawingPower = false;
+			base.Think();
+			return;
+		}
+		if ( AdvanceAction() || !_recharger.IsValid() ) return;
+		var height = _recharger.WorldPosition.z;
+		if ( System.MathF.Abs( height - WorldPosition.z ) >= 128 )
+		{
+			MoveToward( WorldPosition.WithZ( height - HoverClearance ), 32, faceTarget: _recharger.GameObject );
+			return;
+		}
+		Movement?.Stop();
+		if ( Find( "recharge" ) is not { } recharge ) return;
+		if ( !_drawingPower )
+		{
+			foreach ( var target in _recharger.Map.FindAll( $"n_draw{ExhaustedRechargers + 1}" ).ToArray() )
+				if ( target.IsValid() ) target.Use( GameObject, GetComponent<Maps.Monster>(), (int)Maps.UseType.On, 1 );
+			_drawingPower = true;
+		}
+		PlayAction( recharge );
 	}
 
 	bool IsBrainHit( DamageInfo info ) => BrainExposed && HitStudioModel( info ) && info.Damage > 2 && HitGroups( info ).Has( "hitgroup_2" );
@@ -62,21 +103,32 @@ public sealed partial class Nihilanth : Npc
 	internal override void BeginAttack( GameObject target )
 	{
 		_enemy = target;
-		var sequence = BrainExposed && Health < Definition.Health / 2 ? "attack1_open" : CanTeleport && Game.Random.Int( 0, 1 ) == 1 ? "attack2" : "attack1";
+		var sequence = BrainExposed && Health < Definition.Health / 2 ? "attack1_open" : Game.Random.Int( 0, 1 ) == 1 && FindTeleport( out _, out _ ) ? "attack2" : "attack1";
 		if ( Find( sequence ) is { } attack ) PlayAction( attack );
 	}
 
 	internal override void HandleActionEvent( int id )
 	{
+		if ( id == 4 )
+		{
+			if ( _recharger.IsValid() && ActiveSpheres < SphereCount ) ActiveSpheres++;
+			else _recharger = null;
+			return;
+		}
+		if ( id == 5 )
+		{
+			EmitSound( "x/x_recharge", WorldPosition, attenuation: 0.2f );
+			return;
+		}
 		if ( !IsLiveTarget( _enemy ) ) return;
 		if ( id == 6 )
 		{
 			FireFromHand( 3, Vector3.Zero );
 			return;
 		}
-		if ( id == 3 && CanTeleport )
+		if ( id == 3 && FindTeleport( out var leaving, out var touch ) )
 		{
-			FireTeleport( _enemy );
+			FireTeleport( _enemy, leaving, touch );
 			return;
 		}
 		if ( id != 2 && id != 3 ) return;
@@ -102,7 +154,7 @@ public sealed partial class Nihilanth : Npc
 			}
 			UpdateVolley();
 		}
-		UpdateSpheres();
+		if ( !Application.IsDedicatedServer ) UpdateSpheres();
 	}
 
 	void UpdateVolley()
@@ -154,7 +206,32 @@ public sealed partial class Nihilanth : Npc
 			info.Damage + 100 * (1 - (Health + hit.AcceptedDamage) / Definition.Health) );
 	}
 
-	internal override NpcCorpse AddCorpseComponent( GameObject go ) => go.AddComponent<DyingNihilanth>();
+	internal override void ConfigureMapEntity( Bsp.Entity entity )
+	{
+		var monster = GetComponent<Maps.Monster>( true );
+		if ( !monster.IsValid() || !monster.Map.IsValid() ) return;
+		monster.UseMethods[(int)Maps.UseType.Off] = null;
+		var input = new GameObject( GameObject, true, "Nihilanth ending" ).AddComponent<NihilanthEnding>();
+		input.Map = monster.Map;
+		input.TargetName = entity.TargetName;
+		input.UseMethods = [nameof( Maps.MapEntity.TurnOff ), null, null, null];
+		input.KillInput = null;
+		input.Map.Entities.Add( input );
+	}
+
+	internal override NpcCorpse AddCorpseComponent( GameObject go )
+	{
+		var corpse = go.AddComponent<DyingNihilanth>();
+		var input = GetComponentInChildren<NihilanthEnding>();
+		if ( input.IsValid() )
+		{
+			go.SetParent( input.Map.GameObject, true );
+			input.GameObject.SetParent( go, false );
+			input.Enemy = _enemy;
+			corpse.Ending = input;
+		}
+		return corpse;
+	}
 
 	protected override void OnDamaged( Component.IDamageable.DamageEvent damage )
 	{

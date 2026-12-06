@@ -7,6 +7,8 @@ namespace GoldSrc.Maps;
 [Category( "GoldSrc" )]
 public sealed class BreakableBrush : MapEntity, Component.IDamageable, Component.ICollisionListener
 {
+	[Property] public ExplosionEffect Explosion { get; set; }
+	[Property] public string DropPrefab { get; set; }
 	[Property] public float Health { get; set; }
 	[Property] public int MaterialType { get; set; }
 	[Property] public bool TriggerOnly { get; set; }
@@ -83,6 +85,14 @@ public sealed class BreakableBrush : MapEntity, Component.IDamageable, Component
 		Play( BreakSounds, MathF.Min( Game.Random.Float( 0.85f, 1f ) + MathF.Abs( Health ) / 100f, 1f ), pitch / 100f );
 		OpenPassage();
 		Fire( OnTrigger, detached: true );
+		if ( Networking.IsHost && !string.IsNullOrEmpty( DropPrefab ) && GameObject.GetPrefab( DropPrefab ) is { IsValid: true } prefab )
+			prefab.Clone( WorldTransform ).NetworkSpawn( true, null );
+		if ( Explosion.IsValid() && Networking.IsHost )
+		{
+			Explosion.GameObject.SetParent( GameObject.Parent, true );
+			Explosion.GameObject.Enabled = true;
+			Explosion.Trigger();
+		}
 		RemoveAfter( 0.1f );
 	}
 

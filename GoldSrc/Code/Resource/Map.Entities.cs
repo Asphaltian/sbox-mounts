@@ -13,21 +13,28 @@ partial class MapBuilder
 		if ( _unsupportedEntities.Add( entity.ClassName ) )
 			Log.Trace( $"{FilePath}: '{entity.ClassName}' behavior is not implemented; it will not forward entity I/O." );
 	}
+	private readonly List<SpawnPoint> _playerStarts = [];
+
 	private void SpawnEntities( BspFile bsp )
 	{
 		foreach ( var entity in bsp.Entities )
 			SpawnEntity( bsp, entity );
 
+		Host.ConfigurePlayerStarts( _playerStarts );
 		SpawnDecals( bsp );
-		_mapState.Entities = [];
+		var ordered = new List<MapEntity>( _mapState.Entities.Count );
 		for ( int i = 0; i < bsp.Entities.Count; i++ )
 		{
 			if ( !_entities.TryGetValue( bsp.Entities[i], out var component ) ) continue;
 			component.EntityIndex = i;
 			if ( component is Landmark )
 				LandmarkVisibility[i] = Bsp.LandmarkVisibility.From( bsp, bsp.Entities[i].Origin );
-			_mapState.Entities.Add( component );
+			ordered.Add( component );
 		}
+
+		// Keep auxiliary inputs after the authored entities, which retain BSP order.
+		ordered.AddRange( _mapState.Entities.Where( entity => entity.EntityIndex < 0 ) );
+		_mapState.Entities = ordered;
 
 		// Every name exists by now, so targets can be resolved to direct component references.
 		foreach ( var wire in _wiring )
@@ -83,7 +90,7 @@ partial class MapBuilder
 		var go = new GameObject( true, entity.ClassName );
 		go.WorldPosition = entity.Origin;
 		go.WorldRotation = Rotation.FromYaw( entity.Angles.yaw );
-		go.AddComponent<SpawnPoint>();
+		_playerStarts.Add( go.AddComponent<SpawnPoint>() );
 		if ( !string.IsNullOrEmpty( entity.TargetName ) )
 		{
 			var marker = go.AddComponent<Relay>();
@@ -313,6 +320,7 @@ partial class MapBuilder
 				counter.NoMessage = (entity.SpawnFlags & 1) != 0;
 				RegisterTarget( entity, counter );
 				WireTrigger( entity, counter );
+				AddTriggerMessage( go, entity );
 				return;
 
 			case "path_track" or "path_corner":
@@ -486,12 +494,13 @@ partial class MapBuilder
 	/// </summary>
 	private void AddMessage( GameObject go, Entity entity )
 	{
-		const int SF_MESSAGE_ONCE = 1;
+		const int SF_MESSAGE_ONCE = 1, SF_MESSAGE_ALL = 2;
 
 		var message = go.AddComponent<HudMessage>();
 		message.TargetName = entity.TargetName;
 		message.Message = ResolveTitle( entity.GetString( "message" ) );
 		message.FireOnce = (entity.SpawnFlags & SF_MESSAGE_ONCE) != 0;
+		message.AllPlayers = (entity.SpawnFlags & SF_MESSAGE_ALL) != 0;
 
 		// CMessage::KeyValue reads a 0-10 volume, and an attenuation index of its own rather than
 		// the radius spawn flags ambient_generic uses.
@@ -502,6 +511,12 @@ partial class MapBuilder
 
 		RegisterTarget( entity, message );
 		WireTrigger( entity, message );
+	}
+
+	private void AddTriggerMessage( GameObject go, Entity entity )
+	{
+		if ( entity.GetString( "message" ) is { Length: > 0 } text )
+			go.AddComponent<HudMessage>().Message = ResolveTitle( text );
 	}
 
 	private Dictionary<string, TitleMessage> _titles;
@@ -525,7 +540,7 @@ partial class MapBuilder
 			return message;
 
 		var fallback = Titles.Fallback;
-		fallback.Text = name;
+		fallback.Text = name.Replace( "\\n", "\n" );
 
 		return fallback;
 	}

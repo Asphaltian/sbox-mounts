@@ -101,8 +101,8 @@ partial class MapBuilder
 				npc.ModelPath = model.ResourcePath;
 				npc.Renderer.Model = model;
 			}
-			npc.ConfigureMapEntity( entity );
 			RegisterMonster( go, entity, npc.Renderer, npc );
+			npc.ConfigureMapEntity( entity );
 		}
 		else if ( !string.IsNullOrEmpty( entity.TargetName ) )
 		{

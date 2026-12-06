@@ -159,7 +159,7 @@ public sealed partial class Bullsquid : Npc
 
 	internal override void FireProjectile( GameObject target, Vector3 origin, Vector3 direction )
 	{
-		var mouth = WorldPosition + WorldRotation.Forward * 37 + WorldRotation.Right * 8 + Vector3.Up * 23;
+		var mouth = WorldPosition + WorldRotation * new Vector3( 37, -8, 23 );
 		var aim = (TargetEyePosition( target ) - mouth).Normal;
 		aim += new Vector3( Game.Random.Float( -0.05f, 0.05f ), Game.Random.Float( -0.05f, 0.05f ), Game.Random.Float( -0.05f, 0 ) );
 		Spit.Spray( mouth, aim, 15, 210, 0.25f );

@@ -38,13 +38,13 @@ public sealed class MultiSource : MapEntity, IMapMaster
 	public override void Trigger( GameObject activator = null )
 	{
 		if ( !CanTrigger ) return;
-		int index = Inputs.IndexOf( Caller );
-		if ( index < 0 || index >= InputStates.Length )
+		if ( InputStates.Length > 0 )
 		{
-			Log.Trace( $"GoldSrc: multisource '{TargetName}' was used by a non-member." );
-			return;
+			int index = Inputs.IndexOf( Caller );
+			// GoldSrc toggles the last input for an unregistered caller, including a delayed relay.
+			if ( index < 0 ) index = InputStates.Length - 1;
+			if ( index < InputStates.Length ) InputStates[index] = !InputStates[index];
 		}
-		InputStates[index] = !InputStates[index];
 		if ( IsTriggered )
 			Fire( OnTrigger );
 	}

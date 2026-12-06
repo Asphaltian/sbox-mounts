@@ -74,7 +74,7 @@ public sealed partial class Gargantua : Npc
 		if ( id != 5 ) return;
 		_nextStomp = 12;
 		var start = WorldPosition + Vector3.Up * 60 + WorldRotation.Forward * 35;
-		var aim = _enemy.IsValid() ? (_enemy.GetBounds().Center - start).Normal : WorldRotation.Forward;
+		var aim = _enemy.IsValid() ? (TargetBodyPosition( _enemy ) - start).Normal : WorldRotation.Forward;
 		var end = Scene.Trace.Ray( start, start + aim * 1024 ).IgnoreGameObjectHierarchy( GameObject )
 			.WithoutTags( "npc", "player", "playercontroller", "trigger" ).Run().EndPosition;
 		StompWave.Spawn( this, start, end );

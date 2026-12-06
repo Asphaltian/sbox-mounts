@@ -7,6 +7,17 @@ namespace GoldSrc;
 
 public partial class HalfLifeMount
 {
+	private static readonly string[] BreakableDrops =
+	[
+		null, "item_battery", "item_healthkit", "weapon_9mmhandgun", "ammo_9mmclip", "weapon_9mmar",
+		"ammo_9mmar", "ammo_argrenades", "weapon_shotgun", "ammo_buckshot", "weapon_crossbow", "ammo_crossbow",
+		"weapon_357", "ammo_357", "weapon_rpg", "ammo_rpgclip", "ammo_gaussclip", "weapon_handgrenade",
+		"weapon_tripmine", "weapon_satchel", "weapon_snark", "weapon_hornetgun"
+	];
+
+	internal override string BreakableDropPath( int index ) =>
+		index > 0 && index < BreakableDrops.Length ? $"mount://{Ident}/entities/items/{BreakableDrops[index]}.prefab" : null;
+
 	internal override bool TrySpawnPickup( MapBuilder map, Entity entity )
 	{
 		var name = entity.ClassName.ToLowerInvariant();
@@ -39,13 +50,23 @@ public partial class HalfLifeMount
 				go.Name = EntityName( entity );
 			}
 			var item = go.GetComponent<MapEntity>( includeDisabled: true );
-			if ( item is SuitItem pickupItem ) pickupItem.ShortLogon = (entity.SpawnFlags & 1) != 0;
+			if ( item is SuitItem pickupItem )
+			{
+				pickupItem.ShortLogon = (entity.SpawnFlags & 1) != 0;
+				pickupItem.RespawnInMultiplayer = name != "weaponbox" && (entity.SpawnFlags & (1 << 30)) == 0;
+			}
 			if ( name == "weaponbox" && item is SuitItem box )
 			{
 				foreach ( var (key, value) in entity.KeyValues )
 				{
 					if ( !int.TryParse( value, out var count ) || count <= 0 || EntityFields.Contains( key ) ) continue;
-					var pool = key.ToLowerInvariant() switch { "trip mine" => "tripmines", "satchel charge" => "satchels", _ => key.ToLowerInvariant() };
+					var pool = key.ToLowerInvariant() switch
+					{
+						"hand grenade" => "grenades",
+						"trip mine" => "tripmines",
+						"satchel charge" => "satchels",
+						var ammo => ammo
+					};
 					var ammoPath = $"mount://{Ident}/ammo/{pool}.ammo";
 					if ( GetByPath( ammoPath ) is not null ) box.Ammo[ammoPath] = count;
 				}
@@ -68,6 +89,8 @@ public partial class HalfLifeMount
 			go = GameObject.Clone( pickup, transform, startEnabled: false );
 			go.Name = EntityName( entity );
 		}
+		if ( go.GetComponent<AmmoPickup>( true ) is { } ammoPickup )
+			ammoPickup.RespawnInMultiplayer = (entity.SpawnFlags & (1 << 30)) == 0;
 		var marker = go.AddComponent<Relay>();
 		marker.TargetName = entity.TargetName;
 		map.RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );

@@ -38,6 +38,17 @@ partial class MapBuilder
 		}
 
 		if ( !hasSurfaces ) return;
+		if ( materials.Values.Any( x => x.Alternate is not null ) )
+		{
+			var normal = builder.AddMaterialGroup( "Normal" );
+			var alternate = builder.AddMaterialGroup( "Alternate" );
+			foreach ( var batch in materials.Values )
+			{
+				if ( batch.Aggregate ) continue;
+				normal.AddMaterial( batch.Material );
+				alternate.AddMaterial( batch.Alternate ?? batch.Material );
+			}
+		}
 		if ( traceIndices.Count > 0 )
 			builder.AddTraceMesh( traceVertices, traceIndices );
 		geometry.Surfaces = CreateRenderModel( builder.WithViewBounds( bounds ), modelName );
