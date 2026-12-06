@@ -209,11 +209,12 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 		if ( !Application.IsHeadless && path is not null ) PlayHolderSound( SoundFile.Load( path ) );
 	}
 
-	protected void PlayHolderSound( SoundFile sample )
+	protected SoundHandle PlayHolderSound( SoundFile sample )
 	{
-		if ( Application.IsDedicatedServer || sample is null ) return;
+		if ( Application.IsDedicatedServer || sample is null ) return null;
 		var handle = Sound.PlayFile( sample );
 		if ( handle.IsValid() ) handle.Position = Holder?.GameObject.WorldPosition ?? WorldPosition;
+		return handle;
 	}
 
 	TimeUntil nextSightReport;

@@ -10,6 +10,9 @@ public sealed class Bucket : Weapon
 	internal Npcs.MountedPawn ActiveCow { get; private set; }
 	float collected;
 	TimeUntil nextSearch;
+	[Property] public string[] MilkingSounds { get; set; }
+	[Sync( SyncFlags.FromHost )] bool collecting { get; set; }
+	SoundHandle milkSound;
 
 	public override bool CanPrimaryAttack() => preparing is null && Holder is PlayerController { Velocity.LengthSquared: 0 } && base.CanPrimaryAttack();
 	public override bool CanSecondaryAttack() => false;
@@ -34,17 +37,23 @@ public sealed class Bucket : Weapon
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		if ( !Networking.IsHost ) return;
+		if ( Networking.IsHost ) collecting = CollectMilk();
+		if ( !Application.IsHeadless && IsActive && collecting && milkSound?.IsPlaying != true && MilkingSounds is { Length: > 0 } )
+			milkSound = PlayHolderSound( SoundFile.Load( Game.Random.FromArray( MilkingSounds ) ) );
+	}
+
+	bool CollectMilk()
+	{
 		if ( !drawing || !IsActive || Holder is not PlayerController player || !Inventory.IsValid() )
 		{
 			ActiveCow = null;
-			return;
+			return false;
 		}
 
 		if ( !CanMilk( ActiveCow, player ) )
 		{
 			ActiveCow = null;
-			if ( nextSearch > 0 ) return;
+			if ( nextSearch > 0 ) return false;
 			nextSearch = 0.15f;
 			foreach ( var obj in Scene.FindInPhysics( new Sphere( player.WorldPosition, Reach ) ) )
 			{
@@ -56,12 +65,15 @@ public sealed class Bucket : Weapon
 				break;
 			}
 		}
-		if ( !ActiveCow.IsValid() ) return;
-		collected += ActiveCow.DrawMilk( this, Time.Delta );
+		if ( !ActiveCow.IsValid() ) return false;
+		float drawn = ActiveCow.DrawMilk( this, Time.Delta );
+		if ( drawn <= 0 ) return false;
+		collected += drawn;
 		int units = (int)(collected + 0.01f);
-		if ( units <= 0 ) return;
+		if ( units <= 0 ) return true;
 		Inventory.GiveAmmo( PrimaryAmmoType, units );
 		collected -= units;
+		return true;
 	}
 
 	const float Reach = 224 * Units.InchesPerUnit;
