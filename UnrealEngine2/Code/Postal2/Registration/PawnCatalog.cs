@@ -222,9 +222,14 @@ internal sealed partial class PawnCatalog
 			var title = name.EndsWith( "Pawn" ) ? name[..^4] : name;
 			var id = person ? key : name;
 			var graph = $"animations/npcs/{id}.ag";
-			var farGun = person ? weapons.PreferredFirearm( data.Equipment, data.WeaponChangeDistance > 0 ? data.FarWeaponIndex : -1 ) : null;
-			if ( data.StartsWithPistol ) farGun = weapons.FirearmFromPickup( data.PistolPickup );
-			var closeGun = farGun is not null && data.WeaponChangeDistance > 0 ? weapons.PreferredFirearm( data.Equipment, data.CloseWeaponIndex ) : farGun;
+			var farGun = person ? weapons.PreferredWeapon( data.Equipment, data.WeaponChangeDistance > 0 ? data.FarWeaponIndex : -1 ) : null;
+			string[] startingWeapons = farGun is null ? [] : [.. weapons.StartingWeapons( data.Equipment )];
+			if ( data.StartsWithPistol )
+			{
+				farGun = weapons.FirearmFromPickup( data.PistolPickup );
+				startingWeapons = farGun is null ? [] : [farGun];
+			}
+			var closeGun = farGun is not null && data.WeaponChangeDistance > 0 ? weapons.PreferredWeapon( data.Equipment, data.CloseWeaponIndex ) : farGun;
 			string alternateWalk = null;
 			if ( person && data.Idle == "s_base1" && data.Walk == "s_walk1" )
 			{
@@ -311,10 +316,10 @@ internal sealed partial class PawnCatalog
 			string[] scaredRuns = humanEscape ? (data.Feminine ? ["sf_run1", "sf_run1a", "sf_run2"] : ["s_run1t1", "s_run1t2"])
 				: data.ScaredRunRate > 0 ? ["run_scared"] : null;
 			context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
-				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, (person && farGun is not null) || data.CanCarryFirearms, data.ArmedRunRate, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
+				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, (person && farGun is not null) || data.CanCarryFirearms, data.ArmedRunRate, data.Trained, data.Fat ? "fat_fist" : data.CharacterType == 4 ? "mini_fist" : "fist", data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
 			if ( data.JumpLandingEffect is not null ) data = data with { JumpLandingEffect = weapons.RegisterSpriteEffect( context, data.JumpLandingEffect ) };
 			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
-				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
+				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, startingWeapons, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
 			prefab.Tags.Add( "npc" );
 			context.Add( ResourceType.PrefabFile, $"entities/npcs/{id}.prefab", prefab );
 		}

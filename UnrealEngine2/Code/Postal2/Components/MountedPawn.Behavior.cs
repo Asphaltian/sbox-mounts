@@ -66,7 +66,7 @@ public sealed partial class MountedPawn
 				EndCurrentSchedule();
 			return;
 		}
-		if ( (SafeDistance <= 0 && BiteDamage <= 0 && FarFirearm is null && !Cat.IsValid() && CowCalmDownChance < 0 && Rearing is null) || Stationary ) return;
+		if ( Stationary || (SafeDistance <= 0 && BiteDamage <= 0 && !Cat.IsValid() && CowCalmDownChance < 0 && Rearing is null && !HasUsableWeapon) ) return;
 		var attacker = hit.Instigator;
 		if ( !attacker.IsValid() || attacker == GameObject ) return;
 		var player = attacker.GetComponent<PlayerController>();
@@ -185,6 +185,7 @@ public sealed partial class MountedPawn
 			approach.Target = prey;
 			return approach;
 		}
+		if ( zombiePickup.IsValid() ) return GetSchedule<ZombieGrabSchedule>();
 		if ( Zombie && !Stationary && SelectZombiePursuit() is { } pursuit ) return pursuit;
 		if ( EnemyAbandonRadius > 0 && !Stationary )
 		{

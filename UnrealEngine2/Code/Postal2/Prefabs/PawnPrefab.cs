@@ -8,7 +8,7 @@ using Sandbox.Npcs.Layers;
 namespace UnrealEngine2.Postal2.Npcs;
 
 internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.Defaults data, string graph, string deathGraph, string alternateDeathGraph,
-	string[] headSkins, Transform headTransform, bool staticHead, string closeGun, string farGun, float witnessRange, PawnFluidStream.Settings vomit, PawnFluidStream.Settings urine,
+	string[] headSkins, Transform headTransform, bool staticHead, string closeGun, string farGun, string[] startingWeapons, float witnessRange, PawnFluidStream.Settings vomit, PawnFluidStream.Settings urine,
 	(Weapons.PuddleSetup Pool, float Delay, float Duration) bodyUrine ) : ResourceLoader<GameMount>
 {
 	internal readonly record struct Attachment( string Bone, Transform Transform, float DamageScale );
@@ -152,6 +152,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				root.AddComponent<BaseNpcInventory>();
 				visual.CreateBoneObjects = true;
 			}
+			if ( data.Zombie && data.UsesZombieController && data.Walk is not null ) root.GetOrAddComponent<BaseNpcInventory>();
 			var npc = root.AddComponent<MountedPawn>();
 			npc.TrotSpeed = data.Speed * data.TrottingPct;
 			npc.ImpactTypes = data.ImpactTypes;
@@ -198,6 +199,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			}
 			if ( farGun is not null )
 			{
+				npc.StartingWeapons = System.Array.ConvertAll( startingWeapons, gun => $"mount://{Host.Ident}/entities/weapons/{gun}.prefab".ToLowerInvariant() );
 				npc.FarFirearm = $"mount://{Host.Ident}/entities/weapons/{farGun}.prefab".ToLowerInvariant();
 				npc.CloseFirearm = $"mount://{Host.Ident}/entities/weapons/{closeGun}.prefab".ToLowerInvariant();
 				npc.WeaponChangeDistance = data.WeaponChangeDistance * Units.InchesPerUnit;

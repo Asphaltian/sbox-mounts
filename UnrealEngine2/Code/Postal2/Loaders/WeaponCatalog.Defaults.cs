@@ -321,6 +321,7 @@ internal sealed partial class WeaponCatalog
 				case "WeaponSpeedShoot1MP": entry.PrimarySpeedMP = reader.ReadSingle(); break;
 				case "WeaponSpeedShoot2MP": entry.AlternateSpeedMP = reader.ReadSingle(); break;
 				case "ChargeDistRatio": entry.ChargeDistanceRatio = reader.ReadSingle(); break;
+				case "AimError": entry.AimError = reader.ReadSingle(); break;
 				case "ChargeTimeMaxAI": entry.MaxAimCharge = reader.ReadSingle(); break;
 				case "ChargeTimeMinAI": entry.MinAimCharge = reader.ReadSingle(); break;
 				case "ChargeTimeModifier": entry.ChargeModifier = reader.ReadSingle(); break;
@@ -531,6 +532,8 @@ internal sealed partial class WeaponCatalog
 				case "FPAttachmentClass": entry.ViewAttachment = Reference(); break;
 				case "FPAttachmentBone":
 				case "RadioBoltonBone": entry.ViewAttachmentBone = reader.ReadObjectName(); break;
+				case "ZombieSearchFreq": entry.ZombieSearchChance = reader.ReadSingle(); break;
+				case "ZombieCheckRad": entry.ZombieSearchRadius = reader.ReadSingle(); break;
 				case "AnimalClassString": entry.FetchAnimalClass = reader.ReadName(); break;
 				case "PickupClass": entry.Pickup = Reference(); break;
 			}

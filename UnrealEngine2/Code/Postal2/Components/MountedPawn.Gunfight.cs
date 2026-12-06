@@ -8,6 +8,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 {
 	[Property] public string WeaponBone { get; set; } = "MALE01 r hand";
+	[Property] public string[] StartingWeapons { get; set; }
 	[Property] public string FarFirearm { get; set; }
 	[Property] public string CloseFirearm { get; set; }
 	[Property] public float WeaponChangeDistance { get; set; }
@@ -19,6 +20,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 	[Property] public bool Animal { get; set; }
 	[Property] public bool Police { get; set; }
 	GameObject opponent;
+	internal GameObject CombatTarget => opponent.IsValid() ? opponent : null;
 	GameObject warningTarget;
 	BaseNpcInventory inventory;
 
@@ -28,7 +30,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 	bool HasUsableWeapon => FarFirearm is not null || CarriedWeapon().IsValid();
 
 	static bool CanFightWith( BaseCombatWeapon weapon ) => weapon is { UsableByNpcs: true }
-		&& (weapon is Weapons.Firearm || weapon is Weapons.MeleeWeapon { PawnFiringMode: "SHOVEL1" or "BATON1" or "BASEBALLBAT1", Violent: true });
+		&& (weapon is Weapons.Firearm or Weapons.ScissorsWeapon or Weapons.GrenadeWeapon { NpcCharge: not null } || weapon is Weapons.MeleeWeapon { Violent: true } melee && Weapons.MeleeWeapon.HasNpcSwing( melee.PawnFiringMode ));
 
 	BaseCombatWeapon CarriedWeapon()
 	{
@@ -38,7 +40,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		return inventory.Items.OfType<BaseCombatWeapon>().FirstOrDefault( CanFightWith );
 	}
 
-	internal Ray MeleeAim( Vector3 fireOffset )
+	internal Ray WeaponAim( Vector3 fireOffset )
 	{
 		var origin = EyePosition + WorldRotation * fireOffset;
 		return new Ray( origin, opponent.IsValid() ? (CalculateAimPoint( opponent ) - origin).Normal : WorldRotation.Forward );
@@ -71,19 +73,38 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 
 	protected override void OnDeath( IDamageable.DeathEvent death )
 	{
-		if ( DeathWeaponDropSpeed > 0 && inventory.IsValid() && inventory.ActiveItem is BaseCombatWeapon weapon )
+		if ( GetComponent<BaseNpcInventory>() is { } items )
 		{
-			var origin = CollisionCenter;
-			inventory.Drop( weapon );
-			if ( weapon.IsValid() && !weapon.Inventory.IsValid() )
+			var active = items.ActiveItem;
+			var velocity = GetVelocity( GameObject );
+			var center = CollisionCenter;
+			var radius = GetComponent<NavMeshAgent>().Radius;
+			foreach ( var weapon in items.Items.OfType<BaseCombatWeapon>() )
 			{
+				if ( weapon.UsesAmmo && weapon.Clip1 <= 0 && weapon.Ammo1 <= 0 && weapon.Clip2 <= 0 && weapon.Ammo2 <= 0 ) continue;
+				items.Drop( weapon );
+				if ( !weapon.IsValid() || weapon.Inventory.IsValid() ) continue;
 				if ( weapon is Weapons.Firearm firearm ) firearm.RollDeathPickupAmmo();
-				weapon.WorldPosition = origin;
+				bool equipped = weapon == active;
+				var rotation = equipped ? WorldRotation : Rotation.FromYaw( Game.Random.Float( 360 ) );
+				weapon.WorldRotation = rotation;
+				weapon.WorldPosition = equipped && DeathWeaponDropSpeed > 0 ? center : center + (Vector3.Up + rotation.Forward * 0.3f) * radius;
 				if ( weapon.GetComponent<Rigidbody>() is { } body )
-					body.Velocity = new Vector3( Game.Random.Float() - Game.Random.Float(), Game.Random.Float() - Game.Random.Float(), Game.Random.Float() ) * DeathWeaponDropSpeed;
+					body.Velocity = DeathToss( velocity, equipped );
 			}
 		}
 		base.OnDeath( death );
+	}
+
+	Vector3 DeathToss( Vector3 velocity, bool equipped )
+	{
+		if ( !equipped )
+			return Vector3.Random.Normal.WithZ( 0.5f ) * (100 * Units.InchesPerUnit + Game.Random.Float() * (velocity.Length + 300 * Units.InchesPerUnit));
+		if ( DeathWeaponDropSpeed > 0 )
+			return new Vector3( Game.Random.Float() - Game.Random.Float(), Game.Random.Float() - Game.Random.Float(), Game.Random.Float() ) * DeathWeaponDropSpeed;
+		if ( velocity.LengthSquared > 0 )
+			return (velocity.Normal + Vector3.Random.Normal * 0.5f).Normal * (velocity.Length + 280 * Units.InchesPerUnit);
+		return (WorldRotation.Forward * Game.Random.Float( 127 ) + Vector3.Up * Game.Random.Float( 255 )) * Units.InchesPerUnit;
 	}
 
 	void TossWeapon()
@@ -99,7 +120,6 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		if ( weapon.GetComponent<Rigidbody>() is { } body )
 			body.Velocity = (WorldRotation.Forward * 500 + Vector3.Up * 220) * Units.InchesPerUnit;
 
-		// The loadout lazily creates its weapons. Remove this one so drawing again can't recreate it.
 		if ( CloseFirearm == path ) CloseFirearm = null;
 		if ( FarFirearm == path ) FarFirearm = CloseFirearm;
 		WeaponChangeDistance = 0;
@@ -173,11 +193,15 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		return engage;
 	}
 
+	BaseInventoryItem FindWeapon( string path ) =>
+		inventory.Items.FirstOrDefault( item => item.GameObject.PrefabInstanceSource == path );
+
 	BaseCombatWeapon EquipWeapon( string path )
 	{
 		if ( path is null ) return null;
 		if ( !inventory.IsValid() ) inventory = GetComponent<BaseNpcInventory>();
-		var item = inventory.Items.FirstOrDefault( i => i.GameObject.PrefabInstanceSource == path ) ?? inventory.Pickup( path );
+		var item = FindWeapon( path );
+		if ( item is null && path == Handcuffs ) item = inventory.Pickup( path );
 		if ( item is not BaseCombatWeapon weapon ) return null;
 		if ( inventory.ActiveItem != weapon ) inventory.Switch( weapon );
 		return weapon;
@@ -219,6 +243,8 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 			Weapons.MeleeWeapon { PawnFiringMode: "SHOVEL1" } => 2f,
 			Weapons.MeleeWeapon { PawnFiringMode: "BATON1" } => 3f,
 			Weapons.MeleeWeapon { PawnFiringMode: "BASEBALLBAT1" } => 4f,
+			Weapons.ScissorsWeapon or Weapons.GrenadeWeapon => 5f,
+			Weapons.Fists => 6f,
 			_ => weapon.HoldType == WeaponHolds.Pistol ? 0f : 1f
 		} );
 		parameters.TrySet( "gun_weight", armed ? 1f : 0f );
@@ -228,8 +254,15 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 	{
 		if ( !Renderer.IsValid() || (FarFirearm is null && !CanFightWith( weapon )) ) return;
 		var parameters = Renderer.Animation.Parameters;
+		if ( name == WeaponEvents.Attack && weapon is Weapons.Fists fists )
+			parameters.TrySet( "punch", fists.SwingTrigger switch { "left_jab" => 0f, "alt_right_jab" => 2f, "alt_right_uppercut" => 3f, _ => 1f } );
 		if ( name == WeaponEvents.Deploy ) parameters.TryTrigger( "gun_draw" );
-		if ( name == WeaponEvents.Attack && Animation.IsValid() && Animation.IsGrounded && (weapon is Weapons.MeleeWeapon || Animation.MoveVelocity.WithZ( 0 ).LengthSquared < 1) )
+		if ( name == WeaponEvents.Attack && weapon is Weapons.GrenadeWeapon )
+		{
+			parameters.TryTrigger( "grenade_throw" );
+			return;
+		}
+		if ( name == WeaponEvents.Attack && Animation.IsValid() && Animation.IsGrounded && (weapon is Weapons.MeleeWeapon or Weapons.ScissorsWeapon || Animation.MoveVelocity.WithZ( 0 ).LengthSquared < 1) )
 			parameters.TryTrigger( "gun_fire" );
 		if ( name == WeaponEvents.Reload ) parameters.TryTrigger( "gun_reload" );
 	}

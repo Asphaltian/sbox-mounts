@@ -45,13 +45,8 @@ public sealed partial class MountedPawn
 		if ( !Application.IsDedicatedServer && Mouth.IsValid() ) FoodCrumbs?.Clone( global::Transform.Zero, Mouth );
 	}
 
-	internal static void OnPickupCollision( BaseInventoryItem item, Collision collision, ref GameObject thrower )
+	static void CallDogs( BaseInventoryItem item, GameObject thrower )
 	{
-		if ( !Networking.IsHost || !thrower.IsValid() || collision.Other.IsTrigger ) return;
-		if ( collision.Contact.Point.z >= item.WorldPosition.z || System.MathF.Abs( collision.Contact.Normal.z ) < 0.7f ) return;
-		var support = collision.Other.GameObject;
-		if ( support.GetComponentInParent<BaseNpc>().IsValid() || support.GetComponentInParent<PlayerController>().IsValid() ) return;
-
 		MountedPawn closest = null;
 		var food = item as FoodPickup;
 		float range = food?.NoticeRadius ?? 2048 * Units.InchesPerUnit;
@@ -70,7 +65,6 @@ public sealed partial class MountedPawn
 			}
 		}
 		closest?.ConsiderPickup( item, thrower );
-		thrower = null;
 	}
 
 	void ConsiderPickup( BaseInventoryItem item, GameObject thrower )

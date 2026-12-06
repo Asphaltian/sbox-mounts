@@ -36,6 +36,13 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		inventory = GetComponent<BaseNpcInventory>();
 		if ( inventory.IsValid() )
 		{
+			if ( Networking.IsHost && StartingWeapons is not null )
+			{
+				foreach ( var path in StartingWeapons )
+					if ( FindWeapon( path ) is null ) inventory.Pickup( path );
+				// A saved NPC keeps its inventory, including any weapons it has already lost.
+				StartingWeapons = null;
+			}
 			inventory.ActiveItemChanged += UpdateWeaponPose;
 			UpdateWeaponPose( null, inventory.ActiveItem );
 		}

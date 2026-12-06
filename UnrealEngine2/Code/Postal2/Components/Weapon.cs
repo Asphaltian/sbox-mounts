@@ -17,6 +17,8 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 	public bool Violent => Threat.Rank > 0;
 	internal virtual bool IsFiring => false;
 	[Property] public bool CanDrop { get; set; } = true;
+	public sealed record ZombieGrabSettings( float Chance, float SearchRadius, float GrabRadius );
+	[Property] public ZombieGrabSettings ZombieGrab { get; set; }
 	[Property] public string FetchAnimalClass { get; set; }
 	[Property] public bool CanDropMultiplayer { get; set; } = true;
 	[Property] public Vector3 ViewOffset { get; set; }
@@ -26,6 +28,10 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 
 	// A proxy's third-person camera belongs to the local viewer. Use the remote holder's eyes.
 	public override Ray AimRay => Holder is PlayerController { IsProxy: true } player ? player.EyeTransform.ForwardRay : base.AimRay;
+
+	protected Ray ThrowRay( Vector3 offset, Vector3 direction ) => Holder is Npcs.MountedPawn pawn
+		? pawn.WeaponAim( offset )
+		: new Ray( AimRay.Position + Rotation.LookAt( direction ) * offset, direction );
 
 	protected override void CreateWorldModel()
 	{
@@ -168,7 +174,11 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 		var inventory = Inventory;
 		var player = Holder as PlayerController;
 		if ( !CanDrop || (Networking.IsActive && !CanDropMultiplayer) || !base.OnDrop() ) return false;
-		if ( !player.IsValid() ) return true;
+		if ( !player.IsValid() )
+		{
+			if ( ZombieGrab is not null ) thrower = inventory?.GameObject;
+			return true;
+		}
 
 		// Release from the pawn's upper body and throw along the view direction, including pitch.
 		thrower = player.GameObject;

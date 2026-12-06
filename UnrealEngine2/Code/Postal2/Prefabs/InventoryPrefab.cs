@@ -24,6 +24,7 @@ internal sealed class InventoryPrefab( string title, string mesh, string[] skins
 	public bool CanBlockMelee { get; init; }
 	public bool BumpStartsFight { get; init; }
 	public int Slot { get; init; }
+	public Weapon.ZombieGrabSettings ZombieGrab { get; init; }
 	public string FetchAnimalClass { get; init; }
 	public bool CanDrop { get; init; } = true;
 	public bool CanDropMultiplayer { get; init; } = true;
@@ -48,13 +49,14 @@ internal sealed class InventoryPrefab( string title, string mesh, string[] skins
 			weapon.MultiplayerPickupAmmo = MultiplayerPickupAmmo;
 			weapon.MagazineOnlyPickup = MagazineOnlyPickup;
 			weapon.FetchAnimalClass = FetchAnimalClass;
+			weapon.ZombieGrab = ZombieGrab;
 			weapon.CanDrop = CanDrop;
 			weapon.CanDropMultiplayer = CanDropMultiplayer;
 			weapon.DisplayName = title;
 			EquipSounds.Apply( weapon, Host.Ident );
 			weapon.PreferredSlot = Slot;
 			if ( !string.IsNullOrEmpty( Icon ) ) weapon.DisplayIcon = Texture.Load( $"mount://{Host.Ident}/textures/{Icon}.vtex" );
-			weapon.UsableByNpcs = Setup is MeleeSetup or SelectFireSetup;
+			weapon.UsableByNpcs = Setup is MeleeSetup or SelectFireSetup or ThrowableSetup { CowHead: null } or GrenadeSetup { NpcCharge: not null };
 			if ( worldPath is not null ) weapon.WorldModelPrefab = GameObject.GetPrefab( $"mount://{Host.Ident}/{worldPath}" );
 			if ( viewPath is not null )
 			{

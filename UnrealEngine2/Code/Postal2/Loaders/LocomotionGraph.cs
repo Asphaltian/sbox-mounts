@@ -6,7 +6,7 @@ using System.Linq;
 namespace UnrealEngine2.Postal2.Npcs;
 
 internal sealed class LocomotionGraph( string model, float walkSpeed, float trotSpeed, float trotRate, float runSpeed, string idleName,
-	string walkName, string alternateWalk, string turnName, string runName, string fallName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, float armedRunRate, bool trained, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
+	string walkName, string alternateWalk, string turnName, string runName, string fallName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, float armedRunRate, bool trained, string fist, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -32,10 +32,12 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var weight = hasHits ? builder.FloatParameter( "hit_weight", 0, 1 ) : default;
 		bool dogBite = pounceRate > 0;
 		var biteTrigger = dogBite ? builder.BoolParameter( "bite" ) : default;
-		var style = armed ? builder.FloatParameter( "gun_style", 0, 4 ) : default;
+		var style = armed ? builder.FloatParameter( "gun_style", 0, 6 ) : default;
+		var punchStyle = armed ? builder.FloatParameter( "punch", 0, 3 ) : default;
 		var gunWeight = armed || armedRunRate > 0 ? builder.FloatParameter( "gun_weight", 0, 1 ) : default;
 		var draw = armed ? builder.BoolParameter( "gun_draw" ) : default;
 		var fire = armed ? builder.BoolParameter( "gun_fire" ) : default;
+		var throwGrenade = armed ? builder.BoolParameter( "grenade_throw" ) : default;
 		var reload = armed ? builder.BoolParameter( "gun_reload" ) : default;
 		var catchTrigger = dogBite ? builder.BoolParameter( "catch_projectile" ) : default;
 		var airborne = fallName is not null ? builder.BoolParameter( "airborne" ) : default;
@@ -172,15 +174,15 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			GraphBuilder.Node Pose( string name, Clip fallback, bool loop, float speed = 1 )
 				=> builder.Clip( (name is null ? null : FindClip( name )) ?? fallback, new() { Looping = loop, Speed = speed, SampleRootMotion = false } );
 
-			GraphBuilder.Node Gait( Clip fallback, string pistol, string longGun, string shovel, string bat )
+			GraphBuilder.Node Gait( Clip fallback, string pistol, string longGun, string shovel, string bat, string toss, string punch = null )
 				=> builder.BlendSpace( style, looping: true )
 					.Add( 0, Pose( pistol, fallback, true ) ).Add( 1, Pose( longGun, fallback, true ) )
-					.Add( 2, Pose( shovel, fallback, true ) ).Add( 3, Pose( null, fallback, true ) ).Add( 4, Pose( bat, fallback, true ) );
+					.Add( 2, Pose( shovel, fallback, true ) ).Add( 3, Pose( null, fallback, true ) ).Add( 4, Pose( bat, fallback, true ) ).Add( 5, Pose( toss, fallback, true ) ).Add( 6, Pose( punch, fallback, true ) );
 
 			var gait = builder.BlendSpace( groundSpeed, looping: true );
-			gait.Add( 0, Gait( idle, "ss_base_singleframe", trained ? "sd1_base" : "sd2_base", "sd_base", "BatIdle" ) );
-			gait.Add( walkSpeed, Gait( walk, "ss_walk", trained ? "sd1_walk" : "sd2_walk", "sd_walk", "sd_walk" ) );
-			gait.Add( runSpeed, Gait( run, trained ? "ss_run" : "s_run2", trained ? "sd1_run" : "sd2_run", "sd_run", "sd_run" ) );
+			gait.Add( 0, Gait( idle, "ss_base_singleframe", trained ? "sd1_base" : "sd2_base", "sd_base", "BatIdle", "sg_base", $"{fist}_idle" ) );
+			gait.Add( walkSpeed, Gait( walk, "ss_walk", trained ? "sd1_walk" : "sd2_walk", "sd_walk", "sd_walk", "sg_walk" ) );
+			gait.Add( runSpeed, Gait( run, trained ? "ss_run" : "s_run2", trained ? "sd1_run" : "sd2_run", "sd_run", "sd_run", "sg_run" ) );
 			var upper = builder.StateMachine();
 			var ready = upper.AddOffState();
 			var actions = new List<(GraphBuilder.StateMachineBuilder.State State, GraphBuilder.Node Trigger, float Blend, float Fade)>();
@@ -188,13 +190,17 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			var singleDraw = Action( "s_draw_sh_in", 2f );
 			var draws = builder.BlendSpace( style, looping: false )
 				.Add( 0, Action( "s_load_sh", 2f ) ).Add( 1, Action( "s_load_dh", 2f ) )
-				.Add( 2, Action( "s_load_shovel", 2f ) ).Add( 3, singleDraw ).Add( 4, singleDraw );
+				.Add( 2, Action( "s_load_shovel", 2f ) ).Add( 3, singleDraw ).Add( 4, singleDraw ).Add( 5, Action( "s_load_sh", 2f ) ).Add( 6, singleDraw );
 			actions.Add( (upper.AddState( draws ), draw, 0f, 0.1f) );
 			var batSwing = builder.Variation( builder.RandomFloat( 0, 2 ) ).Add( Action( "BatHit1", 1.25f ) ).Add( Action( "BatHit3", 1.25f ) );
+			var punches = builder.BlendSpace( punchStyle, looping: false )
+				.Add( 0, Action( $"{fist}_left_jab", 2f ) ).Add( 1, Action( $"{fist}_left_hook", 2f ) )
+				.Add( 2, Action( $"{fist}_right_jab", 2f ) ).Add( 3, Action( $"{fist}_right_hook", 2f ) );
 			var attacks = builder.BlendSpace( style, looping: false )
 				.Add( 0, Action( "ss_recoil_singleframe1", 1f ) ).Add( 1, Action( trained ? "sd1_recoil_singleframe3" : "sd2_recoil_singleframe1", 1f ) )
-				.Add( 2, Action( "sd_shovel1", 1.5f ) ).Add( 3, Action( "sd_baton1", 1f ) ).Add( 4, batSwing );
+				.Add( 2, Action( "sd_shovel1", 1.5f ) ).Add( 3, Action( "sd_baton1", 1f ) ).Add( 4, batSwing ).Add( 5, Action( "sg_throw_scissors", 1f ) ).Add( 6, punches );
 			actions.Add( (upper.AddState( attacks ), fire, 0.05f, 0.05f) );
+			actions.Add( (upper.AddState( Action( "sg_throw", 1f ) ), throwGrenade, 0.1f, 0.05f) );
 			var reloads = builder.BlendSpace( style, looping: false )
 				.Add( 0, Action( "ReloadSingle", 0.8f ) ).Add( 1, Action( "ReloadDouble", 0.8f ) );
 			actions.Add( (upper.AddState( reloads ), reload, 0f, 0f) );

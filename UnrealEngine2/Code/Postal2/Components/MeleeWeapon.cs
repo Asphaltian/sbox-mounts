@@ -15,6 +15,7 @@ public class MeleeWeapon : Weapon
 	internal bool CanBeBlocked => PrimaryAlert != default || SecondaryAlert != default;
 	[Property] public bool IsBaton { get; set; }
 	[Property] public string PawnFiringMode { get; set; }
+	internal static bool HasNpcSwing( string mode ) => mode is "FISTS" or "SHOVEL1" or "BATON1" or "BASEBALLBAT1";
 	[Property] public float TraceDeviation { get; set; }
 	[Property] public float PlayerRange { get; set; }
 	[Property] public float NpcRange { get; set; }
@@ -41,6 +42,7 @@ public class MeleeWeapon : Weapon
 	TimeUntil? contact;
 	TimeUntil swingEnd;
 	internal override bool IsFiring => swingEnd > 0;
+	internal string SwingTrigger { get; private set; }
 	protected bool Alternate { get; private set; }
 
 	public override void PrimaryAttack() => Swing( false );
@@ -72,6 +74,7 @@ public class MeleeWeapon : Weapon
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]
 	protected void PlaySwing( string trigger, float extra, bool secondary, float duration )
 	{
+		SwingTrigger = trigger;
 		swingEnd = duration;
 		if ( Networking.IsHost ) AlertNearbyPawns( (secondary ? SecondaryAlert : PrimaryAlert).Release );
 		PostWeaponEvent( WeaponEvents.Attack );
@@ -122,7 +125,7 @@ public class MeleeWeapon : Weapon
 
 	protected virtual void Strike()
 	{
-		var ray = Holder is Npcs.MountedPawn pawn ? pawn.MeleeAim( ThrowOffset ) : AimRay;
+		var ray = Holder is Npcs.MountedPawn pawn ? pawn.WeaponAim( ThrowOffset ) : AimRay;
 		float reach = Owner.IsValid() ? PlayerRange : NpcRange;
 		var direct = TraceWithDeviation( ray, reach, TraceDeviation );
 		var struck = new HashSet<Component>();

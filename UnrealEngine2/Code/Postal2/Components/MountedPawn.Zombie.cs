@@ -15,6 +15,53 @@ public sealed partial class MountedPawn
 	[Property] public float WalkMoanChance { get; set; }
 	[Property] public float WalkCheckInterval { get; set; }
 
+	Weapons.Weapon zombiePickup;
+
+	static void NoticeZombiePickup( Weapons.Weapon weapon, Weapons.Weapon.ZombieGrabSettings grab )
+	{
+		MountedPawn nearest = null;
+		float best = grab.SearchRadius * grab.SearchRadius;
+		foreach ( var pawn in weapon.Scene.GetAllComponents<MountedPawn>() )
+		{
+			if ( !pawn.Zombie || !pawn.UsesZombieController || pawn.Stationary || pawn.Health <= 0 || pawn.zombiePickup.IsValid() ) continue;
+			float distance = pawn.WorldPosition.DistanceSquared( weapon.WorldPosition );
+			if ( distance >= best || pawn.HasViolentWeapon ) continue;
+			nearest = pawn;
+			best = distance;
+		}
+		if ( nearest is null ) return;
+		nearest.EndCurrentSchedule();
+		nearest.zombiePickup = weapon;
+	}
+
+	sealed class ZombieGrabSchedule : BaseSchedule
+	{
+		Weapons.Weapon pickup;
+		public override int Priority => SchedulePriorities.Combat;
+		protected override bool ShouldCancel() => !pickup.IsValid() || pickup.IsHeld;
+
+		protected override void OnStart()
+		{
+			pickup = ((MountedPawn)Npc).zombiePickup;
+			if ( !ShouldCancel() ) AddTask( new Grab( pickup ) { Speed = Npc.Movement.RunSpeed } );
+		}
+
+		sealed class Grab( Weapons.Weapon pickup ) : MoveToTask( pickup.GameObject, pickup.ZombieGrab.GrabRadius )
+		{
+			protected override void OnEnd()
+			{
+				base.OnEnd();
+				if ( Status != TaskResult.Success || !pickup.IsValid() || pickup.IsHeld ) return;
+				float reach = 2 * pickup.ZombieGrab.GrabRadius;
+				var nearest = pickup.GameObject.GetBounds().ClosestPoint( Npc.WorldPosition );
+				if ( Npc.WorldPosition.DistanceSquared( nearest ) < reach * reach )
+					Npc.GetComponent<BaseNpcInventory>()?.Add( pickup );
+			}
+		}
+
+		protected override void OnEnd() => ((MountedPawn)Npc).zombiePickup = null;
+	}
+
 	TimeUntil nextWalkMoan;
 
 	void CheckWalkMoan()
