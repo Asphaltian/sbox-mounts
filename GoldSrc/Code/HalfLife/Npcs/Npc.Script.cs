@@ -24,6 +24,7 @@ public partial class Npc
 	[Sync( SyncFlags.FromHost )] private int ScriptApproach { get; set; }
 	private StudioSequence ScriptGait => ScriptApproach switch { 1 => _walk, 2 => _run, _ => null };
 	private string _pendingScript;
+	internal bool PerformingScript => _script.IsValid();
 	private ScriptedSequence _script;
 	private GameObject _scriptActivator;
 	private SavedScript _resume;

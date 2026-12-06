@@ -269,6 +269,7 @@ public sealed class BeamEffect : MapEntity
 		visual.EndEntity = endEntity;
 		visual.Texture = Texture;
 		visual.Width = (strike ? unchecked((byte)Width) : Width) * 0.1f;
+		visual.Noise = (strike ? unchecked((byte)NoiseAmplitude) : NoiseAmplitude) * 0.01f;
 		visual.FrameStart = strike ? unchecked((byte)FrameStart) : FrameStart;
 		visual.FrameRate = strike ? unchecked((byte)(int)FrameRate) * 0.1f : FrameRate;
 		visual.ScrollRate = (strike ? unchecked((byte)TextureScroll) : TextureScroll) * 0.1f;

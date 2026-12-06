@@ -50,6 +50,12 @@ partial class MapBuilder
 			case null or "worldspawn" or "info_null":
 				return;
 
+			case "trigger" or "DelayedUse" or "info_target" or "info_teleport_destination":
+				var marker = CreatePoint( entity ).AddComponent<Relay>();
+				marker.TargetName = entity.TargetName;
+				RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+				return;
+
 			case "info_node":
 				_mapState.GroundNodes.Add( entity.Origin );
 				return;
@@ -148,7 +154,7 @@ partial class MapBuilder
 		var handled = isMonster || className is "path_track" or "path_corner" or "multi_manager"
 			or "player_loadsaved" or "env_fade" or "speaker" or "monstermaker" or "env_shake" or "scripted_sentence" or "ambient_generic" or "env_message" or "trigger_auto" or "trigger_relay"
 			or "scripted_sequence" or "aiscripted_sequence" or "env_global" or "multisource" or "trigger_counter" or "trigger_camera"
-			or "info_landmark" or "trigger_changetarget" or "info_target" or "info_teleport_destination"
+			or "info_landmark" or "trigger_changetarget"
 			or "game_counter" or "game_counter_set" or "env_render" or "target_cdaudio";
 
 		if ( !handled && string.IsNullOrEmpty( entity.TargetName ) && string.IsNullOrEmpty( entity.Target ) )
@@ -291,12 +297,6 @@ partial class MapBuilder
 				var landmark = go.AddComponent<Landmark>();
 				landmark.TargetName = entity.TargetName;
 				RegisterTarget( entity, landmark, null, null, null, nameof( MapEntity.Kill ) );
-				return;
-
-			case "info_target" or "info_teleport_destination":
-				var marker = go.AddComponent<Relay>();
-				marker.TargetName = entity.TargetName;
-				RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
 				return;
 
 			case "trigger_changetarget":

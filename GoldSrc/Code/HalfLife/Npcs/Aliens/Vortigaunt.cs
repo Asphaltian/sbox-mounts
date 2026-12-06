@@ -7,6 +7,12 @@ public sealed partial class Vortigaunt : VoicedNpc
 {
 	internal override float ViewDot => -0.7f;
 
+	internal override void ConfigureMapEntity( Bsp.Entity entity )
+	{
+		WaitUntilProvoked = (entity.SpawnFlags & 64) != 0;
+		AlertGroup = entity.GetString( "netname" );
+	}
+
 	[Property] public bool WaitUntilProvoked { get; set; }
 	[Sync( SyncFlags.FromHost )] bool Provoked { get; set; }
 

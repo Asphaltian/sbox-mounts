@@ -10,10 +10,11 @@ namespace GoldSrc.Maps;
 /// </summary>
 [Category( "GoldSrc" )]
 [Icon( "person" )]
-public sealed class Monster : MapEntity
+public class Monster : MapEntity
 {
 	[Property, Hide] public bool SpawnedByMaker { get; set; }
 	[Property, Hide] public bool FromPreviousMap { get; set; }
+	[Property, Hide] public string SourceClass { get; set; }
 	[Property, Hide] public string SourceMap { get; set; }
 	[Property, Hide] public int SourceIndex { get; set; } = -1;
 

@@ -8,6 +8,10 @@ namespace GoldSrc.HalfLife;
 public sealed class Apache : Aircraft
 {
 	internal override float ViewDot => -0.707f;
+	internal override int WaitFlags => 4 | 64;
+	Maps.PathNode _flightGoal;
+	bool _routeStarted;
+
 	internal override float SightRange => 4092;
 
 	internal override float SpeedPerPitchStep => 50;
@@ -29,7 +33,7 @@ public sealed class Apache : Aircraft
 	{
 		_gun.Bind( loader, Renderer );
 		Animation.TurnsBody = false;
-		if ( Movement is FlyingLayer flight ) flight.HoverHeight = HoverClearance;
+		if ( Movement is FlyingLayer flight ) flight.HoverHeight = GetComponent<AircraftMapActor>() is { Target.Length: > 0 } ? 0 : HoverClearance;
 		_loaded = true;
 	}
 
@@ -43,7 +47,7 @@ public sealed class Apache : Aircraft
 
 	protected override void Think()
 	{
-		if ( !_loaded || _nextThink > 0 ) return;
+		if ( WaitingForTrigger || !_loaded || _nextThink > 0 ) return;
 		_nextThink = 0.1f;
 		if ( _smokePuffs > 0 || Game.Random.Int( 0, 99 ) > Health )
 		{
@@ -53,17 +57,27 @@ public sealed class Apache : Aircraft
 
 		if ( _rockets % 2 == 1 ) LaunchRocket();
 		var enemy = FindVisibleEnemy();
+		if ( !_routeStarted )
+		{
+			_routeStarted = true;
+			if ( GetComponent<AircraftMapActor>() is { } actor && actor.Map.IsValid() )
+				_flightGoal = actor.Map.Find( actor.Target ) as Maps.PathNode;
+		}
+		if ( _flightGoal.IsValid() && WorldPosition.Distance( _flightGoal.WorldPosition ) < 128 )
+			_flightGoal = _flightGoal.Next;
+		if ( _flightGoal.IsValid() )
+			Movement?.MoveTo( _flightGoal.WorldPosition, 24, Definition.Speed, enemy );
 		if ( !enemy.IsValid() )
 		{
 			_enemy = null;
-			Movement?.Stop();
+			if ( !_flightGoal.IsValid() ) Movement?.Stop();
 			return;
 		}
 		if ( _enemy != enemy ) _tracking = 0;
 		_enemy = enemy;
 		var point = enemy.GetBounds().Center;
 		var away = (WorldPosition - point).WithZ( 0 ).Normal;
-		Movement?.MoveTo( point + away * 700, 24, Definition.Speed, enemy );
+		if ( !_flightGoal.IsValid() ) Movement?.MoveTo( point + away * 700, 24, Definition.Speed, enemy );
 		var bearing = (point - WorldPosition).EulerAngles;
 		WorldRotation = Rotation.Slerp( WorldRotation, Rotation.FromYaw( bearing.yaw ), 0.12f );
 		var rackCenter = WorldPosition + Vector3.Down * 118;

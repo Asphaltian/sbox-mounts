@@ -9,6 +9,9 @@ public sealed class DeadSecurityGuard : PosedCorpse
 	internal override void ConfigureMapEntity( Bsp.Entity entity )
 	{
 		Pose = (Position)entity.GetInt( "pose" );
+		if ( !Renderer.IsValid() ) return;
+		Maps.MapBuilder.ApplyBody( Renderer, entity );
+		MaterialGroup = Renderer.MaterialGroup;
 	}
 
 	internal override string PoseName => Pose switch

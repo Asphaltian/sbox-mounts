@@ -39,8 +39,11 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 		public float Elapsed { get; set; }
 		public int EventIndex { get; set; }
 		public bool[] Inputs { get; set; }
+		public MomentaryDoor.SavedDoor Door { get; set; }
+		public MomentaryRotButton.SavedButton Wheel { get; set; }
 		public BrushMover.SavedMove Move { get; set; }
 		public MonsterMaker.SavedMaker Maker { get; set; }
+		public PlatformBrush.SavedPlatform Platform { get; set; }
 		public TrackTrain.SavedTrain Train { get; set; }
 		public PathNode.SavedPath Path { get; set; }
 	}
@@ -166,7 +169,10 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 					entry.Script = actor.Npc.CaptureScript();
 					break;
 				case MonsterMaker maker: entry.Maker = maker.CaptureMaker(); break;
+				case MomentaryDoor door: entry.Door = door.CaptureDoor(); break;
+				case MomentaryRotButton button: entry.Wheel = button.CaptureButton(); break;
 				case BrushMover mover: entry.Move = mover.CaptureMove(); break;
+				case PlatformBrush platform when platform is not TrackChange: entry.Platform = platform.CapturePlatform(); break;
 				case TrackTrain train: entry.Train = train.CaptureTrain(); break;
 				case PathNode node: entry.Path = node.CapturePath(); break;
 				case MultiSource source: entry.Inputs = source.InputStates; break;
@@ -231,7 +237,10 @@ public sealed partial class MapState : Component.IDamageable.IEvents
 					break;
 				case MonsterMaker maker when entry.Maker is not null: maker.RestoreMaker( entry.Maker ); break;
 				case MonsterMaker maker when entry.Count.HasValue: maker.Count = entry.Count.Value; break;
+				case MomentaryDoor door: door.RestoreDoor( entry.Transform.Position, entry.Door ); break;
+				case MomentaryRotButton button when entry.Wheel is not null: button.RestoreButton( entry.Wheel ); break;
 				case BrushMover mover when entry.Move is not null: mover.RestoreMove( entry.Move ); break;
+				case PlatformBrush platform when entry.Platform is not null: platform.RestorePlatform( entry.Transform.Position, entry.Platform ); break;
 				case TrackTrain train when entry.Train is not null: train.RestoreTrain( entry.Transform, entry.Train ); break;
 				case PathNode node when entry.Path is not null: node.RestorePath( entry.Path ); break;
 				case MultiSource source when entry.Inputs is not null: source.InputStates = entry.Inputs; source.Initialized = true; break;

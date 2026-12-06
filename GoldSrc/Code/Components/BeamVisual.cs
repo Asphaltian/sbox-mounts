@@ -17,6 +17,7 @@ public sealed class BeamVisual : Component
 	[Property] public Vector3 StartPosition { get; set; }
 	[Property] public Vector3 EndPosition { get; set; }
 	[Property] public float Width { get; set; }
+	[Property] public float Noise { get; set; }
 	[Property] public float FrameStart { get; set; }
 	[Property] public float FrameRate { get; set; }
 	[Property] public float ScrollRate { get; set; }
@@ -30,6 +31,10 @@ public sealed class BeamVisual : Component
 	private Material _material;
 	private int _frame = -1;
 	private bool _initialized;
+
+	private const int NoiseSteps = 64;
+	private float[] _noise;
+	private double _noiseTime = double.NegativeInfinity;
 
 	public void Initialize()
 	{
@@ -77,6 +82,7 @@ public sealed class BeamVisual : Component
 		if ( !Renderer.IsValid() ) return;
 		if ( StartEntity.IsValid() && !StartEntity.GameObject.IsDestroyed ) StartPosition = StartEntity.WorldPosition;
 		if ( EndEntity.IsValid() && !EndEntity.GameObject.IsDestroyed ) EndPosition = EndEntity.WorldPosition;
+		if ( !Renderer.Enabled || Application.IsDedicatedServer ) return;
 		Renderer.VectorPoints.Clear();
 		if ( Ring )
 		{
@@ -94,6 +100,7 @@ public sealed class BeamVisual : Component
 		else
 		{
 			Renderer.VectorPoints.Add( StartPosition );
+			if ( Noise > 0 && Scene.Camera.IsValid() ) AddNoisePoints();
 			Renderer.VectorPoints.Add( EndPosition );
 		}
 		Renderer.Width = Width;
@@ -125,6 +132,36 @@ public sealed class BeamVisual : Component
 				_material.Set( "g_tColor", Texture.Frames[frame].Sprite.Animations[0].Frames[0].Texture );
 				_frame = frame;
 			}
+		}
+	}
+
+	private void AddNoisePoints()
+	{
+		var delta = EndPosition - StartPosition;
+		var length = delta.Length;
+		if ( length < 0.01f ) return;
+		int count = (int)(length * (Noise >= 0.5f ? 0.25f : 0.075f)) + 3;
+		if ( Width > 0 ) count = Math.Min( count, (int)(length / (Width * 0.7071f)) + 1 );
+		count = Math.Clamp( count, 2, NoiseSteps );
+		if ( count == 2 ) return;
+
+		_noise ??= new float[NoiseSteps + 1];
+		if ( _noiseTime != Time.NowDouble )
+		{
+			_noiseTime = Time.NowDouble;
+			for ( int span = NoiseSteps; span > 1; span /= 2 )
+			{
+				for ( int start = 0; start < NoiseSteps; start += span )
+					_noise[start + span / 2] = (_noise[start] + _noise[start + span]) * 0.5f
+						+ (Random.Shared.NextSingle() - 0.5f) * span * 0.25f;
+			}
+		}
+
+		var axis = Vector3.Cross( Scene.Camera.WorldRotation.Forward, delta ).Normal * (length * 0.02f * Noise);
+		for ( int i = 1; i < count - 1; ++i )
+		{
+			float t = i / (float)(count - 1);
+			Renderer.VectorPoints.Add( StartPosition + delta * t + axis * _noise[(int)(t * NoiseSteps)] );
 		}
 	}
 

@@ -39,7 +39,7 @@ internal static partial class Blast
 	{
 		var flash = SpriteEffect( name, underwater ? "wxplo1" : "zerogxplode", origin + Vector3.Up * 10, scale, 15, mount: mount );
 		if ( flash.IsValid() ) flash.GetComponent<SpriteRenderer>().Color = Color.White.WithAlpha( 180f / 255 );
-		ExplosionParticles.Spawn( origin, flash );
+		ExplosionParticles.Spawn( origin, flash, mount ?? Sandbox.Mounting.Directory.Get( "hl1" ) as GameMount );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

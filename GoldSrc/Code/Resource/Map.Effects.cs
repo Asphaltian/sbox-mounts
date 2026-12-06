@@ -195,8 +195,6 @@ partial class MapBuilder
 		explosion.ExplosionSounds = Enumerable.Range( 3, 3 ).Select( i => BuildSoundEvent( $"weapons/explode{i}.wav", 1, 0.3f ) ).ToArray();
 		if ( !explosion.NoDecal ) explosion.Scorches = [Host.GetDecal( "{scorch1" ), Host.GetDecal( "{scorch2" )];
 		_explosions.Add( explosion );
-		if ( _unsupportedEntities.Add( "env_explosion:client-effects" ) )
-			Log.Trace( $"{FilePath}: env_explosion uses decoded fireball/smoke sprites; client explosion lights and secondary particles are not implemented, and smoke motion/color and spark tracer parameters are reconstructed rather than verified 1:1." );
 		if ( !explosion.NoDamage && _unsupportedEntities.Add( "env_explosion:host-damage" ) )
 			Log.Trace( $"{FilePath}: explosion damage reaches IDamageable receivers; health, armor and hitgroup responses belong to the host. IGoldSrcBlastTarget supplies exact BodyTarget/waterlevel; other receivers use bounds and BSP liquid sampling." );
 	}
@@ -283,8 +281,8 @@ partial class MapBuilder
 		}
 		if ( _unsupportedEntities.Add( "env_beam:client-rendering" ) )
 			Log.Trace( $"{FilePath}: beams use LineRenderer; client texture phase/tiling, per-view culling and ring tessellation are reconstructed rather than verified 1:1." );
-		if ( beam.NoiseAmplitude != 0 && _unsupportedEntities.Add( "env_beam:noise" ) )
-			Log.Trace( $"{FilePath}: beam noise displacement is not reproduced; the rendered centerline remains straight." );
+		if ( beam.Ring && beam.NoiseAmplitude != 0 && _unsupportedEntities.Add( "env_beam:noise" ) )
+			Log.Trace( $"{FilePath}: ring beam noise displacement is not implemented." );
 		if ( beam.EndSprite is not null && _unsupportedEntities.Add( "env_laser:end-glow" ) )
 			Log.Trace( $"{FilePath}: laser endpoint glow is depth-tested and world-sized; view-dependent glow occlusion/scaling is unavailable." );
 		if ( (beam.SparkStart || beam.SparkEnd) && _unsupportedEntities.Add( "env_spark:particles" ) )
