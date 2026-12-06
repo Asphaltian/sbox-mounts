@@ -152,6 +152,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			}
 			var npc = root.AddComponent<MountedPawn>();
 			npc.TrotSpeed = data.Speed * data.TrottingPct;
+			npc.ImpactTypes = data.ImpactTypes;
+			npc.SameImpactScale = data.SameImpactScale;
 			npc.TakesDervishDamage = data.TakesDervishDamage;
 			npc.CatScareSpeed = data.Feline ? 0 : System.MathF.Max( data.Speed, data.GroundSpeedMax );
 			if ( data.Feline )

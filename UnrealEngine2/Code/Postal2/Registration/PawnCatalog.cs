@@ -28,7 +28,9 @@ internal sealed partial class PawnCatalog
 		public PawnPrefab.Attachment[] Boltons, CollisionBoltons;
 		public string CollisionClass, CollisionModel;
 		public Accessory[] Accessories = [];
-		public float DamageScale = 1;
+		public float DamageScale = 1, SameImpactScale = 1;
+		public string ImpactDamage;
+		public string[] ImpactTypes;
 		public bool Immune, Complains, Female, Gay, Cop, CowBoss;
 		public int HeadSkinIndex;
 		public float RunDamage, Armor, HeadRatio, RifleHeadScale;
@@ -169,6 +171,16 @@ internal sealed partial class PawnCatalog
 			if ( family is null ) continue;
 			bool person = family == "BasePeople/PersonPawn";
 			var data = Resolve( key );
+			if ( data.Animal && data.ImpactDamage is { } impact )
+			{
+				var types = new List<string>();
+				while ( entries.TryGetValue( impact, out var type ) && impact != "Engine/DamageType" )
+				{
+					types.Add( impact );
+					impact = type.Parent;
+				}
+				data = data with { ImpactTypes = types.ToArray() };
+			}
 			string[] headSkins = null;
 			bool staticHead = false;
 			var headRotation = Rotation.From( 0, 90, 90 );
@@ -387,6 +399,8 @@ internal sealed partial class PawnCatalog
 					data.Death = "raptor_die"; data.Idle = "raptor_idle1"; data.Walk = "raptor_walk"; data.Run = "raptor_run"; data.RunRate = 1;
 					break;
 				case "People/CowPawn": case "People/ElephantPawn":
+					if ( key == "People/CowPawn" ) data.ImpactDamage = "BaseFX/SmashDamage";
+					else data.SameImpactScale = 0;
 					data.HitPoses = ["gore"]; data.HitStrength = 0.2f;
 					data.Idle = "idle"; data.Run = "charge"; data.RunRate = 1;
 					data.WalkRate = key == "People/CowPawn" ? 2.25f : 1;
@@ -505,6 +519,8 @@ internal sealed partial class PawnCatalog
 					case "HEAD_RATIO_OF_FULL_HEIGHT": data.HeadRatio = reader.ReadSingle(); break;
 					case "TakesRifleHeadShot": data.RifleHeadScale = reader.ReadSingle(); break;
 					case "HeadSkinIndex": data.HeadSkinIndex = reader.ReadInt32(); break;
+					case "MyDamage" when tag.Type == 5: data.ImpactDamage = ReadObject(); break;
+					case "TakesCowDamage": data.SameImpactScale = reader.ReadSingle(); break;
 					case "TakesAnthraxDamage": data.AnthraxScale = reader.ReadSingle(); break;
 					case "SwipeDamage": data.SwipeDamage = reader.ReadSingle(); break;
 					case "SmashDamage": data.SmashDamage = reader.ReadSingle(); break;

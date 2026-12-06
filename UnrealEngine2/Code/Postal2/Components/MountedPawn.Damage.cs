@@ -12,10 +12,20 @@ public sealed partial class MountedPawn
 	[Property] public float RifleHeadHeight { get; set; }
 	[Property] public float RifleHeadScale { get; set; }
 
+	[Property] public string[] ImpactTypes { get; set; }
+	[Property] public float SameImpactScale { get; set; } = 1;
+
 	internal void ApplyAnimalImpact( GameObject victim, IDamageable target, Vector3 origin, Vector3 point, Vector3 impulse, float? damageAmount = null )
 	{
 		var npc = victim.GetComponent<BaseNpc>();
 		float amount = damageAmount ?? (npc.IsValid() && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : 50);
+		// Damage classes inherit in Unreal. The original elephant ignores the whole smash family.
+		if ( npc is MountedPawn { ImpactTypes.Length: > 0 } other && other.SameImpactScale != 1
+			&& ImpactTypes is not null && System.Array.IndexOf( ImpactTypes, other.ImpactTypes[0] ) >= 0 )
+		{
+			if ( other.SameImpactScale == 0 ) return;
+			amount = (int)(amount * other.SameImpactScale);
+		}
 		var damage = new DamageInfo( amount, GameObject, GameObject ) { Origin = origin, Position = point, Impulse = impulse };
 		damage.Tags.Add( "blunt" );
 		target.OnDamage( damage );
