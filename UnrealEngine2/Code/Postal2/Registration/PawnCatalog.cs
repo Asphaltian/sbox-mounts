@@ -16,7 +16,7 @@ internal sealed partial class PawnCatalog
 	{
 		public string Model, HeadClass, Head, HeadSkin, CoreAnimation, HeadBone = "MALE01 head";
 		public Vector3 HeadOffset, HeadScale = Vector3.One;
-		public string Idle = "stand", Walk = "walk", Turn, Run = "run", Death = "Die";
+		public string Idle = "stand", Walk = "walk", Turn, Falling, Run = "run", Death = "Die";
 		public bool IntegratedHead;
 		public bool CanCarryFirearms => BystanderResponse && Walk is not null && Idle == "s_base1";
 		public byte DrawType, CharacterType;
@@ -292,7 +292,7 @@ internal sealed partial class PawnCatalog
 			string[] scaredRuns = humanEscape ? (data.Feminine ? ["sf_run1", "sf_run1a", "sf_run2"] : ["s_run1t1", "s_run1t2"])
 				: data.ScaredRunRate > 0 ? ["run_scared"] : null;
 			context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
-				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, farGun is not null || data.CanCarryFirearms, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
+				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, farGun is not null || data.CanCarryFirearms, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
 			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, headSkins ?? [data.HeadSkin],
 				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
 			prefab.Tags.Add( "npc" );
@@ -342,7 +342,7 @@ internal sealed partial class PawnCatalog
 				case "AIPack/PoliceController": data.PoliceResponse = data.KeepsBaton = true; break;
 				case "PLPawns/SurvivalistController": data.RetaliatesWhenSplashed = true; break;
 				case "AIPack/MilitaryController": case "AWPawns/AWMilitaryController": data.PoliceResponse = false; break;
-				case "PLPawns/MutantChamp": data.HitPoses = []; data.TrotRate = data.ScaredRunRate = data.PounceRate = 0; break;
+				case "PLPawns/MutantChamp": data.Falling = null; data.HitPoses = []; data.TrotRate = data.ScaredRunRate = data.PounceRate = 0; break;
 				case "Postal2Holidays/EasterBunny": case "PLPawns/SlimBitch":
 					data.HitPoses = []; break; // These pawns override the inherited hit animation with an empty handler.
 				case "AWPawns/AWHeadDogPawn": data.SpeciesTag = "postal2_headdog"; data.Immune = true; break;
@@ -352,7 +352,7 @@ internal sealed partial class PawnCatalog
 				case "BasePeople/Bystanders": data.BystanderPawn = true; break;
 				case "BasePeople/Police": data.Cop = true; break;
 				case "PLPawns/LawmenBase": data.Cop = false; data.Dialog = "PLPawns/DialogMaleLawmen"; break;
-				case "People/DogPawn": data.KarmaRig = "P2Dog"; data.HitPoses = ["stand"]; data.IdleChance = 0.5f; data.TrotRate = 4; data.ScaredRunRate = 2.5f; data.PounceRate = 2; break;
+				case "People/DogPawn": data.Falling = "run"; data.KarmaRig = "P2Dog"; data.HitPoses = ["stand"]; data.IdleChance = 0.5f; data.TrotRate = 4; data.ScaredRunRate = 2.5f; data.PounceRate = 2; break;
 				case "People/AWCatPawn": data.WeekendCat = true; data.Sniff = null; break; // PlayInvestigate only plays the animation.
 				case "People/CatPawn": data.Feline = true; data.KarmaRig = "P2Cat"; data.IdleChance = 1; data.Death = "death"; data.TrotRate = 4; break;
 				case "PLPawns/MutantDogPawn": data.WalkRate = 0.7f; data.TrotRate = 1.4f; data.RunRate = 1.5f; data.ScaredRunRate = 1.75f; data.PounceRate = 1.5f; break;

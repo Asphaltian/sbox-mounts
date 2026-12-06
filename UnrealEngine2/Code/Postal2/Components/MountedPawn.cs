@@ -237,6 +237,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		}
 		if ( !Stationary && Renderer.IsValid() && Animation.IsValid() )
 		{
+			if ( Animal ) Renderer.Animation.Parameters.TrySet( "airborne", !Animation.IsGrounded );
 			Renderer.Animation.Parameters.TrySet( "move_groundspeed", Animation.MoveVelocity.WithZ( 0 ).Length );
 			float yaw = Renderer.WorldRotation.Yaw();
 			float delta = Angles.NormalizeAngle( yaw - lastYaw );

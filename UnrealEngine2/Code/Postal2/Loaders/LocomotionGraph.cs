@@ -6,7 +6,7 @@ using System.Linq;
 namespace UnrealEngine2.Postal2.Npcs;
 
 internal sealed class LocomotionGraph( string model, float walkSpeed, float trotSpeed, float trotRate, float runSpeed, string idleName,
-	string walkName, string alternateWalk, string turnName, string runName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, bool trained, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
+	string walkName, string alternateWalk, string turnName, string runName, string fallName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, bool trained, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -38,6 +38,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var fire = armed ? builder.BoolParameter( "gun_fire" ) : default;
 		var reload = armed ? builder.BoolParameter( "gun_reload" ) : default;
 		var catchTrigger = dogBite ? builder.BoolParameter( "catch_projectile" ) : default;
+		var airborne = fallName is not null ? builder.BoolParameter( "airborne" ) : default;
 		var pounceTrigger = dogBite ? builder.BoolParameter( "pounce" ) : default;
 		var jumpTrigger = dogBite ? builder.BoolParameter( "fetch_jump" ) : default;
 		var barkTrigger = dogBite ? builder.BoolParameter( "bark" ) : default;
@@ -336,6 +337,16 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			}
 			movement = builder.Layers( movement ).AddLayer( recoil, new() { BoneMask = builder.BoneMask( "MALE01 spine1" ),
 				Weight = builder.Constant( 0.5f ), IgnoreEvents = true } );
+		}
+		if ( fallName is not null )
+		{
+			var gait = builder.StateMachine();
+			var ground = gait.AddState( movement );
+			var inAir = gait.AddState( builder.Clip( LoadClip( fallName ), new() { Looping = true, SampleRootMotion = false } ) );
+			var blend = new GraphBuilder.TransitionSettings { Duration = 0.1f };
+			gait.AddTransition( ground, inAir, airborne, blend );
+			gait.AddTransition( inAir, ground, builder.Not( airborne ), blend );
+			movement = gait.Build();
 		}
 		if ( !hasHits ) return Build( movement );
 
