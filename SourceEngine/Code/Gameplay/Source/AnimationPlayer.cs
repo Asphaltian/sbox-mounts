@@ -174,12 +174,12 @@ public sealed class AnimationPlayer : IDisposable
 		SetPoseParameter( "head_pitch", _headPitch );
 	}
 
-	public void SetMoveYaw( Vector3 velocity, Rotation facing )
+	public void SetMoveYaw( Vector3 velocity, Rotation facing, float yawOffset = 0 )
 	{
 		var travel = velocity.WithZ( 0 );
 		// The outgoing walk still samples this direction while it fades to idle.
 		if ( travel.LengthSquared > 100 )
-			SetPoseParameter( "move_yaw", Angles.NormalizeAngle( Rotation.LookAt( travel ).Yaw() - facing.Yaw() ) );
+			SetPoseParameter( "move_yaw", Angles.NormalizeAngle( Rotation.LookAt( travel ).Yaw() - facing.Yaw() + yawOffset ) );
 	}
 
 	/// <summary>Ground distance per second at the same directional blend the graph is playing.</summary>
@@ -504,6 +504,9 @@ public sealed class AnimationPlayer : IDisposable
 			};
 			_overlays[name] = overlay;
 			var keys = SlotKeys( playable );
+			if ( UseBlendGrids && name != TimeControlledOverlay )
+				foreach ( var axis in playable.Select( _sequences.Get ).Where( s => !s.Delta && HasGrid( s ) ).SelectMany( s => s.BlendAxes ) )
+					Parameter( axis );
 			var companions = playable.ToDictionary( x => x, x => _sequences.Get( x ).AdditiveLayers.Select( _sequences.Get )
 				.Where( a => a is { Delta: true } && (HasGrid( a ) || HasClip( a.Name )) ).ToArray() );
 			foreach ( var axis in companions.Values.SelectMany( x => x ).Where( HasGrid ).SelectMany( x => x.BlendAxes ) )
@@ -708,7 +711,10 @@ public sealed class AnimationPlayer : IDisposable
 				if ( overlay.Companions[clip].Length > 0 && _model.AnimationClips().ContainsKey( unlayered ) )
 					clip = unlayered;
 				if ( overlay.Cycle is not null ) return builder.TimeControlledClip( ResolveClip( clip ), overlay.Cycle, new() { SampleRootMotion = false } );
-				return builder.SpeedScale( builder.Clip( ResolveClip( clip ), new() { Looping = true, SampleRootMotion = false } ), overlay.Rates[SlotOf( overlay.Keys[i] )] );
+				var sequence = _sequences.Get( ClipOf( overlay.Keys[i] ) );
+				var pose = UseBlendGrids && !sequence.Delta && HasGrid( sequence ) ? Grid( sequence, clip == unlayered )
+					: builder.Clip( ResolveClip( clip ), new() { Looping = true, SampleRootMotion = false } );
+				return builder.SpeedScale( pose, overlay.Rates[SlotOf( overlay.Keys[i] )] );
 			}, ( from, to ) => from == 0 || to == 0 ? 0 : 0.15f );
 			layers.AddLayer( machine, new() { BlendMode = additive ? GraphBuilder.LayerBlendMode.Additive : GraphBuilder.LayerBlendMode.Overlay, Synchronized = overlay.Synchronized, IgnoreEvents = true, Weight = overlay.Weight, BoneMask = OverlayMask( builder, overlay.Keys, overlay.Id ) } );
 

@@ -16,7 +16,7 @@ public sealed class MountedModel : Component
 	[Property] public string FallbackModelPath { get; set; }
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Property] public ModelCollider Collider { get; set; }
-	bool _unavailable;
+	string _loadError;
 	BoxCollider _bounds;
 
 	internal SourceGameMount SourceMount => Sandbox.Mounting.Directory.Get( MountName ) as SourceGameMount;
@@ -58,7 +58,7 @@ public sealed class MountedModel : Component
 	{
 		ModelPath = requested;
 		if ( !Renderer.IsValid() || string.IsNullOrEmpty( requested ) ) return;
-		_unavailable = false;
+		_loadError = null;
 		if ( !keepVisible ) Renderer.Enabled = false;
 		try
 		{
@@ -66,14 +66,14 @@ public sealed class MountedModel : Component
 			if ( !IsValid || requested != ModelPath ) return;
 			if ( mount?.IsMounted != true )
 			{
-				_unavailable = true;
+				_loadError = $"{MountName} content required";
 				return;
 			}
 			var model = await ModelLoader.LoadAsync( ResourcePath );
 			if ( !IsValid || !Renderer.IsValid() || requested != ModelPath ) return;
 			if ( !model.IsValid() || model.IsError )
 			{
-				_unavailable = true;
+				_loadError = $"Could not load {ResolvedModelPath}";
 				return;
 			}
 			Renderer.Model = model;
@@ -82,6 +82,7 @@ public sealed class MountedModel : Component
 			foreach ( var (part, choice) in SourceMount?.GetWeaponData( ResolvedModelPath )?.FirstOrDefault( x => x.BodyGroups.Count > 0 )?.BodyGroups ?? [] )
 				if ( model.Parts.Get( part ) is not null ) Renderer.SetBodyGroup( part, choice );
 			var weapon = GetComponentInParent<BaseCombatWeapon>();
+			if ( weapon is BulletWeapon gun ) gun.ApplySilencerBodyGroup( Renderer, gun.Silenced );
 			if ( weapon is Weapon pickup && pickup.DroppedGameObject == GameObject && Sandbox.Animation.Graph.Load( $"{model.ResourcePath}/{PickupPoseLoader.FileName}" ) is { } pose )
 			{
 				Renderer.Animation.Graph = pose;
@@ -96,7 +97,7 @@ public sealed class MountedModel : Component
 		catch ( Exception e )
 		{
 			if ( !IsValid || requested != ModelPath ) return;
-			_unavailable = true;
+			_loadError = $"Could not load {ResolvedModelPath}";
 			Log.Trace( $"Couldn't load {MountName} model '{ModelPath}': {e.Message}" );
 		}
 	}
@@ -137,7 +138,7 @@ public sealed class MountedModel : Component
 	{
 		// Pickups and dropped weapons switch their collider off while loading or held.
 		if ( _bounds.IsValid() ) _bounds.Enabled = Collider.IsValid() && Collider.Enabled;
-		if ( _unavailable )
-			DebugOverlay.Text( WorldPosition + Vector3.Up * 32, $"{MountName} content required", color: Color.White );
+		if ( _loadError is not null )
+			DebugOverlay.Text( WorldPosition + Vector3.Up * 32, _loadError, color: Color.White );
 	}
 }

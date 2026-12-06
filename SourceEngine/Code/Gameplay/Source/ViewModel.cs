@@ -160,6 +160,7 @@ public class ViewModel : BaseWeaponModel
 		_configuredModel = model;
 		if ( WeaponBodyGroup is { } group ) Renderer.SetBodyGroup( "weapons", group );
 		_weapon = GetComponentInParent<BaseCombatWeapon>();
+		if ( _weapon is BulletWeapon gun ) gun.ApplySilencerBodyGroup( Renderer, gun.Silenced );
 		_attachmentsResolved = false;
 		// Flashes, tracers and shells are rebuilt from HL2's code; see WeaponEffects.
 		MuzzleEffect = null;
