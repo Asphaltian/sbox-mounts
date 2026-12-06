@@ -114,12 +114,9 @@ partial class MapBuilder
 			{
 				var material = GetMaterial( bsp, texIndex, page, blend, surfaceType );
 				materialBatch = new MaterialBatch( material, aggregate && blend == BlendMode.Opaque && !isLiquid && !material.Flags.IsTranslucent );
-				if ( !aggregate && texture.Name is ['+', _, ..] )
-				{
-					var alternate = (char.IsAsciiDigit( texture.Name[1] ) ? "+A" : "+0") + texture.Name[2..];
-					var index = Array.FindIndex( bsp.Textures, x => string.Equals( x.Name, alternate, StringComparison.OrdinalIgnoreCase ) );
-					if ( index >= 0 ) materialBatch.Alternate = GetMaterial( bsp, index, page, blend, surfaceType );
-				}
+				var alternate = _alternateTextures[texIndex];
+				if ( !aggregate && alternate >= 0 )
+					materialBatch.Alternate = GetMaterial( bsp, alternate, page, blend, surfaceType );
 				materials.Add( key, materialBatch );
 			}
 
