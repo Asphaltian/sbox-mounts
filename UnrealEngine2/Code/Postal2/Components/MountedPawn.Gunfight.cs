@@ -142,6 +142,9 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 	public override Relationship GetRelationship( GameObject other )
 	{
 		if ( other.IsValid() && other == opponent ) return new( Disposition.Hostile );
+		if ( RaptorRoarTime > 0 && other.IsValid() && other != GameObject && other != Hero
+			&& (other.GetComponent<BaseNpc>() is { Health: > 0 } || other.GetComponent<PlayerController>().IsValid())
+			&& !SameGang( other.GetComponent<MountedPawn>() ) ) return new( Disposition.Hostile );
 		if ( Zombie && CanHunt( other ) ) return new( Disposition.Hostile );
 		if ( PlayerIsEnemy && SafeDistance > 0 && !Stationary && other.IsValid() && other.GetComponent<PlayerController>().IsValid() )
 		{

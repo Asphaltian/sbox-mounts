@@ -541,6 +541,28 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				var steps = visual.GameObject.AddComponent<RaptorFootsteps>();
 				steps.Walk = data.WalkSteps;
 				steps.Run = data.RunSteps;
+				steps.Roar = data.RoarSounds;
+			}
+			if ( data.Controller == "PLPawns/RaptorController" && !data.IgnoresSenses && Clip.Load( $"{path}/raptor_roar.anim" ) is { } roar )
+			{
+				npc.RaptorJump = new( data.JumpSpeed, data.JumpSounds, data.LandingSounds,
+					data.JumpLandingEffect is { } effect ? GameObject.GetPrefab( $"mount://{Host.Ident}/{effect}" ) : null );
+				npc.RaptorRoarTime = roar.Duration / MountedPawn.RaptorGestureSpeed;
+				if ( Clip.Load( $"{path}/raptor_pounce.anim" ) is { } pounce )
+				{
+					var hit = Base.AnimationNotify.TimeOf( pounce, "Notify_RaptorPounce" );
+					npc.RaptorPounce = new( data.RaptorPounceDamage, hit / MountedPawn.RaptorPounceSpeed, pounce.Duration / MountedPawn.RaptorPounceSpeed );
+					npc.PounceSounds = data.BitingSounds;
+				}
+				if ( Clip.Load( $"{path}/raptor_bite.anim" ) is { } biteClip )
+				{
+					var hit = Base.AnimationNotify.TimeOf( biteClip, "Notify_RaptorBite" );
+					npc.RaptorBite = new( data.RaptorBiteDamage, hit / MountedPawn.RaptorGestureSpeed, biteClip.Duration / MountedPawn.RaptorGestureSpeed );
+					npc.RaptorBiteSounds = data.RaptorBiteSounds;
+				}
+				var senses = root.GetOrAddComponent<SensesLayer>();
+				senses.SightRange = 512 * Units.InchesPerUnit;
+				senses.FieldOfView = 360;
 			}
 			npc.BurnDamageScale = data.BurnDamageScale;
 			npc.FireScale = data.CowBoss ? 0 : data.FireScale;

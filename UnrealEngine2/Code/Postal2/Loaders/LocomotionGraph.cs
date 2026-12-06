@@ -242,12 +242,24 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 				states.AddTransition( mark, bury, states.Completed( mark ), blend );
 				states.AddTransition( bury, normal, finished, blend );
 			}
+			List<(GraphBuilder.StateMachineBuilder.State Pose, GraphBuilder.Node Trigger)> raptorActions = null;
 			foreach ( var (gesture, trigger) in gestureTriggers )
 			{
 				bool kick = gesture == "body_kick";
 				var gestureClip = kick ? FindBodyKick( Host, path, coreAnimation, extraAnimation, linkedAnimations ) : FindClip( gesture );
 				if ( gestureClip is null ) continue;
-				var gesturePose = states.AddState( builder.Clip( gestureClip, new() { SampleRootMotion = false, Looping = false, Speed = kick ? BodyKickSpeed : SwipeSpeed( gesture, fastSwipe ) } ) );
+				var gesturePose = states.AddState( builder.Clip( gestureClip, new() { SampleRootMotion = false, Looping = false, Speed = kick ? BodyKickSpeed : gesture is "raptor_roar" or "raptor_bite" ? MountedPawn.RaptorGestureSpeed : gesture == "raptor_pounce" ? MountedPawn.RaptorPounceSpeed : SwipeSpeed( gesture, fastSwipe ) } ) );
+				if ( gesture is "raptor_roar" or "raptor_jump" or "raptor_pounce" or "raptor_bite" )
+				{
+					raptorActions ??= [];
+					var blend = new GraphBuilder.TransitionSettings { Duration = 0.2f };
+					foreach ( var action in raptorActions )
+					{
+						states.AddTransition( action.Pose, gesturePose, trigger, blend );
+						states.AddTransition( gesturePose, action.Pose, action.Trigger, blend );
+					}
+					raptorActions.Add( (gesturePose, trigger) );
+				}
 				states.AddTransition( normal, gesturePose, trigger, new GraphBuilder.TransitionSettings { Duration = kick ? 0.15f : gesture == "s_flames" ? 0.3f : 0.2f } );
 				var end = gesture == "s_block" ? builder.Not( trigger ) : IsReply( gesture ) ? builder.Or( gestureEnd, talkEnd ) : gestureEnd;
 				states.AddTransition( gesturePose, normal, end, new GraphBuilder.TransitionSettings { Duration = 0.1f } );

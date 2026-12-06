@@ -612,6 +612,7 @@ public sealed partial class MountedPawn
 	{
 		var damage = new DamageInfo( BiteDamage, GameObject, GameObject ) { Position = point };
 		damage.Tags.Add( "slash" );
+		damage.Tags.Add( "animal_attack" );
 		target.OnDamage( damage );
 	}
 

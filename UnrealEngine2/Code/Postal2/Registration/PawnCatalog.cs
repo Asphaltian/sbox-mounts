@@ -44,14 +44,16 @@ internal sealed partial class PawnCatalog
 		public string[] HitPoses;
 		public float HitStrength = 1;
 		public string Surface = "flesh", Controller;
-		public string[] WalkSteps, RunSteps, DeathSounds, IdleSounds, CowerSounds;
+		public string JumpLandingEffect;
+		public string[] JumpSounds, LandingSounds, RoarSounds, WalkSteps, RunSteps, DeathSounds, IdleSounds, CowerSounds;
 		public Vector2 IdleInterval;
 		public float FireScale = 1, BurnDamageScale = 1, ShockScale = 1;
 		public string Dialog, Gang, HateGangTag, MeanBark, Whimper, MouthBone, DroppingModel;
-		public int BiteDamage;
+		public int BiteDamage, RaptorPounceDamage, RaptorBiteDamage;
+		public string[] RaptorBiteSounds;
 		public float PounceRate, CatchChance;
 		public bool NoExtendedAnims, CannotTrain, IgnoresSenses, IgnoresHearing, Feline;
-		public float GroundSpeedMax, PounceSpeed;
+		public float JumpSpeed, GroundSpeedMax, PounceSpeed;
 		public string Hiss, Sniff, Purr, CatPickupSound;
 		public string[] Meows;
 		public float Stomach, Beg;
@@ -262,6 +264,7 @@ internal sealed partial class PawnCatalog
 			if ( data.Controller is not null && entries.ContainsKey( data.Controller ) )
 			{
 				var controller = Resolve( data.Controller );
+				if ( data.Controller == "PLPawns/RaptorController" ) data = data with { RaptorPounceDamage = controller.BiteDamage, RaptorBiteDamage = controller.RaptorBiteDamage };
 				if ( data.PounceRate > 0 && !data.Immune )
 					data = data with { BiteDamage = controller.BiteDamage, MouthBone = controller.MouthBone, DroppingModel = controller.DroppingModel, CatchChance = controller.CatchesProjectiles ? data.CatchChance : 0 };
 				data = data with { RunDamage = controller.RunDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, FrontChargeOnly = controller.FrontChargeOnly, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
@@ -278,6 +281,7 @@ internal sealed partial class PawnCatalog
 			if ( data.BystanderResponse && !data.NoExtendedAnims && !data.TellsOffPetitioners )
 				gestures = [.. gestures, "s_angry", "s_midfinger"];
 			if ( data.PersonController && !data.NoExtendedAnims ) gestures = [.. gestures, "s_applause", "s_pant", "body_kick", .. LaughGestures];
+			if ( data.Controller == "PLPawns/RaptorController" ) gestures = [.. gestures, "raptor_roar", "raptor_pounce", "raptor_jump", "raptor_bite"];
 			if ( data.Zombie ) gestures = [.. gestures, .. ZombieAttacks];
 			if ( data.RunsScaredWhenHit ) gestures = [.. gestures, "backkick"];
 			if ( data.RearsWhenHit ) gestures = data.NoRearUp ? [.. gestures, "idle", "buck", "gore"] : [.. gestures, "idle", "stand", "buck", "gore"];
@@ -293,6 +297,7 @@ internal sealed partial class PawnCatalog
 				: data.ScaredRunRate > 0 ? ["run_scared"] : null;
 			context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
 				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, farGun is not null || data.CanCarryFirearms, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
+			if ( data.JumpLandingEffect is not null ) data = data with { JumpLandingEffect = weapons.RegisterSpriteEffect( context, data.JumpLandingEffect ) };
 			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, headSkins ?? [data.HeadSkin],
 				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
 			prefab.Tags.Add( "npc" );
@@ -354,7 +359,7 @@ internal sealed partial class PawnCatalog
 				case "PLPawns/LawmenBase": data.Cop = false; data.Dialog = "PLPawns/DialogMaleLawmen"; break;
 				case "People/DogPawn": data.Falling = "run"; data.KarmaRig = "P2Dog"; data.HitPoses = ["stand"]; data.IdleChance = 0.5f; data.TrotRate = 4; data.ScaredRunRate = 2.5f; data.PounceRate = 2; break;
 				case "People/AWCatPawn": data.WeekendCat = true; data.Sniff = null; break; // PlayInvestigate only plays the animation.
-				case "People/CatPawn": data.Feline = true; data.KarmaRig = "P2Cat"; data.IdleChance = 1; data.Death = "death"; data.TrotRate = 4; break;
+				case "People/CatPawn": data.Falling = "fall"; data.Feline = true; data.KarmaRig = "P2Cat"; data.IdleChance = 1; data.Death = "death"; data.TrotRate = 4; break;
 				case "PLPawns/MutantDogPawn": data.WalkRate = 0.7f; data.TrotRate = 1.4f; data.RunRate = 1.5f; data.ScaredRunRate = 1.75f; data.PounceRate = 1.5f; break;
 				case "PLPawns/LabMonkey": data.Death = "death1"; break;
 				case "Postal2Game/P2MoCapPawn":
@@ -498,6 +503,8 @@ internal sealed partial class PawnCatalog
 					case "turdmesh": data.DroppingModel = ReadModel(); break;
 					case "MouthBone": data.MouthBone = reader.ReadObjectName(); break;
 					case "CatchProjFreq": data.CatchChance = reader.ReadSingle(); break;
+					case "BiteDamage" when tag.Type == 2: data.RaptorBiteDamage = reader.ReadInt32(); break;
+					case "BiteSounds" when tag.Type == 9: data.RaptorBiteSounds = reader.ReadArray( 1, ReadSound ); break;
 					case "PounceDamage" when tag.Type == 2: data.BiteDamage = reader.ReadInt32(); break;
 					case "WhimperSound": data.Whimper = ReadSound(); break;
 					case "MeanBark": data.MeanBark = ReadSound(); break;
@@ -575,6 +582,11 @@ internal sealed partial class PawnCatalog
 						data.IdleSounds = reader.ReadArray( 1, () => mount.AssetUri( package, "sounds", reader.ReadText( tag.End - stream.Position ).Replace( '.', '/' ), "vsnd" ) ); break;
 					case "IdleSounds" when tag.Type == 9: data.IdleSounds = reader.ReadArray( 1, ReadSound ); break;
 					case "DeathSounds" when tag.Type == 9: data.DeathSounds = reader.ReadArray( 1, ReadSound ); break;
+					case "PounceSounds" when tag.Type == 9: data.BitingSounds = reader.ReadArray( 1, ReadSound ); break;
+					case "JumpSounds" when tag.Type == 9: data.JumpSounds = reader.ReadArray( 1, ReadSound ); break;
+					case "JumpLandingFX": data.JumpLandingEffect = ReadObject(); break;
+					case "JumpLanding" when tag.Type == 9: data.LandingSounds = reader.ReadArray( 1, ReadSound ); break;
+					case "RoarSounds" when tag.Type == 9: data.RoarSounds = reader.ReadArray( 1, ReadSound ); break;
 					case "WalkSteps" when tag.Type == 9: data.WalkSteps = reader.ReadArray( 1, ReadSound ); break;
 					case "RunSteps" when tag.Type == 9: data.RunSteps = reader.ReadArray( 1, ReadSound ); break;
 					case "ControllerClass": data.Controller = ReadObject(); break;
@@ -673,6 +685,7 @@ internal sealed partial class PawnCatalog
 					case "Skins": data.Skins = reader.ReadArray( 1, ReadMaterial ); break;
 					case "DrawScale": data.Scale = reader.ReadSingle(); break;
 					case "AccelRate": data.Acceleration = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "JumpZ": data.JumpSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "GroundSpeed": data.Speed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "PounceSpeed": data.PounceSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "GroundSpeedMax": data.GroundSpeedMax = reader.ReadSingle() * Units.InchesPerUnit; break;

@@ -280,6 +280,10 @@ internal sealed partial class WeaponCatalog
 		}
 	}
 
+	WeaponAssets assets;
+
+	internal string RegisterSpriteEffect( MountContext context, string effect ) => assets.RegisterSpriteEffect( context, effect );
+
 	public void Register( MountContext context, BaseFileSystem files )
 	{
 		ReadDefaults( files );
@@ -301,6 +305,7 @@ internal sealed partial class WeaponCatalog
 			context.Add( ResourceType.PrefabFile, "entities/items/cat.prefab", pickup );
 		}
 
+		assets = new( this, files );
 		foreach ( var (key, entry) in classes )
 		{
 			if ( !entry.DefaultsLoaded || !DerivesFrom( key, "Postal2Game/P2PowerupPickup" ) || Inherited( key, e => e.Edible ) != true ) continue;
@@ -323,7 +328,6 @@ internal sealed partial class WeaponCatalog
 		if ( classes.ContainsKey( "AWInventory/AWGrenadeWeapon" ) ) weapons.Add( "AWInventory/AWGrenadeWeapon" );
 		var registeredAmmo = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
 		if ( classes.ContainsKey( "PLInventory/PLHandsWeapon" ) ) weapons.Add( "PLInventory/PLHandsWeapon" );
-		var assets = new WeaponAssets( this, files );
 		foreach ( var key in new[] { "BasePeople/VomitProjectile", "PLFX/PLVomitProjectile", "Postal2Holidays/SkeletonProjectileZombie" } )
 		{
 			if ( !classes.ContainsKey( key ) ) continue;

@@ -1097,10 +1097,9 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 		if ( attacker == GameObject || victim == attacker || !attacker.IsValid() || (calm > 0 && lastThreat == attacker) ) return;
 		var actor = attacker.GetComponent<BaseNpc>();
 		if ( !actor.IsValid() && !attacker.GetComponent<PlayerController>().IsValid() ) return;
-		if ( DogAttackRange > 0 && actor is MountedPawn { BiteDamage: > 0 } dog && hit.DamageInfo.Tags.Has( "slash" )
-			&& dog.ActiveSchedule is DogAttackSchedule attack && attack.Target == victim )
+		if ( DogAttackRange > 0 && actor is MountedPawn animal && hit.DamageInfo.Tags.Has( "animal_attack" ) )
 		{
-			WitnessAnimalAttack( dog, victim );
+			WitnessAnimalAttack( animal, victim );
 			return;
 		}
 		if ( WitnessRange <= 0 || WorldPosition.DistanceSquared( victim.WorldPosition ) > WitnessRange * WitnessRange ) return;
