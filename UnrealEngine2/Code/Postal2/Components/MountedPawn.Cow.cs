@@ -120,16 +120,45 @@ public sealed partial class MountedPawn
 
 		var direction = (actor.WorldPosition - WorldPosition).WithZ( 0 ).Normal;
 		if ( Vector3.Dot( WorldRotation.Forward, direction ) <= 0.8f
-			&& (npc?.GetComponent<NavMeshAgent>()?.Radius ?? 0) <= 50 * Units.InchesPerUnit ) return true;
-
-		var impulse = GetVelocity( GameObject ).WithZ( 0 ) * (contact.Mass * 0.01f);
-		impulse.z = impulse.Length * Game.Random.Float( 0.5f, 0.8f );
-		float amount = npc.IsValid() && npc is not MountedPawn { Animal: true } && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : contact.RunDamage;
-		ApplyAnimalImpact( actor, target, WorldPosition, point, impulse, amount );
+			&& (npc?.GetComponent<NavMeshAgent>()?.Radius ?? 0) <= 50 * Units.InchesPerUnit )
+		{
+			if ( npc is not MountedPawn { Animal: true } animal ) return true;
+			animal.StartledByCow( this );
+		}
+		else
+		{
+			var impulse = GetVelocity( GameObject ).WithZ( 0 ) * (contact.Mass * 0.01f);
+			impulse.z = impulse.Length * Game.Random.Float( 0.5f, 0.8f );
+			float amount = npc.IsValid() && npc is not MountedPawn { Animal: true } && npc is not MountedPawn { ResistsCharge: true } ? npc.Health : contact.RunDamage;
+			ApplyAnimalImpact( actor, target, WorldPosition, point, impulse, amount );
+		}
 		Movement.Stop();
 		scaredCowRuns = 1;
 		EndCurrentSchedule();
 		return true;
+	}
+
+	void StartledByCow( MountedPawn cow )
+	{
+		if ( Stationary || PanickingOnFire || ActiveSchedule?.Priority >= SchedulePriorities.Survival ) return;
+		if ( Cat.IsValid() )
+		{
+			danger = cow.GameObject;
+			EndCurrentSchedule();
+		}
+		else if ( BiteDamage > 0 )
+		{
+			if ( ActiveSchedule is WatchPersonSchedule { Alerted: true, Staring: false } ) return;
+			EndCurrentSchedule();
+			if ( HatesGang( cow.GameObject ) ) quarry = cow.GameObject;
+			else observation = WatchPerson( cow.GameObject, alerted: true );
+		}
+		else if ( CowCalmDownChance >= 0 ) ScareCow();
+		else if ( Rearing is not null )
+		{
+			EndCurrentSchedule();
+			observation = PrepareRearUp( null, Game.Random.Float() <= 0.5f ? Rearing.Gesture : "idle" );
+		}
 	}
 
 	void StrikeBehind()
