@@ -6,10 +6,13 @@ namespace UnrealEngine2.Postal2.Weapons;
 
 internal sealed class FirearmData
 {
+	public Weapon.SightThreat Threat;
+	public bool BumpStartsFight, CanBlockMelee;
 	public string ViewModel, PickupModel, FireSound, LeverSound, ActionSample, ActionNotify, Icon, Title;
 	public EquipSounds EquipSounds;
 	public string[] Skins, PickupSkins;
 	public string Ammo;
+	public string FetchAnimalClass;
 	public bool CanDrop = true, CanDropMultiplayer = true;
 	public bool DualWield;
 	public bool UsesDualFireClip;

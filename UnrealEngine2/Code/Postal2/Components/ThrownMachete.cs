@@ -16,7 +16,8 @@ public sealed class ThrownMachete : Component
 	[Property] public GameObject SmokeEffect { get; set; }
 	[Property] public SoundFile WallSound { get; set; }
 
-	GameObject thrower, pickup, lastPawn;
+	[Property] public Vector2 AlertSize { get; set; }
+	GameObject thrower, pickup, lastPawn, alert;
 	internal Machete Weapon { get; set; }
 	PlayerController player;
 	Vector3 velocity, acceleration;
@@ -32,6 +33,7 @@ public sealed class ThrownMachete : Component
 		float forwardSpeed = player.IsValid() ? System.MathF.Max( 0, Vector3.Dot( player.Velocity, direction ) ) : 0;
 		velocity = direction * (Flight.Speed + 0.4f * forwardSpeed);
 		WorldRotation = Rotation.LookAt( -velocity );
+		alert = ProjectileAlert.Attach( GameObject, thrower, AlertSize );
 	}
 
 	protected override void OnFixedUpdate()
@@ -75,12 +77,18 @@ public sealed class ThrownMachete : Component
 		if ( hit.Hit )
 		{
 			var pawn = (Component)hit.GameObject.GetComponentInParent<BaseNpc>() ?? hit.GameObject.GetComponentInParent<PlayerController>();
-			bool damageable = hit.GameObject.GetComponentInParent<IDamageable>() is not null;
-			if ( pawn.IsValid() ) lastPawn = pawn.GameObject;
+			if ( pawn is Npcs.MountedPawn dog && dog.TryCatchProjectile( GetComponent<ModelRenderer>(), pickup ) )
+			{
+				if ( Weapon.IsValid() ) Weapon.Inventory?.Remove( Weapon );
+				GameObject.Destroy();
+				return;
+			}
+			bool blocked = pawn is Npcs.MountedPawn defender && defender.BlocksMeleeFrom( WorldPosition );
+			bool damageable = !blocked && hit.GameObject.GetComponentInParent<IDamageable>() is not null;
+			lastPawn = pawn?.GameObject;
 			if ( damageable )
 				BaseCombatWeapon.ShootBullet( hit, Networking.IsActive ? Impact.MultiplayerDamage : Impact.Damage, Impact.Momentum, thrower, GameObject, ["melee", "slash"], hitboxTags: false );
-			if ( pawn is not null ) return;
-			lastPawn = null;
+			if ( pawn is not null && !blocked ) return;
 			if ( !damageable && ++bounces >= Flight.BounceLimit )
 			{
 				PlayWallImpact( hit.HitPosition, hit.Normal, true, true );
@@ -106,6 +114,7 @@ public sealed class ThrownMachete : Component
 			WorldRotation = Rotation.LookAt( -velocity );
 		}
 		WorldRotation = Rotation.FromYaw( Flight.Spin * dt ) * WorldRotation;
+		if ( alert.IsValid() ) alert.WorldRotation = Rotation.Identity;
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

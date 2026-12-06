@@ -20,7 +20,11 @@ internal sealed class InventoryPrefab( string title, string mesh, string[] skins
 	public string Icon { get; init; }
 	public int? MultiplayerPickupAmmo { get; init; }
 	public bool MagazineOnlyPickup { get; init; }
+	public Weapon.SightThreat Threat { get; init; }
+	public bool CanBlockMelee { get; init; }
+	public bool BumpStartsFight { get; init; }
 	public int Slot { get; init; }
+	public string FetchAnimalClass { get; init; }
 	public bool CanDrop { get; init; } = true;
 	public bool CanDropMultiplayer { get; init; } = true;
 	public CatSilencer Silencer { get; init; }
@@ -37,8 +41,13 @@ internal sealed class InventoryPrefab( string title, string mesh, string[] skins
 			var root = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
 			var weapon = Setup?.Create( root, Host.Ident ) ?? root.AddComponent<InventoryWeapon>();
 			if ( weapon is CatWeapon catWeapon ) Silencer?.Apply( catWeapon, Host.Ident );
+			if ( weapon is Firearm firearm ) firearm.GunshotRange = Host.GunshotRange;
+			weapon.Threat = Threat;
+			weapon.CanBlockMelee = CanBlockMelee;
+			weapon.BumpStartsFight = BumpStartsFight;
 			weapon.MultiplayerPickupAmmo = MultiplayerPickupAmmo;
 			weapon.MagazineOnlyPickup = MagazineOnlyPickup;
+			weapon.FetchAnimalClass = FetchAnimalClass;
 			weapon.CanDrop = CanDrop;
 			weapon.CanDropMultiplayer = CanDropMultiplayer;
 			weapon.DisplayName = title;

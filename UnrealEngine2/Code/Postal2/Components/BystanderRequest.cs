@@ -11,6 +11,13 @@ public abstract partial class BystanderRequest : RequestGesture
 
 	[Property] public SpeechLine[] Replies { get; set; }
 
+	private protected float PetitionReply( PetitionAnswer answer, BaseNpc listener )
+	{
+		if ( listener is Npcs.MountedPawn pawn ) return pawn.AnswerPetition( answer );
+		PlayReply( (int)answer, listener );
+		return Replies[(int)answer].Duration;
+	}
+
 	[Rpc.Broadcast( NetFlags.HostOnly )]
 	protected void PlayReply( int reply, BaseNpc npc )
 	{
@@ -22,10 +29,7 @@ public abstract partial class BystanderRequest : RequestGesture
 			return;
 		}
 
-		var voice = npc.Renderer.SpeakSound( file, mouth: npc.GameObject );
-		if ( !voice.IsValid() ) return;
-		voice.Position = npc.EyePosition;
-		voice.LocalTransform = new Transform( npc.WorldTransform.PointToLocal( voice.Position ) );
+		PawnVoice.Speak( npc, file );
 	}
 
 	protected BaseNpc FindListener( Vector3 forward )
@@ -46,12 +50,17 @@ public abstract partial class BystanderRequest : RequestGesture
 				closest = distance;
 			}
 		}
-		return listener;
+		if ( listener is Npcs.MountedPawn pawn )
+			return pawn.HearDonationRequest( Attacker ) ? listener : null;
+		return CanAnswer( listener ) ? listener : null;
 	}
+
+	static bool CanAnswer( BaseNpc npc ) => npc.IsValid() && npc.Health > 0
+		&& (npc is not Npcs.MountedPawn pawn || pawn.CanConverse);
 
 	protected bool PaysAttention( BaseNpc npc, Ray ray )
 	{
-		if ( !npc.IsValid() || npc.Health <= 0 || npc.GameObject == Attacker ) return false;
+		if ( !CanAnswer( npc ) || npc.GameObject == Attacker ) return false;
 		var delta = npc.EyePosition - ray.Position;
 		return delta.Length <= 600 * Units.InchesPerUnit && delta.Normal.Dot( ray.Forward ) > 0.5f && CanSee( npc, ray.Position );
 	}

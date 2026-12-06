@@ -88,11 +88,16 @@ internal sealed class FirearmPrefab( string id, FirearmData data, string hold, i
 			}
 			else weapon = root.AddComponent<Firearm>();
 			weapon.CanDrop = data.CanDrop;
+			weapon.FetchAnimalClass = data.FetchAnimalClass;
 			weapon.CanDropMultiplayer = data.CanDropMultiplayer;
 			weapon.PickupRenderer = renderer;
 			data.EquipSounds.Apply( weapon, Host.Ident );
 			weapon.FireOffset = data.FireOffset.WithY( -data.FireOffset.y ) * Units.InchesPerUnit;
 			weapon.ViewOffset = data.ViewOffset;
+			weapon.GunshotRange = Host.GunshotRange;
+			weapon.Threat = data.Threat;
+			weapon.CanBlockMelee = data.CanBlockMelee;
+			weapon.BumpStartsFight = data.BumpStartsFight;
 			weapon.DisplayName = data.Title;
 			weapon.ShootSpeedVariation = data.ShootSpeedVariation / data.ShootSpeed;
 			weapon.ViewModelPrefab = view;

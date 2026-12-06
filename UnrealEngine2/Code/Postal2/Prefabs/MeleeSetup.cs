@@ -9,6 +9,10 @@ internal sealed record MeleeSetup( string Mesh, AttackAnimations Attacks, float 
  : WeaponSetup
 {
 	public (string Smoke, string Dirt, string Sparks, bool SoundAtContact, bool StaticOnly, bool StaticDirt)? WallImpact { get; init; }
+	public MeleeWeapon.SwingAlert PrimaryAlert { get; init; }
+	public MeleeWeapon.SwingAlert SecondaryAlert { get; init; }
+	public bool IsBaton { get; init; }
+	public string PawnFiringMode { get; init; }
 	public float TraceAccuracy { get; init; }
 	public Vector3 ThrowOffset { get; init; }
 	public bool Machete { get; init; }
@@ -26,6 +30,7 @@ internal sealed record MeleeSetup( string Mesh, AttackAnimations Attacks, float 
 	public string SwingSound { get; init; }
 	public string AlternateSwingSound { get; init; }
 	public float KickFov { get; init; }
+	public float MissedKickRange { get; init; }
 	public FistSetup Fists { get; init; }
 	public override MeleeWeapon Create( GameObject root, string mount )
 	{
@@ -35,6 +40,7 @@ internal sealed record MeleeSetup( string Mesh, AttackAnimations Attacks, float 
 			var kick = root.AddComponent<Kick>();
 			kick.Momentum = momentum * Units.InchesPerUnit;
 			kick.DisplayFov = KickFov;
+			kick.MissRange = MissedKickRange;
 			weapon = kick;
 		}
 		else if ( Blood is not null )
@@ -110,6 +116,10 @@ internal sealed record MeleeSetup( string Mesh, AttackAnimations Attacks, float 
 		weapon.SpeedVariation = Attacks.ShootSpeedVariation / Attacks.ShootSpeed;
 		// The direct trace spans the diameter of the original melee search sphere.
 		weapon.PlayerRange = PlayerReach * 2 * Units.InchesPerUnit;
+		weapon.PrimaryAlert = PrimaryAlert;
+		weapon.SecondaryAlert = SecondaryAlert;
+		weapon.IsBaton = IsBaton;
+		weapon.PawnFiringMode = PawnFiringMode;
 		weapon.NpcRange = NpcReach * 2 * Units.InchesPerUnit;
 		weapon.Npc = weapon.Npc with { MaxRange = weapon.NpcRange };
 		weapon.TraceDeviation = 500 * TraceAccuracy * Units.InchesPerUnit;

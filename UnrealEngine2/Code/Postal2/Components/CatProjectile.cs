@@ -9,16 +9,13 @@ public sealed class CatProjectile : Component, Component.ICollisionListener
 	[Property] public float Speed { get; set; }
 	[Property] public Vector3 Acceleration { get; set; }
 	[Property] public Material[] Skins { get; set; }
-	[Property] public DecalDefinition[] Splats { get; set; }
-	[Property] public Vector2 SplatScale { get; set; }
-	[Property] public float NetworkSplatScale { get; set; }
-	[Property] public float SplatLife { get; set; }
-	[Property] public float SplatDepth { get; set; }
+	[Property] public ProjectileSplat Splat { get; set; }
 	[Property] public GameObject ImpactEffect { get; set; }
 	[Property] public GameObject GrenadeExplosion { get; set; }
 	[RequireComponent] public Rigidbody Body { get; set; }
 	[Sync( SyncFlags.FromHost )] int Skin { get; set; }
 	[Property] public float Fuse { get; set; }
+	[Property] public float NoticeRange { get; set; }
 	[Property] public float Lifetime { get; set; }
 	[Property] public SoundPointComponent Voice { get; set; }
 	[Property] public float IntroDuration { get; set; }
@@ -93,6 +90,8 @@ public sealed class CatProjectile : Component, Component.ICollisionListener
 			var damage = new DamageInfo( 15, owner, GameObject ) { Origin = WorldPosition, Position = collision.Contact.Point, Impulse = Body.Mass * velocity };
 			damage.Tags.Add( "blunt" );
 			target.OnDamage( damage );
+			if ( target is Component victim && victim.IsValid() && (victim is Sandbox.Npcs.BaseNpc || victim.GetComponent<PlayerController>().IsValid()) )
+				Npcs.MountedPawn.NoticeCatImpact( victim.GameObject, owner, collision.Contact.Point, NoticeRange );
 		}
 		if ( !explosive ) PlayImpact( collision.Contact.Point, collision.Contact.Normal );
 		GameObject.Destroy();
@@ -103,7 +102,7 @@ public sealed class CatProjectile : Component, Component.ICollisionListener
 	{
 		if ( Application.IsDedicatedServer ) return;
 		ImpactEffect.Clone( position, Rotation.LookAt( normal ) );
-		PlaceSplat( position, normal );
+		Splat.Place( position, normal );
 	}
 
 	void Explode( bool pawn, bool wall )
@@ -118,19 +117,6 @@ public sealed class CatProjectile : Component, Component.ICollisionListener
 	{
 		if ( Application.IsDedicatedServer ) return;
 		Sound.Play( BounceSound, position );
-		PlaceSplat( position, normal );
-	}
-
-	void PlaceSplat( Vector3 position, Vector3 normal )
-	{
-		var mark = new GameObject( false, "Blood splat" ) { NetworkMode = NetworkMode.Never, WorldPosition = position, WorldRotation = Rotation.LookAt( -normal ) };
-		var decal = mark.AddComponent<Decal>();
-		decal.Decals = [.. Splats];
-		decal.Scale = Networking.IsActive ? NetworkSplatScale : Game.Random.Float( SplatScale.x, SplatScale.y );
-		decal.LifeTime = 2 + SplatLife * (Networking.IsActive ? 1 : 4);
-		decal.Depth = SplatDepth;
-		decal.Transient = true;
-		mark.AddComponent<TemporaryEffect>();
-		mark.Enabled = true;
+		Splat.Place( position, normal );
 	}
 }

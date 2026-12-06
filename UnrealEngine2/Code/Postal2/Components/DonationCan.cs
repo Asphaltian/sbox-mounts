@@ -13,7 +13,7 @@ public sealed class DonationCan : BystanderRequest
 	[Property] public SpeechLine[] Thanks { get; set; }
 	[Sync( SyncFlags.FromHost )] public int Collected { get; private set; }
 
-	enum Stage { Idle, Asked, Refused, Receiving, Received }
+	enum Stage { Idle, Asked, Refused, Receiving, Depositing, Received }
 	Stage stage;
 	BaseNpc listener;
 	PetitionListener respondent;
@@ -33,8 +33,7 @@ public sealed class DonationCan : BystanderRequest
 		if ( listener.IsValid() )
 		{
 			respondent = listener.GameObject.Components.GetOrCreate<PetitionListener>();
-			if ( respondent.Speaker.IsValid() && respondent.Speaker.IsActive ) return;
-			respondent.Speaker = this;
+			if ( !respondent.TryBegin( this ) ) return;
 			attempts = respondent.Requests;
 			stage = Stage.Asked;
 		}
@@ -64,17 +63,22 @@ public sealed class DonationCan : BystanderRequest
 		if ( next > 0 ) return;
 		if ( stage == Stage.Asked )
 		{
-			int reply = respondent.Answer( listener, Attacker );
-			PlayReply( reply, listener );
-			stage = reply == 0 ? Stage.Receiving : Stage.Refused;
-			next = reply == 0 ? Replies[reply].Duration * 0.5f + 1 : Replies[reply].Duration;
+			if ( respondent.Answer( listener, Attacker ) is not PetitionAnswer reply ) { Finish(); return; }
+			float duration = PetitionReply( reply, listener );
+			stage = reply == PetitionAnswer.Agree ? Stage.Receiving : Stage.Refused;
+			next = reply == PetitionAnswer.Agree ? duration * 0.5f : duration;
 		}
 		else if ( stage == Stage.Receiving )
+		{
+			respondent.CompleteExchange();
+			stage = Stage.Depositing;
+			next = 1;
+		}
+		else if ( stage == Stage.Depositing )
 		{
 			int amount = (int)Game.Random.Float( Amount.x, Amount.y );
 			Collected += amount;
 			donations++;
-			respondent.Requests = -1;
 			Deposit( amount );
 			stage = Stage.Received;
 			next = 1;

@@ -25,7 +25,7 @@ public sealed class PetitionClipboard : BystanderRequest
 		painter.Text( $"Signatures  {Signatures} / {Capacity}", painter.Bounds.Shrink( 32 * scale ) );
 	}
 
-	enum Stage { Idle, Asked, Accepted, Signing, Written, Complete }
+	enum Stage { Idle, Asked, Refused, Accepted, Signing, Written, Complete }
 	PetitionListener respondent;
 	Stage stage;
 	BaseNpc listener;
@@ -49,8 +49,7 @@ public sealed class PetitionClipboard : BystanderRequest
 		if ( listener.IsValid() )
 		{
 			respondent = listener.GameObject.Components.GetOrCreate<PetitionListener>();
-			if ( respondent.Speaker.IsValid() && respondent.Speaker.IsActive ) return;
-			respondent.Speaker = this;
+			if ( !respondent.TryBegin( this ) ) return;
 			attempts = respondent.Requests;
 		}
 		int line = Math.Clamp( attempts, 0, 2 ) * 2 + Game.Random.Int( 0, 1 );
@@ -80,13 +79,17 @@ public sealed class PetitionClipboard : BystanderRequest
 		switch ( stage )
 		{
 			case Stage.Asked:
-				int reply = respondent.Answer( listener, Attacker );
-				PlayReply( reply, listener );
-				if ( reply != 0 ) ResetConversation();
-				else stage = Stage.Accepted;
-				next = Replies[reply].Duration * (reply == 0 ? 0.5f : 1);
+				if ( respondent.Answer( listener, Attacker ) is not PetitionAnswer reply ) { ResetConversation(); return; }
+				float duration = PetitionReply( reply, listener );
+				stage = reply == PetitionAnswer.Agree ? Stage.Accepted : Stage.Refused;
+				next = duration * (reply == PetitionAnswer.Agree ? 0.5f : 1);
+				break;
+			case Stage.Refused:
+				ResetConversation();
 				break;
 			case Stage.Accepted:
+				// The bystander commits at handoff. The clipboard still waits for the writing cue.
+				if ( respondent.IsValid() ) respondent.CompleteExchange();
 				Sign();
 				stage = Stage.Signing;
 				next = WriteTime;
@@ -97,7 +100,6 @@ public sealed class PetitionClipboard : BystanderRequest
 				next = SignTime - WriteTime;
 				break;
 			case Stage.Written:
-				if ( respondent.IsValid() ) respondent.Requests = -1;
 				Signatures++;
 				PlayCue( true );
 				ResetConversation();

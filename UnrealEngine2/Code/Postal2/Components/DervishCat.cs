@@ -45,8 +45,10 @@ public sealed class DervishCat : Component, Component.ICollisionListener, Compon
 		var pawn = collision.Other.GameObject.GetComponentInParent<BaseNpc>();
 		if ( pawn.IsValid() && pawn.Health > 0 )
 		{
+			if ( pawn.GameObject.Tags.Has( "postal2_cat" ) ) return;
 			Spinning = Attached = true;
 			target = pawn;
+			if ( pawn is Npcs.MountedPawn person ) person.CatAttached( GameObject );
 			Body.Velocity = Vector3.Zero;
 			Body.MotionEnabled = false;
 			lastDamage = lastHealthLoss = 0;

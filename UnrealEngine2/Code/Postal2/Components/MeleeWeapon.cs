@@ -9,6 +9,12 @@ public class MeleeWeapon : Weapon
 	public record struct SwingAnimation( string Trigger, float Duration, float Contact, float Variation );
 	[Property] public SwingAnimation[] PrimarySwings { get; set; }
 	[Property] public SwingAnimation[] SecondarySwings { get; set; }
+	public record struct SwingAlert( float Windup, float Release );
+	[Property] public SwingAlert PrimaryAlert { get; set; }
+	[Property] public SwingAlert SecondaryAlert { get; set; }
+	internal bool CanBeBlocked => PrimaryAlert != default || SecondaryAlert != default;
+	[Property] public bool IsBaton { get; set; }
+	[Property] public string PawnFiringMode { get; set; }
 	[Property] public float TraceDeviation { get; set; }
 	[Property] public float PlayerRange { get; set; }
 	[Property] public float NpcRange { get; set; }
@@ -33,6 +39,8 @@ public class MeleeWeapon : Weapon
 	[Property] public SoundEvent AlternateSwingSound { get; set; }
 
 	TimeUntil? contact;
+	TimeUntil swingEnd;
+	internal override bool IsFiring => swingEnd > 0;
 	protected bool Alternate { get; private set; }
 
 	public override void PrimaryAttack() => Swing( false );
@@ -55,14 +63,17 @@ public class MeleeWeapon : Weapon
 
 	protected void StartSwing( string trigger, float duration, float hitTime, float extra, float tween = 0 )
 	{
-		SetNextFire( tween + duration / (1 + extra) );
+		float swingTime = tween + duration / (1 + extra);
+		SetNextFire( swingTime );
 		contact = tween + hitTime / (1 + extra);
-		PlaySwing( trigger, extra, Alternate );
+		PlaySwing( trigger, extra, Alternate, swingTime );
 	}
 
 	[Rpc.Broadcast( NetFlags.OwnerOnly )]
-	protected void PlaySwing( string trigger, float extra, bool secondary )
+	protected void PlaySwing( string trigger, float extra, bool secondary, float duration )
 	{
+		swingEnd = duration;
+		if ( Networking.IsHost ) AlertNearbyPawns( (secondary ? SecondaryAlert : PrimaryAlert).Release );
 		PostWeaponEvent( WeaponEvents.Attack );
 		if ( Application.IsDedicatedServer ) return;
 		if ( WeaponModel?.Renderer is { } renderer )
@@ -73,6 +84,31 @@ public class MeleeWeapon : Weapon
 		var sound = secondary ? AlternateSwingSound ?? AttackSound : AttackSound;
 		if ( sound is not null && GameObject.PlaySound( sound ) is { } handle && handle.IsValid() && Network.IsOwner )
 			handle.SpacialBlend = 0;
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	protected void AlertWindup( bool secondary ) => AlertNearbyPawns( (secondary ? SecondaryAlert : PrimaryAlert).Windup );
+
+	void AlertNearbyPawns( float radius )
+	{
+		if ( radius <= 0 || !IsHeld || !IsActive ) return;
+		var center = HolderCenter;
+		var forward = Attacker.WorldRotation.Forward;
+		var reach = NpcRange;
+		if ( Holder is PlayerController player )
+		{
+			forward = Rotation.FromYaw( player.EyeAngles.yaw ).Forward;
+			reach = PlayerRange;
+		}
+		else if ( Attacker.GetComponent<NavMeshAgent>() is { } agent )
+		{
+			center += Vector3.Up * (agent.Height * 0.5f);
+		}
+		center += forward * (reach * 0.5f);
+		var seen = new HashSet<Npcs.MountedPawn>();
+		foreach ( var obj in Scene.FindInPhysics( new Sphere( center, radius ) ) )
+			if ( obj.GetComponentInParent<Npcs.MountedPawn>() is { } npc && seen.Add( npc ) )
+				npc.NoticeSwing( Attacker, center );
 	}
 
 	protected override void OnUpdate()
@@ -86,7 +122,7 @@ public class MeleeWeapon : Weapon
 
 	protected virtual void Strike()
 	{
-		var ray = AimRay;
+		var ray = Holder is Npcs.MountedPawn pawn ? pawn.MeleeAim( ThrowOffset ) : AimRay;
 		float reach = Owner.IsValid() ? PlayerRange : NpcRange;
 		var direct = TraceWithDeviation( ray, reach, TraceDeviation );
 		var struck = new HashSet<Component>();
@@ -111,7 +147,10 @@ public class MeleeWeapon : Weapon
 			struck.Add( target );
 			Hit( side );
 		}
+		if ( !direct.Hit && struck.Count == 0 ) OnMiss();
 	}
+
+	protected virtual void OnMiss() { }
 
 	static Component ImpactTarget( GameObject obj ) => obj?.GetComponentInParent<IDamageable>() as Component ?? obj?.GetComponentInParent<Rigidbody>();
 
@@ -166,6 +205,7 @@ public class MeleeWeapon : Weapon
 	protected override void OnHolstered()
 	{
 		contact = null;
+		swingEnd = 0;
 		base.OnHolstered();
 	}
 }

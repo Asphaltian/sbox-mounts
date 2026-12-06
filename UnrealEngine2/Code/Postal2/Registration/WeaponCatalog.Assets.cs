@@ -17,6 +17,23 @@ internal sealed partial class WeaponCatalog
 		readonly HashSet<string> sprites = new( StringComparer.OrdinalIgnoreCase );
 		readonly Dictionary<string, UnrealParticleEmitter[]> emitters = new( StringComparer.OrdinalIgnoreCase );
 
+		readonly Dictionary<string, SplatSetup> splats = new( StringComparer.OrdinalIgnoreCase );
+
+		public SplatSetup RegisterSplat( MountContext context, string key )
+		{
+			if ( string.IsNullOrEmpty( key ) ) return null;
+			if ( splats.TryGetValue( key, out var existing ) ) return existing;
+			var mark = catalog.classes[key];
+			var marks = new string[mark.BloodSprites.Length];
+			for ( int i = 0; i < marks.Length; i++ )
+			{
+				marks[i] = $"decals/{key}/{i}.decal";
+				context.Add( ResourceType.GameResource, marks[i], new BulletHole( mark.BloodSprites[i], Units.InchesPerUnit ) );
+			}
+			return splats[key] = new( marks, new( mark.SplatSizeStart, mark.SplatSizeStart + mark.SplatSizeRange ),
+				mark.Scale.Value, mark.Lifetime.Value, catalog.Inherited( key, e => e.ProjectorDepth ).Value * Units.InchesPerUnit );
+		}
+
 		public Ammo.Hits RegisterBulletHits( MountContext context, string pack, string ammo )
 		{
 			var splat = catalog.Inherited( pack, e => e.SplatClass );
@@ -41,7 +58,7 @@ internal sealed partial class WeaponCatalog
 
 		readonly HashSet<string> explosions = new();
 
-		public string RegisterExplosion( MountContext context, string effect, int? common, int ground, Entry hud = null, int? pawnLayers = null )
+		public string RegisterExplosion( MountContext context, string effect, int? common, int ground, Entry hud = null, int? pawnLayers = null, bool delayedAlert = false, bool spit = false )
 		{
 			string path = $"effects/{effect}.prefab";
 			if ( !explosions.Add( path ) ) return path;
@@ -56,7 +73,11 @@ internal sealed partial class WeaponCatalog
 				catalog.Inherited( effect, e => e.BlastRadius ).Value * Units.InchesPerUnit, catalog.Inherited( effect, e => e.BlastForce ).Value * Units.InchesPerUnit,
 				[.. paths[..groundStart], .. paths[pawnEnd..]], paths[groundStart..groundEnd], paths[groundEnd..pawnEnd],
 				catalog.Inherited( effect, e => e.BlastAirSound ), catalog.Inherited( effect, e => e.BlastGroundSound ) )
-			{ FlashFill = hud?.FlashFill, FlashOverlay = hud?.FlashOverlay, FlashRing = hud?.FlashRing } );
+			{
+				Spit = spit, HearingRange = catalog.ExplosionHearingRange( effect ),
+				NotifyDelay = delayedAlert ? catalog.Inherited( effect, e => e.BlastNotifyDelay ) ?? 0 : 0,
+				FlashFill = hud?.FlashFill, FlashOverlay = hud?.FlashOverlay, FlashRing = hud?.FlashRing
+			} );
 			return path;
 		}
 
@@ -107,7 +128,7 @@ internal sealed partial class WeaponCatalog
 			}
 		}
 
-		public string RegisterImpactEffect( MountContext context, string effect )
+		public string RegisterParticleEffect( MountContext context, string effect )
 		{
 			var emitters = catalog.ReadEmitters( effect, files, "ParticleEmitter" );
 			var layers = new Base.ParticleEmitterPrefab.Layer[emitters.Length];
