@@ -368,6 +368,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			if ( witness ) npc.FireScreams = data.FireScreams;
 			npc.Surprised = data.Surprised;
 			npc.WatchingCrazy = data.WatchingCrazy;
+			if ( witness ) npc.FireRemarks = data.FireRemarks;
 			npc.Disgusted = data.Disgusted;
 			npc.PhotoReaction = data.PhotoReaction;
 			npc.RetaliatesWhenSplashed = data.RetaliatesWhenSplashed;

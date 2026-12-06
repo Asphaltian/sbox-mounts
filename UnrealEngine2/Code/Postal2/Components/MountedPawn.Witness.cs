@@ -8,6 +8,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn : Component.IDamageable.IEvents
 {
+	[Property] public VoiceLine[] FireRemarks { get; set; }
 	[Property] public VoiceLine[] WatchingCrazy { get; set; }
 	[Property] public float WitnessRange { get; set; }
 	[Property] public float DogAttackRange { get; set; }
@@ -1028,7 +1029,11 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 
 		sealed class WatchTask( Component fire ) : BaseTask
 		{
+			readonly float interestInterval = Game.Random.Float( 1f, 2f );
+			TimeUntil nextInterestCheck;
 			TimeUntil nextSightCheck;
+			protected override void OnStart() => nextInterestCheck = interestInterval;
+
 			protected override TaskResult OnUpdate()
 			{
 				if ( !fire.IsValid() || !fire.Active ) return TaskResult.Success;
@@ -1036,8 +1041,30 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				nextSightCheck = 0.25f;
 				var pawn = (MountedPawn)Npc;
 				var actor = fire.GameObject.Root;
-				return IsLiveTarget( actor ) && pawn.WorldPosition.DistanceSquared( actor.WorldPosition ) <= pawn.WitnessRange * pawn.WitnessRange
-					&& pawn.CanWitness( actor ) ? TaskResult.Running : TaskResult.Success;
+				if ( !IsLiveTarget( actor ) || pawn.WorldPosition.DistanceSquared( actor.WorldPosition ) > pawn.WitnessRange * pawn.WitnessRange
+					|| !pawn.CanWitness( actor ) ) return TaskResult.Success;
+				if ( nextInterestCheck > 0 ) return TaskResult.Running;
+				nextInterestCheck = interestInterval;
+				if ( actor.GetComponent<MountedPawn>() is { Animal: false } burning )
+				{
+					var attacker = fire is BodyFire body ? body.Attacker : burning.opponent;
+					if ( attacker == actor || !IsLiveTarget( attacker ) ) return TaskResult.Running;
+					var threat = pawn.SameGang( burning ) ? attacker
+						: pawn.PlayerIsFriend && attacker.GetComponent<PlayerController>().IsValid() ? actor : null;
+					if ( threat.IsValid() && threat != pawn.GameObject )
+					{
+						if ( pawn.Health >= pawn.FleeBelowHealth && pawn.HasUsableWeapon ) pawn.opponent = threat;
+						else pawn.danger = threat;
+						return TaskResult.Success;
+					}
+				}
+				else if ( actor.GetComponent<PlayerController>().IsValid() && pawn.FireRemarks is { Length: > 0 } lines && Game.Random.Float() < 0.6f )
+				{
+					var line = Game.Random.FromArray( lines );
+					pawn.PlayVoice( line.Path, false, interrupt: true );
+					nextInterestCheck = interestInterval + line.Duration + Game.Random.Float();
+				}
+				return TaskResult.Running;
 			}
 		}
 	}
