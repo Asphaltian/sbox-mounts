@@ -7,7 +7,7 @@ using Sandbox.Npcs.Layers;
 
 namespace UnrealEngine2.Postal2.Npcs;
 
-internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.Defaults data, string graph, string deathGraph,
+internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.Defaults data, string graph, string deathGraph, string alternateDeathGraph,
 	string[] headSkins, Transform headTransform, bool staticHead, string closeGun, string farGun, float witnessRange, PawnFluidStream.Settings vomit, PawnFluidStream.Settings urine,
 	(Weapons.PuddleSetup Pool, float Delay, float Duration) bodyUrine ) : ResourceLoader<GameMount>
 {
@@ -350,7 +350,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			}
 			npc.DogFriend = data.DogFriend;
 			npc.RefusesDonations = data.RefusesDonations;
-			npc.DrawWeaponWhenIdle = data.DrawWeaponWhenIdle;
+			if ( data.WeaponBone is not null ) npc.WeaponBone = data.WeaponBone;
+			npc.DrawWeaponWhenIdle = data.DrawWeaponWhenIdle || data.StartsWithPistol;
 			npc.GunCrazy = data.GunCrazy;
 			npc.RiotMode = data.RiotMode;
 			npc.HolsterFrequency = data.HolsterFrequency;
@@ -523,6 +524,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.FriendlyDamageRemaining = data.PlayerIsFriend ? data.FriendDamageThreshold : 0;
 			}
 			npc.Stationary = data.Walk is null;
+			if ( alternateDeathGraph is not null ) npc.AlternateDeathGraph = $"mount://{Host.Ident}/{alternateDeathGraph}";
 			if ( deathGraph is not null ) npc.DeathGraph = $"mount://{Host.Ident}/{deathGraph}";
 			npc.Health = data.Health;
 			npc.HurtSounds = data.HurtSounds;

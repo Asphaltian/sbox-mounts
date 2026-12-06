@@ -7,6 +7,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 {
+	[Property] public string WeaponBone { get; set; } = "MALE01 r hand";
 	[Property] public string FarFirearm { get; set; }
 	[Property] public string CloseFirearm { get; set; }
 	[Property] public float WeaponChangeDistance { get; set; }

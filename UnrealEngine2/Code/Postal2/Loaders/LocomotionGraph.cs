@@ -6,7 +6,7 @@ using System.Linq;
 namespace UnrealEngine2.Postal2.Npcs;
 
 internal sealed class LocomotionGraph( string model, float walkSpeed, float trotSpeed, float trotRate, float runSpeed, string idleName,
-	string walkName, string alternateWalk, string turnName, string runName, string fallName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, bool trained, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
+	string walkName, string alternateWalk, string turnName, string runName, string fallName, float walkRate, float runRate, float scaredRunRate, string[] scaredRuns, string coreAnimation, bool humanHits, string[] animalHits, float pounceRate, bool armed, float armedRunRate, bool trained, string extraAnimation, string[] linkedAnimations, string[] gestures, bool canCall, bool canRest, bool canTalk, bool personStuns, bool canGraze, bool fastSwipe, bool zombieHits ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -33,7 +33,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		bool dogBite = pounceRate > 0;
 		var biteTrigger = dogBite ? builder.BoolParameter( "bite" ) : default;
 		var style = armed ? builder.FloatParameter( "gun_style", 0, 4 ) : default;
-		var gunWeight = armed ? builder.FloatParameter( "gun_weight", 0, 1 ) : default;
+		var gunWeight = armed || armedRunRate > 0 ? builder.FloatParameter( "gun_weight", 0, 1 ) : default;
 		var draw = armed ? builder.BoolParameter( "gun_draw" ) : default;
 		var fire = armed ? builder.BoolParameter( "gun_fire" ) : default;
 		var reload = armed ? builder.BoolParameter( "gun_reload" ) : default;
@@ -134,6 +134,8 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		if ( trotRate > 0 && trotSpeed > walkSpeed && trotSpeed < runSpeed )
 			motion.Add( trotSpeed, builder.Clip( walk, new() { SampleRootMotion = false, Speed = trotRate } ) );
 		var running = builder.Clip( run, new() { SampleRootMotion = false, Speed = runRate } );
+		if ( armedRunRate > 0 && FindClip( "run" ) is { } armedRun )
+			running = builder.Blend( running, builder.Clip( armedRun, new() { SampleRootMotion = false, Speed = armedRunRate } ), gunWeight );
 		if ( zombie && FindClip( "z_charge_alt" ) is { } charge )
 			running = builder.Blend( running, builder.Clip( charge, new() { SampleRootMotion = false, Speed = runRate } ), chargeStyle );
 		if ( scaredRun is not null )

@@ -16,8 +16,11 @@ internal sealed partial class PawnCatalog
 	{
 		public string Model, HeadClass, Head, HeadSkin, CoreAnimation, HeadBone = "MALE01 head";
 		public Vector3 HeadOffset, HeadScale = Vector3.One;
-		public string Idle = "stand", Walk = "walk", Turn, Falling, Run = "run", Death = "Die";
-		public bool IntegratedHead;
+		public string Idle = "stand", Walk = "walk", Turn, Falling, Run = "run", Death = "Die", AlternateDeath;
+		public float DeathRate = 1;
+		public bool IntegratedHead, StartsWithPistol;
+		public string PistolPickup, WeaponBone;
+		public float ArmedRunRate;
 		public bool CanCarryFirearms => BystanderResponse && Walk is not null && Idle == "s_base1";
 		public byte DrawType, CharacterType;
 		public bool ForbidRagdoll;
@@ -215,6 +218,7 @@ internal sealed partial class PawnCatalog
 			var id = person ? key : name;
 			var graph = $"animations/npcs/{id}.ag";
 			var farGun = person ? weapons.PreferredFirearm( data.Equipment, data.WeaponChangeDistance > 0 ? data.FarWeaponIndex : -1 ) : null;
+			if ( data.StartsWithPistol ) farGun = weapons.FirearmFromPickup( data.PistolPickup );
 			var closeGun = farGun is not null && data.WeaponChangeDistance > 0 ? weapons.PreferredFirearm( data.Equipment, data.CloseWeaponIndex ) : farGun;
 			string alternateWalk = null;
 			if ( person && data.Idle == "s_base1" && data.Walk == "s_walk1" )
@@ -231,11 +235,16 @@ internal sealed partial class PawnCatalog
 				if ( data.AnimGroup != -1 ) alternateWalk = alternate;
 			}
 			var walk = data.Speed * data.WalkingPct;
-			string death = null;
+			string death = null, alternateDeath = null;
 			if ( data.Death is not null )
 			{
 				death = $"animations/npcs/{id}_death.ag";
-				context.Add( ResourceType.AnimationGraph, death, new DeathGraph( data.Model, data.Death, data.CoreAnimation ) );
+				context.Add( ResourceType.AnimationGraph, death, new DeathGraph( data.Model, data.Death, data.CoreAnimation, data.DeathRate ) );
+				if ( data.AlternateDeath is { } alternate )
+				{
+					alternateDeath = $"animations/npcs/{id}_death_alt.ag";
+					context.Add( ResourceType.AnimationGraph, alternateDeath, new DeathGraph( data.Model, alternate, data.CoreAnimation, data.DeathRate ) );
+				}
 			}
 			if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) && data.HeadSkin is not null )
 			{
@@ -296,9 +305,9 @@ internal sealed partial class PawnCatalog
 			string[] scaredRuns = humanEscape ? (data.Feminine ? ["sf_run1", "sf_run1a", "sf_run2"] : ["s_run1t1", "s_run1t2"])
 				: data.ScaredRunRate > 0 ? ["run_scared"] : null;
 			context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
-				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, farGun is not null || data.CanCarryFirearms, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
+				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.BiteDamage > 0 || data.ShakesOffFire ? data.PounceRate : 0, (person && farGun is not null) || data.CanCarryFirearms, data.ArmedRunRate, data.Trained, data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
 			if ( data.JumpLandingEffect is not null ) data = data with { JumpLandingEffect = weapons.RegisterSpriteEffect( context, data.JumpLandingEffect ) };
-			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, headSkins ?? [data.HeadSkin],
+			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
 				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
 			prefab.Tags.Add( "npc" );
 			context.Add( ResourceType.PrefabFile, $"entities/npcs/{id}.prefab", prefab );
@@ -361,7 +370,7 @@ internal sealed partial class PawnCatalog
 				case "People/AWCatPawn": data.WeekendCat = true; data.Sniff = null; break; // PlayInvestigate only plays the animation.
 				case "People/CatPawn": data.Falling = "fall"; data.Feline = true; data.KarmaRig = "P2Cat"; data.IdleChance = 1; data.Death = "death"; data.TrotRate = 4; break;
 				case "PLPawns/MutantDogPawn": data.WalkRate = 0.7f; data.TrotRate = 1.4f; data.RunRate = 1.5f; data.ScaredRunRate = 1.75f; data.PounceRate = 1.5f; break;
-				case "PLPawns/LabMonkey": data.Death = "death1"; break;
+				case "PLPawns/LabMonkey": data.Run = "run_noweapon"; data.Death = "death1"; data.AlternateDeath = "death2"; break;
 				case "Postal2Game/P2MoCapPawn":
 					data.Death = "s_fall_fore_inplace";
 					data.Idle = "s_base1"; data.Walk = "s_walk1"; data.Run = "s_run1a"; data.RunRate = 1;
@@ -420,6 +429,7 @@ internal sealed partial class PawnCatalog
 					data.Idle = "stand"; data.Run = "run"; data.WalkRate = 1;
 					break;
 			}
+			float? monkeyWalk = null, monkeyRun = null, unarmedRate = null;
 			using var stream = files.OpenRead( file );
 			using var reader = new ExportReader( stream, package, export );
 			reader.SeekClassDefaults();
@@ -689,6 +699,13 @@ internal sealed partial class PawnCatalog
 					case "GroundSpeed": data.Speed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "PounceSpeed": data.PounceSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "GroundSpeedMax": data.GroundSpeedMax = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "PistolPickupClass" when key == "PLPawns/LabMonkey": data.PistolPickup = ReadObject(); break;
+					case "PistolBone" when key == "PLPawns/LabMonkey": data.WeaponBone = reader.ReadObjectName(); break;
+					case "bMonkeyAlreadyHasPistol": data.StartsWithPistol = tag.BoolValue; break;
+					case "WalkSpeed" when key == "PLPawns/LabMonkey": monkeyWalk = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "RunSpeed" when key == "PLPawns/LabMonkey": monkeyRun = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "DeathAnimRate" when key == "PLPawns/LabMonkey": data.DeathRate = reader.ReadSingle(); break;
+					case "RunNoWeaponAnimRate" when key == "PLPawns/LabMonkey": unarmedRate = reader.ReadSingle(); break;
 					case "WalkAnimRate": data.WalkRate = reader.ReadSingle(); break;
 					case "RunAnimRate": data.RunRate = reader.ReadSingle(); break;
 					case "DervishChaserFreq": data.DervishChaserChance = reader.ReadSingle(); break;
@@ -714,6 +731,16 @@ internal sealed partial class PawnCatalog
 					case "CollisionHeight": data.Height = reader.ReadSingle() * 2 * Units.InchesPerUnit; break;
 				}
 				stream.Position = tag.End;
+			}
+			if ( monkeyRun is > 0 && monkeyWalk is > 0 )
+			{
+				data.Speed = monkeyRun.Value;
+				data.WalkingPct = monkeyWalk.Value / data.Speed;
+			}
+			if ( unarmedRate.HasValue )
+			{
+				data.ArmedRunRate = data.RunRate;
+				data.RunRate = unarmedRate.Value;
 			}
 			return resolved[key] = data;
 

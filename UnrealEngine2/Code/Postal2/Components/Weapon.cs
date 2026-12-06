@@ -30,7 +30,7 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 	protected override void CreateWorldModel()
 	{
 		base.CreateWorldModel();
-		if ( Holder is Npcs.MountedPawn npc && WorldModel.IsValid() && npc.Renderer.GetBoneObject( "MALE01 r hand" ) is { } hand )
+		if ( Holder is Npcs.MountedPawn npc && WorldModel.IsValid() && npc.Renderer.GetBoneObject( npc.WeaponBone ) is { } hand )
 		{
 			WorldModel.Parent = hand;
 			WorldModel.LocalTransform = global::Transform.Zero;

@@ -187,6 +187,9 @@ internal sealed partial class WeaponCatalog
 
 	readonly Dictionary<string, string> npcFirearms = new( StringComparer.OrdinalIgnoreCase );
 
+	internal string FirearmFromPickup( string pickup ) => pickup is not null && Inherited( pickup, e => e.Inventory ) is { } weapon
+		&& npcFirearms.TryGetValue( weapon, out var path ) ? path : null;
+
 	internal string PreferredFirearm( string[] equipment, int preferred )
 	{
 		if ( equipment is null ) return null;

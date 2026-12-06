@@ -10,6 +10,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 {
 	[Property] public bool ForbidRagdoll { get; set; }
 	[Property] public bool Stationary { get; set; }
+	[Property] public string AlternateDeathGraph { get; set; }
 	[Property] public string DeathGraph { get; set; }
 
 	[Property] public bool Complains { get; set; }
@@ -181,7 +182,8 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 	protected override GameObject CreateRagdoll()
 	{
 		if ( Cat is { Whirling: true } ) Cat.SpinPhase = CatchableCat.DervishPhase.Idle;
-		if ( DeathGraph is null || !Renderer.IsValid() || Graph.Load( DeathGraph ) is not { } graph ) return null;
+		var death = AlternateDeathGraph is not null && Game.Random.Float() < 0.5f ? AlternateDeathGraph : DeathGraph;
+		if ( death is null || !Renderer.IsValid() || Graph.Load( death ) is not { } graph ) return null;
 		var body = Renderer.GameObject.Clone( Renderer.WorldTransform, startEnabled: false, name: $"{DisplayName} corpse" );
 		body.Tags.Add( "removable", "corpse" );
 		foreach ( var hitbox in body.GetComponentsInChildren<ManualHitbox>( true ) ) hitbox.Destroy();
