@@ -9,7 +9,19 @@ public sealed class Landmark : MapEntity
 {
 	internal void Arrived( string target, float delay )
 	{
-		if ( !string.IsNullOrEmpty( target ) ) Fire( Map.BuildOutput( target, delay: delay ), GameObject );
+		if ( string.IsNullOrEmpty( target ) ) return;
+		var output = Map.BuildOutput( target, delay: delay );
+		if ( output is null ) return;
+
+		// fireanddie waits changedelay after restore, then SUB_UseTargets applies the delay again.
+		var go = new GameObject( true, "fireanddie" ) { Parent = Map.GameObject, WorldPosition = WorldPosition };
+		var pending = go.AddComponent<DelayedUse>();
+		pending.Map = Map;
+		pending.Target = target;
+		pending.FireAt = Time.Now + delay;
+		pending.Activator = delay == 0 ? go : null;
+		pending.OnTrigger = output;
+		Map.Entities.Add( pending );
 	}
 }
 

@@ -20,13 +20,16 @@ public abstract partial class GameMount : BaseGameMount
 		_ => Maps.UseType.On
 	};
 
+	internal virtual bool UseOverviewThumbnails => true;
+	internal virtual bool BuildRagdoll( string path, ModelBuilder builder, Mdl.Bone[] bones, Transform[] poses ) => false;
 	internal virtual NpcRegistry CreateNpcRegistry() => null;
 	internal virtual void MountGameEntities( MountContext context, Dictionary<string, string> models ) { }
 	internal virtual bool TrySpawnPickup( Maps.MapBuilder map, Bsp.Entity entity ) => false;
-	internal virtual Maps.MapEntity CreateVolumeEntity( Bsp.Entity entity, BBox bounds ) => null;
+	internal virtual Maps.MapEntity CreateVolumeEntity( Bsp.Entity entity, BBox bounds, Bsp.BspFile bsp ) => null;
 	internal virtual Maps.MapEntity CreateBrushEntity( GameObject brush, Bsp.Entity entity ) => null;
 	internal virtual Maps.MapEntity CreatePointEntity( Bsp.Entity entity ) => null;
 	internal virtual void ConfigurePush( Maps.PushTrigger trigger ) { }
+	internal virtual void ConfigureWater( GameObject world, string mapPath, Maps.LiquidBrush[] brushes ) { }
 	internal virtual bool IsPlayerStart( string name ) => false;
 
 	internal BaseFileSystem FileSystem { get; private set; }

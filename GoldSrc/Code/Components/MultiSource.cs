@@ -1,7 +1,7 @@
 namespace GoldSrc.Maps;
 
 [Category( "GoldSrc" ), Icon( "account_tree" )]
-public sealed class MultiSource : MapEntity
+public sealed class MultiSource : MapEntity, IMapMaster
 {
 	[Property] public List<MapEntity> Inputs { get; set; } = [];
 	[Property] public bool[] InputStates { get; set; } = [];
@@ -13,6 +13,8 @@ public sealed class MultiSource : MapEntity
 	public bool IsTriggered => Initialized && InputStates.Length == Inputs.Count
 		&& InputStates.All( x => x )
 		&& (string.IsNullOrEmpty( GlobalState ) || Map.GetGlobal( GlobalState ) == 1);
+
+	bool IMapMaster.Allows( GameObject activator ) => IsTriggered;
 
 	protected override void OnStart()
 	{

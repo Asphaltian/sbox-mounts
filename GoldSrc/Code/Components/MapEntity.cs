@@ -3,6 +3,11 @@ using Sandbox;
 
 namespace GoldSrc.Maps;
 
+internal interface IMapMaster
+{
+	bool Allows( GameObject activator );
+}
+
 public enum UseType
 {
 	Off,

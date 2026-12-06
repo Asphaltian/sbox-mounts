@@ -38,16 +38,16 @@ public partial class HalfLifeMount
 				go = GameObject.Clone( prefab, transform, startEnabled: false );
 				go.Name = EntityName( entity );
 			}
-			var item = go.GetComponent<SuitItem>( includeDisabled: true );
-			item.ShortLogon = (entity.SpawnFlags & 1) != 0;
-			if ( name == "weaponbox" )
+			var item = go.GetComponent<MapEntity>( includeDisabled: true );
+			if ( item is SuitItem pickupItem ) pickupItem.ShortLogon = (entity.SpawnFlags & 1) != 0;
+			if ( name == "weaponbox" && item is SuitItem box )
 			{
 				foreach ( var (key, value) in entity.KeyValues )
 				{
 					if ( !int.TryParse( value, out var count ) || count <= 0 || EntityFields.Contains( key ) ) continue;
 					var pool = key.ToLowerInvariant() switch { "trip mine" => "tripmines", "satchel charge" => "satchels", _ => key.ToLowerInvariant() };
 					var ammoPath = $"mount://{Ident}/ammo/{pool}.ammo";
-					if ( GetByPath( ammoPath ) is not null ) item.Ammo[ammoPath] = count;
+					if ( GetByPath( ammoPath ) is not null ) box.Ammo[ammoPath] = count;
 				}
 			}
 			item.TargetName = entity.TargetName;
@@ -56,17 +56,22 @@ public partial class HalfLifeMount
 			go.Enabled = true;
 			return true;
 		}
-		var path = $"mount://{Ident}/entities/items/{PickupClass( name )}.prefab";
-		if ( GetByPath( path ) is not (WeaponPickupLoader or AmmoPickupLoader) || PrefabFile.Load( path ) is not { } pickup ) return false;
-		go = GameObject.Clone( pickup, transform, startEnabled: false );
-
-		go.Name = EntityName( entity );
+		if ( name == "cycler_weapon" )
 		{
-			var marker = go.AddComponent<Relay>();
-			marker.TargetName = entity.TargetName;
-			map.RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
-			map.WireTrigger( entity, marker );
+			go = WeaponCycler.Create( this, entity );
+			if ( !go.IsValid() ) return false;
 		}
+		else
+		{
+			var path = $"mount://{Ident}/entities/items/{PickupClass( name )}.prefab";
+			if ( GetByPath( path ) is not (WeaponPickupLoader or AmmoPickupLoader) || PrefabFile.Load( path ) is not { } pickup ) return false;
+			go = GameObject.Clone( pickup, transform, startEnabled: false );
+			go.Name = EntityName( entity );
+		}
+		var marker = go.AddComponent<Relay>();
+		marker.TargetName = entity.TargetName;
+		map.RegisterTarget( entity, marker, null, null, null, nameof( MapEntity.Kill ) );
+		map.WireTrigger( entity, marker );
 		go.Enabled = true;
 		return true;
 	}

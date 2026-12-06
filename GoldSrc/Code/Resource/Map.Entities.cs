@@ -43,6 +43,14 @@ partial class MapBuilder
 			case null or "worldspawn" or "info_null":
 				return;
 
+			case "info_node":
+				_mapState.GroundNodes.Add( entity.Origin );
+				return;
+
+			case "info_node_air":
+				_mapState.AirNodes.Add( entity.Origin );
+				return;
+
 			case "infodecal":
 				_authoredDecals.Add( entity );
 				return;
@@ -122,6 +130,7 @@ partial class MapBuilder
 		{
 			custom.TargetName = entity.TargetName;
 			RegisterTarget( entity, custom );
+			if ( custom.UsesTargetOutput ) WireOutput( custom );
 			return;
 		}
 		if ( SpawnEffectEntity( entity ) ) return;

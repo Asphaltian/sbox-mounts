@@ -114,8 +114,8 @@ public sealed partial class MapState : Component
 	{
 		if ( string.IsNullOrEmpty( name ) ) return true;
 		var entity = Find( name );
-		if ( entity is MultiSource source )
-			return source.IsTriggered;
+		if ( entity is IMapMaster master )
+			return master.Allows( activator );
 		Log.Trace( $"GoldSrc: master '{name}' is missing or is not a master entity." );
 		return true;
 	}

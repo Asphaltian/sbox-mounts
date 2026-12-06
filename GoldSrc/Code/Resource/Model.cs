@@ -426,7 +426,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, HalfLife.NpcDefi
 		var hitboxSet = mdlFile.Header.NumHitBoxes > 0 ? builder.AddHitboxSet() : null;
 		var flesh = npc is null ? null : Host.GetSurfaceBindingName( 'F' );
 		var metal = npc is null ? null : Host.GetSurfaceBindingName( 'M' );
-		var jointed = Host is HalfLifeMount && HalfLife.NpcRagdoll.Build( fullPath.Replace( '\\', '/' ), builder, mdlBones, boneTransforms, Host.GetSurface( 'F' ) );
+		var jointed = Host.BuildRagdoll( fullPath, builder, mdlBones, boneTransforms );
 		var hitboxIndex = 0;
 		foreach ( var hb in mdlFile.HitBoxes )
 		{

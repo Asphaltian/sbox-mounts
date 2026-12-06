@@ -15,13 +15,15 @@ public sealed class ModelCycler : Cycler, Component.IDamageable
 
 	internal static ModelCycler Create( HalfLifeMount mount, Entity entity )
 	{
-		var name = entity.GetString( "model" );
+		var probe = entity.ClassName == "cycler_prdroid";
+		var name = probe ? "models/prdroid.mdl" : entity.GetString( "model" );
 		if ( string.IsNullOrEmpty( name ) || mount.FindMountPath( name ) is not { } file ) return null;
 		var path = $"mount://{mount.Ident}/{file}.vmdl";
 		if ( Model.Load( path ) is not { IsError: false, AnimationCount: > 0 } model ||
 			mount.GetByPath( path ) is not ModelLoader loader ) return null;
 
 		var go = MapBuilder.CreatePoint( entity );
+		if ( probe ) go.WorldPosition += Vector3.Up * 16;
 		go.WorldRotation = Rotation.Identity;
 		var visual = new GameObject( go, true, "Model" ) { LocalRotation = entity.Rotation };
 		var renderer = visual.AddComponent<SkinnedModelRenderer>();
@@ -31,8 +33,8 @@ public sealed class ModelCycler : Cycler, Component.IDamageable
 
 		var hull = go.AddComponent<BoxCollider>();
 		hull.Static = true;
-		hull.Center = Vector3.Up * 36;
-		hull.Scale = new Vector3( 32, 32, 72 );
+		hull.Center = probe ? Vector3.Zero : Vector3.Up * 36;
+		hull.Scale = new Vector3( 32, 32, probe ? 32 : 72 );
 		var cycler = go.AddComponent<ModelCycler>();
 		cycler.Renderer = renderer;
 		var sequence = entity.GetInt( "sequence" );

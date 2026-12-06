@@ -11,7 +11,20 @@ public partial class HalfLifeMount : GameMount
 	public override long AppId => 70;
 	public override IReadOnlyList<string> GameDirs => ["valve_hd", "valve"];
 
+	// Half-Life supplies rendered map thumbnails.
+	internal override bool UseOverviewThumbnails => false;
+
+	internal override bool BuildRagdoll( string path, ModelBuilder builder, Mdl.Bone[] bones, Transform[] poses ) =>
+		NpcRagdoll.Build( path.Replace( '\\', '/' ), builder, bones, poses, GetSurface( 'F' ) );
+
 	internal override NpcRegistry CreateNpcRegistry() => new();
+
+	internal override void ConfigureWater( GameObject world, string mapPath, LiquidBrush[] brushes )
+	{
+		var breathing = world.AddComponent<UnderwaterBreathing>();
+		breathing.MapPath = mapPath;
+		breathing.Brushes = brushes;
+	}
 
 	internal override void MountGameEntities( MountContext context, Dictionary<string, string> models )
 	{
@@ -21,10 +34,12 @@ public partial class HalfLifeMount : GameMount
 		XenSceneryPrefab.Register( context, models );
 	}
 
-	internal override MapEntity CreateVolumeEntity( Entity entity, BBox bounds ) =>
+	internal override MapEntity CreateVolumeEntity( Entity entity, BBox bounds, BspFile bsp ) =>
 		entity.ClassName switch
 		{
 			"env_bubbles" => BubbleVolume.Create( entity, bounds ),
+			"game_zone_player" => PlayerZone.Create( entity, bsp ),
+			"func_vehiclecontrols" => VehicleControls.Create( entity, bounds ),
 			"func_tankcontrols" => TurretControls.Create( entity, bounds ),
 			"func_mortar_field" => MortarField.Create( entity, bounds ),
 			_ => null
@@ -33,6 +48,7 @@ public partial class HalfLifeMount : GameMount
 	internal override MapEntity CreateBrushEntity( GameObject brush, Entity entity ) =>
 		entity.ClassName switch
 		{
+			"func_vehicle" => BrushVehicle.Create( this, brush, entity ),
 			"func_guntarget" => GunTarget.Create( brush, entity ),
 			"func_tank" or "func_tankrocket" or "func_tankmortar" or "func_tanklaser" => BrushTurret.Create( brush, entity ),
 			_ => null
@@ -42,9 +58,28 @@ public partial class HalfLifeMount : GameMount
 	{
 		if ( entity.ClassName is "env_shooter" or "gibshooter" ) return GibShooter.Create( this, entity );
 		if ( entity.ClassName == "monster_tripmine" ) return PlacedCharge.CreateMapMine( entity );
+		if ( entity.ClassName == "monster_tentaclemaw" ) return TentacleMaw.Create( this, entity );
 		if ( entity.ClassName == "env_blood" ) return BloodEmitter.Create( entity );
+		if ( entity.ClassName is "node_viewer" or "node_viewer_human" or "node_viewer_large" or "node_viewer_fly" )
+			return NodeViewer.Create( entity );
+		if ( entity.ClassName == "test_effect" )
+		{
+			var go = MapBuilder.CreatePoint( entity );
+			go.NetworkMode = NetworkMode.Object;
+			return go.AddComponent<TestEffect>();
+		}
+		if ( entity.ClassName == "cine_blood" )
+		{
+			var go = MapBuilder.CreatePoint( entity );
+			go.NetworkMode = NetworkMode.Object;
+			return go.AddComponent<CinematicBlood>();
+		}
+		if ( entity.ClassName == "env_smoker" ) return SmokeEmitter.Create( entity );
 		if ( entity.ClassName == "cycler_sprite" ) return SpriteCycler.Create( this, entity );
-		if ( entity.ClassName == "cycler" ) return ModelCycler.Create( this, entity );
+		if ( entity.ClassName is "cycler" or "cycler_prdroid" ) return ModelCycler.Create( this, entity );
+		if ( entity.ClassName.StartsWith( "monster_cine", System.StringComparison.Ordinal ) )
+			return CinematicActor.Create( this, entity );
+		if ( entity.ClassName == "cycler_wreckage" ) return SmokingWreckage.Create( this, entity );
 		if ( entity.ClassName == "game_player_equip" ) return PlayerEquip.Create( this, entity );
 		if ( entity.ClassName == "game_player_hurt" )
 		{
@@ -54,6 +89,22 @@ public partial class HalfLifeMount : GameMount
 			hurt.OutputDelay = entity.GetFloat( "delay" );
 			hurt.OutputKillTarget = entity.GetString( "killtarget" );
 			return hurt;
+		}
+		if ( entity.ClassName == "game_team_master" ) return TeamMaster.Create( entity );
+		if ( entity.ClassName == "game_player_team" )
+		{
+			var rule = MapBuilder.CreatePoint( entity ).AddComponent<PlayerTeam>();
+			rule.FireOnce = (entity.SpawnFlags & 1) != 0;
+			return rule;
+		}
+		if ( entity.ClassName == "game_team_set" )
+		{
+			var setter = MapBuilder.CreatePoint( entity ).AddComponent<CounterSetter>();
+			setter.Value = (entity.SpawnFlags & 2) != 0 ? -1 : 0;
+			setter.FireOnce = (entity.SpawnFlags & 1) != 0;
+			setter.UsesTargetOutput = true;
+			setter.OutputUse = UseType.Set;
+			return setter;
 		}
 		if ( entity.ClassName == "game_text" ) return GameText.Create( entity );
 		if ( entity.ClassName == "info_bigmomma" ) return GonarchNode.Create( entity );
@@ -98,6 +149,7 @@ public partial class HalfLifeMount : GameMount
 		(string ClassName, string Title, string Model)[] pickups =
 		[
 			("item_healthkit", "Health Kit", "w_medkit"),
+			("item_airtank", "Air Tank", "w_oxygen"),
 			("item_antidote", "Antidote", "w_antidote"),
 			("item_security", "Security Card", "w_security"),
 			("item_battery", "HEV Battery", "w_battery"),

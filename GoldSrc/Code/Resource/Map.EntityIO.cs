@@ -76,7 +76,12 @@ partial class MapBuilder
 		component.OutputUse = use;
 		component.OutputDelay = delayed ? entity.GetFloat( "delay" ) : 0f;
 		component.OutputKillTarget = delayed ? entity.GetString( "killtarget" ) : null;
-		_wiring.Add( () => component.OnTrigger = BuildFire( component.Target, use, component.OutputDelay, component.OutputKillTarget ) );
+		WireOutput( component );
+	}
+
+	private void WireOutput( MapEntity component )
+	{
+		_wiring.Add( () => component.OnTrigger = BuildFire( component.Target, component.OutputUse, component.OutputDelay, component.OutputKillTarget ) );
 	}
 	/// <summary>
 	/// The Doo an entity runs when it fires: an optional "delay" wait, then one call per resolved

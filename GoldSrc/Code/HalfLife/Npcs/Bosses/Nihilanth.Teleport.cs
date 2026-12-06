@@ -22,7 +22,18 @@ public sealed partial class Nihilanth
 		_reinforcements.RemoveAll( friend => !friend.IsValid() || friend.Health <= 0 );
 		if ( _reinforcements.Count >= 3 ) return;
 		var outside = contact + normal * 40;
-		if ( Game.Random.Int( 0, 1 ) == 0 )
+		bool airborne = Game.Random.Int( 0, 1 ) == 0;
+		var map = Scene.GetAllComponents<Maps.MapState>().FirstOrDefault( x => x.MountIdent == "hl1" );
+		if ( map.IsValid() )
+		{
+			if ( map.NearestVisibleNode( contact + normal, airborne ) is { } node )
+			{
+				if ( airborne ) SpawnFriend<AlienController>( node );
+				else SpawnFriend<Vortigaunt>( node );
+			}
+			return;
+		}
+		if ( airborne )
 		{
 			SpawnFriend<AlienController>( outside + Vector3.Up * 64 );
 			return;

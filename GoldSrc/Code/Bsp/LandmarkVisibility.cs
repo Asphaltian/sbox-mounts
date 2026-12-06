@@ -6,14 +6,7 @@ internal sealed class LandmarkVisibility( Node[] nodes, Plane[] planes, byte[] v
 	internal static LandmarkVisibility From( BspFile bsp, Vector3 origin )
 	{
 		if ( bsp.Nodes.Length == 0 ) return null;
-		int index = 0;
-		while ( index >= 0 )
-		{
-			var node = bsp.Nodes[index];
-			var plane = bsp.Planes[node.PlaneNum];
-			index = node.Child( Vector3.Dot( plane.Normal, origin ) > plane.Distance ? 0 : 1 );
-		}
-		var offset = bsp.Leaves[~index].VisOffset;
+		var offset = bsp.Leaves[BspFile.LeafAt( bsp.Nodes, bsp.Planes, origin )].VisOffset;
 		if ( offset < 0 || bsp.Visibility.Length == 0 ) return null;
 
 		// A zero byte is followed by the number of empty bytes in the run.
