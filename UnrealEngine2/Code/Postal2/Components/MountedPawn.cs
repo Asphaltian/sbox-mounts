@@ -218,13 +218,19 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 	protected override GameObject CreateRagdoll()
 	{
 		if ( Cat is { Whirling: true } ) Cat.SpinPhase = CatchableCat.DervishPhase.Idle;
-		var death = AlternateDeathGraph is not null && Game.Random.Float() < 0.5f ? AlternateDeathGraph : DeathGraph;
-		if ( death is null || !Renderer.IsValid() || Graph.Load( death ) is not { } graph ) return null;
+		if ( !Renderer.IsValid() || Renderer.Model is null ) return null;
+		bool simulate = !ForbidRagdoll && Renderer.Model.Physics is { Parts.Count: > 0 };
+		Graph graph = null;
+		if ( !simulate )
+		{
+			var death = AlternateDeathGraph is not null && Game.Random.Float() < 0.5f ? AlternateDeathGraph : DeathGraph;
+			if ( death is null || (graph = Graph.Load( death )) is null ) return null;
+		}
 		var body = Renderer.GameObject.Clone( Renderer.WorldTransform, startEnabled: false, name: $"{DisplayName} corpse" );
 		body.Tags.Add( "removable", "corpse" );
 		foreach ( var hitbox in body.GetComponentsInChildren<ManualHitbox>( true ) ) hitbox.Destroy();
 		var renderer = body.GetComponent<SkinnedModelRenderer>( true );
-		if ( !ForbidRagdoll && renderer.Model.Physics is { Parts.Count: > 0 } )
+		if ( simulate )
 		{
 			body.Tags.Add( "ragdoll" );
 			renderer.UseAnimGraph = false;
