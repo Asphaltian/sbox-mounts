@@ -89,11 +89,15 @@ public sealed class CatchableCat : Component, Component.ICollisionListener
 			cat.HissOrRunFrom( body.GameObject );
 			return;
 		}
-		if ( collision.Contact.NormalSpeed > 0 && collision.Other.Body is { Velocity.LengthSquared: > 0 }
-			&& other.GetComponentInParent<BaseInventoryItem>() is { } item && !item.Inventory.IsValid() )
+		if ( collision.Contact.NormalSpeed > 0 && collision.Other.Body is { Velocity.LengthSquared: > 0 } )
 		{
-			cat.FleePickup( item.WorldPosition );
-			return;
+			var item = other.Tags.Has( "projectile" ) ? other
+				: other.GetComponentInParent<BaseInventoryItem>() is { } pickup && !pickup.Inventory.IsValid() ? pickup.GameObject : null;
+			if ( item.IsValid() )
+			{
+				cat.FleeMovingObject( item.WorldPosition );
+				return;
+			}
 		}
 		if ( other.GetComponentInParent<BaseNpc>() is { Health: > 0 } person && person is not MountedPawn { Animal: true } )
 		{

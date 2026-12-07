@@ -17,7 +17,7 @@ public sealed class CowContact : Component, Component.ICollisionListener
 		var npc = other.GetComponentInParent<BaseNpc>();
 		var player = other.GetComponentInParent<PlayerController>();
 		var actor = npc?.GameObject ?? player?.GameObject;
-		if ( actor is null && other.Tags.Has( "projectile" ) ) actor = other;
+		if ( actor is null && (other.Tags.Has( "projectile" ) || other.GetComponent<ZombieHead>().IsValid()) ) actor = other;
 		var cow = GetComponent<MountedPawn>();
 		if ( !actor.IsValid() )
 		{

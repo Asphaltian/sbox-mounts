@@ -33,7 +33,7 @@ public sealed partial class MountedPawn
 		}
 	}
 
-	internal void FleePickup( Vector3 origin )
+	internal void FleeMovingObject( Vector3 origin )
 	{
 		if ( ActiveSchedule?.Priority >= SchedulePriorities.Survival ) return;
 		EndCurrentSchedule();
