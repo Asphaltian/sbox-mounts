@@ -299,6 +299,7 @@ public sealed partial class MountedPawn
 		if ( ActiveSchedule is PhoneCallSchedule ongoing ) return ongoing;
 		if ( !Stationary && protectedPlayer.IsValid() )
 		{
+			if ( Formation is not null ) return GetSchedule<FormationSchedule>();
 			var follow = GetSchedule<FollowSchedule>();
 			follow.Target = protectedPlayer.GameObject;
 			return follow;

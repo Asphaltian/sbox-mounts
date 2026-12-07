@@ -11,6 +11,24 @@ internal sealed partial class PawnCatalog
 {
 	internal static readonly string[] ZombieAttacks = ["z_swipeleft", "z_swiperight", "z_smash", "z_smash_alt", "z_spit"];
 
+	static MountedPawn.FormationSettings FormationFor( Defaults manager, Defaults controller )
+	{
+		if ( manager.FormationRadius <= 0 || manager.FormationOffsets is <= 0 or > 256 || manager.FormationRadials is <= 0 or > 256 ) return null;
+		var offsets = new List<Vector3>();
+		var spacing = 2 * manager.FormationRadius;
+		for ( int row = 0; offsets.Count < manager.FormationOffsets && row <= 3 * manager.FormationOffsets; row++ )
+		{
+			float radius = manager.MinFormationRadius + row * manager.FormationRadius;
+			for ( int i = 0; i < manager.FormationRadials; i++ )
+			{
+				var offset = Rotation.FromYaw( 360f * i / manager.FormationRadials ).Forward * radius;
+				if ( !offsets.Exists( other => other.DistanceSquared( offset ) < spacing * spacing ) ) offsets.Add( offset );
+			}
+		}
+		return new( offsets.ToArray(), manager.FormationRadius, manager.FormationDirOffset, manager.FormationDropHeight,
+			manager.FormationUpdateInterval, controller.MoveReachedRadius, controller.MoveWalkRadius );
+	}
+
 	sealed record Entry( string Owner, string File, UnrealPackage Package, UnrealPackage.Export Export, string Parent );
 	internal sealed record Defaults
 	{
@@ -21,6 +39,9 @@ internal sealed partial class PawnCatalog
 		public bool IntegratedHead, StartsWithPistol;
 		public string PistolPickup, WeaponBone;
 		public float ArmedRunRate, PistolDropSpeed, EnemyAbandonRadius, SpotSoundChance;
+		public float MoveReachedRadius, MoveWalkRadius, FormationRadius, MinFormationRadius, FormationDirOffset, FormationDropHeight, FormationUpdateInterval;
+		public int FormationOffsets, FormationRadials;
+		public MountedPawn.FormationSettings Formation;
 		public string[] SpotSounds;
 		public bool CanCarryFirearms => BystanderResponse && Walk is not null && Idle == "s_base1";
 		public byte DrawType, CharacterType;
@@ -298,6 +319,11 @@ internal sealed partial class PawnCatalog
 			if ( data.Controller is not null && entries.ContainsKey( data.Controller ) )
 			{
 				var controller = Resolve( data.Controller );
+				if ( controller.EnemyAbandonRadius > 0 && entries.ContainsKey( "PLPawns/LabMonkeyFormationManager" ) )
+				{
+					var manager = Resolve( "PLPawns/LabMonkeyFormationManager" );
+					data = data with { Formation = FormationFor( manager, controller ) };
+				}
 				if ( data.Controller == "PLPawns/RaptorController" ) data = data with { RaptorPounceDamage = controller.BiteDamage, RaptorBiteDamage = controller.RaptorBiteDamage };
 				if ( data.PounceRate > 0 )
 					data = data with { BiteDamage = data.Immune ? 0 : controller.BiteDamage, MouthBone = controller.MouthBone, DroppingModel = controller.DroppingModel, CatchChance = controller.CatchesProjectiles ? data.CatchChance : 0 };
@@ -728,6 +754,15 @@ internal sealed partial class PawnCatalog
 					case "SpotSoundChance" when key == "PLPawns/LabMonkeyController": data.SpotSoundChance = reader.ReadSingle(); break;
 					case "SpotSounds" when key == "PLPawns/LabMonkeyController": data.SpotSounds = reader.ReadArray( 1, ReadSound ); break;
 					case "EnemyAbandonRadius" when key == "PLPawns/LabMonkeyController": data.EnemyAbandonRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "MoveReachedRadius": data.MoveReachedRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "MoveWalkRadius": data.MoveWalkRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "PreCalFormationOffsets": data.FormationOffsets = reader.ReadInt32(); break;
+					case "PreCalRadials": data.FormationRadials = reader.ReadInt32(); break;
+					case "MinFormationRadius": data.MinFormationRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "FormationRadius": data.FormationRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "FormationDirOffset": data.FormationDirOffset = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "FormationDropHeight": data.FormationDropHeight = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "FormationUpdateInterval": data.FormationUpdateInterval = reader.ReadSingle(); break;
 					case "PistolDropVelocity" when key == "PLPawns/LabMonkey": data.PistolDropSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "PistolPickupClass" when key == "PLPawns/LabMonkey": data.PistolPickup = ReadObject(); break;
 					case "PistolBone" when key == "PLPawns/LabMonkey": data.WeaponBone = reader.ReadObjectName(); break;

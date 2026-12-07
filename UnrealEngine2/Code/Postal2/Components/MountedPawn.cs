@@ -262,10 +262,14 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		if ( Networking.IsHost && Cat.IsValid() ) CheckForCat();
 		if ( Networking.IsHost && Talkative > 0 ) CheckForPasserby();
 		if ( Networking.IsHost && !Zombie && Hero is not null ) UpdateCompanion();
-		if ( Networking.IsHost && Health > 0 && IdleInterval.y > 0 && nextIdle <= 0 )
+		if ( Networking.IsHost && Health > 0 && IdleInterval.y > 0 )
 		{
-			nextIdle = Game.Random.Float( IdleInterval.x, IdleInterval.y );
-			if ( IdleChance == 0 || (Animation.IsValid() && Animation.MoveVelocity.Length < 1 && Game.Random.Float() < IdleChance) ) Vocalize( IdleSounds, idle: true );
+			if ( EnemyAbandonRadius > 0 && opponent.IsValid() ) nextIdle += Time.Delta;
+			else if ( nextIdle <= 0 )
+			{
+				nextIdle = Game.Random.Float( IdleInterval.x, IdleInterval.y );
+				if ( IdleChance == 0 || (Animation.IsValid() && Animation.MoveVelocity.Length < 1 && Game.Random.Float() < IdleChance) ) Vocalize( IdleSounds, idle: true );
+			}
 		}
 		if ( reacting && Renderer.IsValid() )
 		{

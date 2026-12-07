@@ -80,7 +80,7 @@ public sealed partial class MountedPawn
 		fetchTarget = item;
 		fetchPartner = thrower;
 		if ( !Hero.IsValid() && (!prospectiveHero.IsValid() || thrower.GetComponent<PlayerController>().IsValid()) ) prospectiveHero = thrower;
-		Vocalize( Barks );
+		Vocalize( Barks, interrupt: true );
 	}
 
 	sealed class FetchSchedule : BaseSchedule
@@ -179,7 +179,7 @@ public sealed partial class MountedPawn
 					dog.RewardCompanion( partner, 15 );
 					if ( !dog.quarry.IsValid() ) dog.readyForThrow = (partner, false);
 					dog.PlayGesture( "fetch_pickup" );
-					dog.Vocalize( dog.Barks );
+					dog.Vocalize( dog.Barks, interrupt: true );
 					fetch.target = null;
 					item.GameObject.Destroy();
 					fetch.AddTask( new WaitTask( 0.3f ) );

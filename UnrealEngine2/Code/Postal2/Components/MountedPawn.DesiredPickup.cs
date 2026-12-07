@@ -53,7 +53,7 @@ public sealed partial class MountedPawn
 			float delay = 2 * (1 - pawn.Reactivity.Clamp( 0, 1 ));
 			AddTask( new WaitTask( delay ) );
 			AddTask( new ExaminePickupTask( pawn, delay ) );
-			AddTask( new MoveToTask( Pickup.GameObject, 50 * Units.InchesPerUnit ) { Speed = Pickup is MoneyPickup ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
+			AddTask( new ApproachMovingTargetTask( Pickup.GameObject, 50 * Units.InchesPerUnit ) { Speed = Pickup is MoneyPickup ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
 			AddTask( new CollectPickupTask( this ) );
 		}
 

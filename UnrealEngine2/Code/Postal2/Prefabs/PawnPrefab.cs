@@ -363,6 +363,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.SpotSounds = data.SpotSounds;
 			npc.SpotSoundChance = data.SpotSoundChance;
 			npc.EnemyAbandonRadius = data.EnemyAbandonRadius;
+			npc.Formation = data.Formation;
 			npc.DeathWeaponDropSpeed = data.PistolDropSpeed;
 			npc.DrawWeaponWhenIdle = data.DrawWeaponWhenIdle || data.StartsWithPistol;
 			npc.GunCrazy = data.GunCrazy;
