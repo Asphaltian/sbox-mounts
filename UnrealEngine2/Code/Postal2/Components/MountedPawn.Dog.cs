@@ -35,7 +35,7 @@ public sealed partial class MountedPawn
 	[Property] public string AnimalClass { get; set; }
 	[Property] public GameObject Mouth { get; set; }
 	[Property] public GameObject FoodCrumbs { get; set; }
-	BaseInventoryItem fetchTarget;
+	Component fetchTarget;
 	GameObject fetchPartner;
 	GameObject prospectiveHero;
 	(GameObject Partner, bool ReturnedItem) readyForThrow;
@@ -46,7 +46,7 @@ public sealed partial class MountedPawn
 		if ( !Application.IsDedicatedServer && Mouth.IsValid() ) FoodCrumbs?.Clone( global::Transform.Zero, Mouth );
 	}
 
-	internal static void CallDogs( BaseInventoryItem item, string animalClass, GameObject thrower )
+	internal static void CallDogs( Component item, string animalClass, GameObject thrower )
 	{
 		MountedPawn closest = null;
 		const float range = 2048 * Units.InchesPerUnit;
@@ -63,7 +63,7 @@ public sealed partial class MountedPawn
 		closest?.ConsiderPickup( item, thrower );
 	}
 
-	internal void ConsiderPickup( BaseInventoryItem item, GameObject thrower )
+	internal void ConsiderPickup( Component item, GameObject thrower )
 	{
 		if ( fetchTarget == item || ActiveSchedule is FetchSchedule fetch && fetch.IsFetching( item ) ) return;
 		if ( affection <= 0 && ActiveSchedule is AskForAttentionSchedule ) LeaveCompanion();
@@ -86,16 +86,16 @@ public sealed partial class MountedPawn
 	sealed class FetchSchedule : BaseSchedule
 	{
 		const float PickupRadius = 70 * Units.InchesPerUnit;
-		BaseInventoryItem target;
+		Component target;
 		GameObject partner, mouth;
 		bool grabbing;
 		public bool StartedPickup { get; private set; }
-		public bool IsFetching( BaseInventoryItem item ) => target == item;
+		public bool IsFetching( Component item ) => target == item;
 		public bool Carrying => target.IsValid() && mouth.IsValid() && target.GameObject.Parent == mouth;
 		public bool IsFetchingFoodFrom( GameObject attacker ) => partner == attacker && target is FoodPickup;
 		public override int Priority => SchedulePriorities.Ambient;
 		protected override bool ShouldCancel() => !partner.IsValid() || !mouth.IsValid()
-			|| (!grabbing && target is not null && (!target.IsValid() || target.Inventory.IsValid()));
+			|| (!grabbing && target is not null && (!target.IsValid() || target is BaseInventoryItem inventoryItem && inventoryItem.Inventory.IsValid() || target is ZombieHead { Dissolving: true }));
 
 		protected override void OnStart()
 		{
@@ -116,6 +116,7 @@ public sealed partial class MountedPawn
 			if ( !Carrying ) return;
 			target.GameObject.SetParent( null, true );
 			target.Transform.ClearInterpolation();
+			if ( target is ZombieHead head ) head.SetCarried( false );
 			if ( target.GetComponent<Rigidbody>() is { } body ) body.Velocity = Vector3.Down * (200 * Units.InchesPerUnit);
 		}
 
@@ -132,8 +133,8 @@ public sealed partial class MountedPawn
 		{
 			TimeUntil grab;
 
-			static bool CanGrab( BaseInventoryItem item ) => item.IsValid() && !item.GameObject.IsDestroyed
-				&& !item.Inventory.IsValid() && item is not BaseCombatWeapon { IsHeld: true }
+			static bool CanGrab( Component item ) => item.IsValid() && !item.GameObject.IsDestroyed
+				&& item is not ZombieHead { Dissolving: true } && (item is not BaseInventoryItem pickup || !pickup.Inventory.IsValid()) && item is not BaseCombatWeapon { IsHeld: true }
 				&& !item.GetComponentInParent<MountedPawn>().IsValid();
 
 			protected override void OnStart()
@@ -162,8 +163,8 @@ public sealed partial class MountedPawn
 					float nearest = float.MaxValue;
 					foreach ( var obj in dog.Scene.FindInPhysics( new Sphere( center, reach ) ) )
 					{
-						var pickup = obj.GetComponentInParent<BaseInventoryItem>();
-						if ( pickup is not (Weapons.Weapon or PowerupPickup) || !CanGrab( pickup ) ) continue;
+						Component pickup = obj.GetComponentInParent<BaseInventoryItem>() ?? (Component)obj.GetComponentInParent<ZombieHead>();
+						if ( pickup is not (Weapons.Weapon or PowerupPickup or ZombieHead) || !CanGrab( pickup ) ) continue;
 						float distance = pickup.WorldPosition.DistanceSquared( center );
 						if ( distance >= nearest ) continue;
 						nearest = distance;
@@ -187,6 +188,7 @@ public sealed partial class MountedPawn
 				}
 				var scale = item.WorldScale;
 				fetch.target = item;
+				if ( item is ZombieHead head ) head.SetCarried( true );
 				item.GameObject.SetParent( bone, false );
 				item.LocalPosition = Vector3.Zero;
 				item.LocalRotation = Rotation.FromPitch( -16000 * (360f / 65536) );

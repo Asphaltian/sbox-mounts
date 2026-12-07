@@ -151,6 +151,7 @@ internal sealed partial class PawnCatalog
 		public string[] LinkedAnimations;
 		public bool WeekendCow, IgnoresMilkBucket, RunsScaredWhenHit, RearsWhenHit, NoRearUp, WeekendElephant, Persistent, AuthorityClass;
 		public ZombieHead.DissolveSettings HeadDissolve;
+		public string HeadFetchAnimalClass;
 		public float Mass, HeadMomentum, HeadMass, HeadRadius, MacheteScale;
 		public bool CanLoseHead, SurvivesMacheteHits;
 		public string Trumpet, ChargingSound;
@@ -289,7 +290,7 @@ internal sealed partial class PawnCatalog
 			if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) )
 			{
 				var head = Resolve( data.HeadClass );
-				if ( data.Zombie ) data = data with { HeadMass = head.Mass > 0 ? head.Mass : Resolve( "Engine/Actor" ).Mass, HeadRadius = head.Radius,
+				if ( data.Zombie ) data = data with { HeadMass = head.Mass > 0 ? head.Mass : Resolve( "Engine/Actor" ).Mass, HeadRadius = head.Radius, HeadFetchAnimalClass = head.HeadFetchAnimalClass,
 					HeadDissolve = head.HeadDissolve with { Effect = weapons.RegisterSpriteEffect( context, head.HeadDissolve.Effect ) } };
 				if ( data.HeadSkin is not null )
 				{
@@ -646,6 +647,7 @@ internal sealed partial class PawnCatalog
 					case "bIsFemale": data.Female = tag.BoolValue; break;
 					case "CowMilkMax": data.CowMilk = reader.ReadSingle(); break;
 					case "bDiesAfterMilked": data.DiesAfterMilked = tag.BoolValue; break;
+					case "AnimalClassString": data.HeadFetchAnimalClass = reader.ReadText( tag.End - stream.Position ); break;
 					case "TimeTillDissolve": data.HeadDissolve.Delay = reader.ReadSingle(); break;
 					case "DissolveTime": data.HeadDissolve.Duration = reader.ReadSingle(); break;
 					case "DissolveRate": data.HeadDissolve.Rate = reader.ReadSingle(); break;

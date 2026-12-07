@@ -30,8 +30,7 @@ public sealed partial class MountedPawn
 				if ( head.GameObject.GetBounds().ClosestPoint( dog.Mouth.WorldPosition ).Distance( dog.Mouth.WorldPosition ) > Reach + dog.GetComponent<NavMeshAgent>().Radius ) return;
 
 				var scale = head.WorldScale;
-				head.GetComponent<Rigidbody>().Enabled = false;
-				head.GetComponent<SphereCollider>().Enabled = false;
+				head.SetCarried( true );
 				head.GameObject.SetParent( dog.Mouth, false );
 				head.LocalPosition = Vector3.Zero;
 				head.LocalRotation = Rotation.FromPitch( -16000 * (360f / 65536) );
