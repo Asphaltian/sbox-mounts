@@ -204,7 +204,9 @@ public abstract partial class GameMount
 				}
 				if ( type == "LevelInfo" )
 				{
-					AddEnvironment( world, new UnrealZone( stream, package, actor ) );
+					var zone = new UnrealZone( stream, package, actor );
+					AddEnvironment( world, zone );
+					if ( !sky ) AddZoneLighting( world, bsp, stream, zone.Ambient, skyZone );
 					continue;
 				}
 				string defaultMesh = null;
@@ -283,6 +285,7 @@ public abstract partial class GameMount
 		protected override void OnSceneUnloaded()
 		{
 			worldModel = null;
+			zoneLighting = null;
 			foliageModels.Clear();
 		}
 	}

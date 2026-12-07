@@ -18,6 +18,7 @@ internal sealed partial class UnrealBsp
 	public int[] Vertices { get; }
 	public Section[] Sections { get; }
 	public LightmapAtlas[] Lightmaps { get; }
+	readonly int[] zoneActors;
 
 	public UnrealBsp( Stream stream, UnrealPackage package, UnrealPackage.Export model )
 	{
@@ -37,7 +38,7 @@ internal sealed partial class UnrealBsp
 		reader.ReadInt32(); // Number of shared sides.
 		int zones = reader.ReadInt32();
 		if ( zones < 0 || zones > 256 ) throw new InvalidDataException( "Invalid BSP zone count." );
-		var zoneActors = new int[zones];
+		zoneActors = new int[zones];
 		for ( int i = 0; i < zones; i++ )
 		{
 			zoneActors[i] = reader.ReadIndex();
@@ -74,7 +75,7 @@ internal sealed partial class UnrealBsp
 			reader.Skip( 4 ); // Node count.
 			return new Section( vertices, material, flags, reader.ReadInt32() );
 		} );
-		Lightmaps = ReadLightmaps( reader, package, zoneActors );
+		Lightmaps = ReadLightmaps( reader, package );
 	}
 
 	internal sealed record LightmapAtlas( int Width, int Height, Mip Full, Mip Half )
@@ -96,7 +97,7 @@ internal sealed partial class UnrealBsp
 
 	internal readonly record struct Mip( long Offset, int Length );
 
-	LightmapAtlas[] ReadLightmaps( ExportReader reader, UnrealPackage package, int[] zoneActors )
+	LightmapAtlas[] ReadLightmaps( ExportReader reader, UnrealPackage package )
 	{
 		int patches = reader.ReadIndex();
 		if ( patches < 0 || patches > (reader.End - reader.BaseStream.Position) / 113 ) throw new InvalidDataException( "Invalid BSP lightmap count." );
