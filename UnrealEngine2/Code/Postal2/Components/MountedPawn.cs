@@ -226,7 +226,9 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			var death = AlternateDeathGraph is not null && Game.Random.Float() < 0.5f ? AlternateDeathGraph : DeathGraph;
 			if ( death is null || (graph = Graph.Load( death )) is null ) return null;
 		}
-		var body = Renderer.GameObject.Clone( Renderer.WorldTransform, startEnabled: false, name: $"{DisplayName} corpse" );
+		// Clone preserves the model's local scale. Supply only the scale inherited from the pawn.
+		var transform = Renderer.WorldTransform.WithScale( WorldScale );
+		var body = Renderer.GameObject.Clone( transform, startEnabled: false, name: $"{DisplayName} corpse" );
 		body.Tags.Add( "removable", "corpse" );
 		foreach ( var hitbox in body.GetComponentsInChildren<ManualHitbox>( true ) ) hitbox.Destroy();
 		var renderer = body.GetComponent<SkinnedModelRenderer>( true );
