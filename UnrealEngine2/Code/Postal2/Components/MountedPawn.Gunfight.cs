@@ -73,8 +73,8 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 
 	protected override void OnDeath( IDamageable.DeathEvent death )
 	{
-		// Release the fetched item before the mouth attachment is destroyed with the dog.
-		if ( ActiveSchedule is FetchSchedule ) EndCurrentSchedule();
+		// Release carried items and put the phone away before the renderer is cloned for the corpse.
+		if ( ActiveSchedule is FetchSchedule or PhoneCallSchedule ) EndCurrentSchedule();
 		if ( GetComponent<BaseNpcInventory>() is { } items )
 		{
 			var active = items.ActiveItem;

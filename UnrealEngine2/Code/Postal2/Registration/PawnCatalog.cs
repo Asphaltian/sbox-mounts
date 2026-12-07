@@ -60,9 +60,10 @@ internal sealed partial class PawnCatalog
 		public float PounceRate, CatchChance;
 		public bool NoExtendedAnims, CannotTrain, IgnoresSenses, IgnoresHearing, Feline;
 		public float JumpSpeed, GroundSpeedMax, PounceSpeed;
-		public string Hiss, Sniff, Purr, CatPickupSound;
+		public string Hiss, Sniff, Purr, ThrownSound, CatPickupSound;
 		public string[] Meows;
 		public float Stomach, Beg;
+		public string PleaGroup;
 		public MountedPawn.VoiceLine[] Pleas, Crying, FrightenedApologies, TrashTalk;
 		public bool Feminine, Ghetto, Fat;
 		public int AnimGroup;
@@ -91,6 +92,7 @@ internal sealed partial class PawnCatalog
 		public int NotifyTime;
 		public bool ReportsDeath;
 		public float CrouchHeight, CrouchRadius;
+		public float DeathCrawlHeight, DeathCrawlRadius, DeathCrawlingPct;
 		public float SafeRange, PainThreshold, Fitness, FriendDamageThreshold;
 		public float SeeViewCone, ReportLooksRadius, SwitchWeaponFrequency, HolsterFrequency;
 		public bool DrawWeaponWhenIdle;
@@ -286,7 +288,8 @@ internal sealed partial class PawnCatalog
 				var dialog = data.Cop ? (female ? "BasePeople/DialogFemaleCop" : "BasePeople/DialogMaleCop")
 					: data.Dialog ?? $"BasePeople/{voice}{variant}";
 				var lines = Voice( dialog, files, mount, voices );
-				data = data with { CellGreetings = lines[56].Lines, CellTalk = lines[57].Lines, PantsDownRemarks = lines[58].Lines, ClearShotLines = lines[59].Lines, GetDownLines = lines[60].Lines, ApplauseLines = lines[61].Lines, PleasureResponses = lines[55].Lines, Sneezes = lines[54].Lines, HurtSounds = lines[0].Paths, Screams = lines[1].Paths, FireScreams = lines[23].Paths, Surprised = lines[2].Lines, WatchingCrazy = lines[41].Lines, FireRemarks = lines[69].Lines, Pleas = lines[skinGroup is 'B' or 'M' or 'A' or 'H' ? 44 : 42].Lines, Crying = lines[43].Lines, FrightenedApologies = lines[45].Lines, TrashTalk = lines[46].Lines, Report = new( lines[47].Lines, lines[48].Lines, lines[49].Lines, lines[51].Lines ), PhotoReaction = lines[3].Lines,
+				int plea = skinGroup is 'B' or 'M' or 'A' or 'H' ? 44 : 42;
+				data = data with { Dialog = dialog, CellGreetings = lines[56].Lines, CellTalk = lines[57].Lines, PantsDownRemarks = lines[58].Lines, ClearShotLines = lines[59].Lines, GetDownLines = lines[60].Lines, ApplauseLines = lines[61].Lines, PleasureResponses = lines[55].Lines, Sneezes = lines[54].Lines, HurtSounds = lines[0].Paths, Screams = lines[1].Paths, FireScreams = lines[23].Paths, Surprised = lines[2].Lines, WatchingCrazy = lines[41].Lines, FireRemarks = lines[69].Lines, PleaGroup = VoiceGroups[plea], Pleas = lines[plea].Lines, Crying = lines[43].Lines, FrightenedApologies = lines[45].Lines, TrashTalk = lines[46].Lines, Report = new( lines[47].Lines, lines[48].Lines, lines[49].Lines, lines[51].Lines ), PhotoReaction = lines[3].Lines,
 					PetitionReplies = new( Agreement: lines[4].Lines, Apology: lines[5].Lines, Refusal: lines[6].Lines, Bothered: lines[7].Lines ), WetReaction = lines[8].Lines, NauseaSounds = lines[9].Paths, VomitSounds = lines[10].Paths,
 					InsultReplies = new( lines[20].Lines, lines[21].Lines, lines[22].Paths ), AttackAnimal = lines[19].Paths, CallCat = lines[15].Paths, HateCat = lines[16].Paths, TellOffLines = lines[14].Lines, Greeting = new( Questions: lines[11].Lines, Replies: lines[12].Lines, FollowUps: lines[13].Lines ),
 					Female = female, HotGreeting = new( lines[35].Lines, lines[36].Lines, lines[37].Lines ), SmallTalk = new( Questions: lines[17].Lines, Replies: lines[14].Lines, FollowUps: lines[18].Lines ),
@@ -593,6 +596,7 @@ internal sealed partial class PawnCatalog
 					case "PainSoundInterval": data.PainInterval = reader.ReadRange( tag ); break;
 					case "IdleDialogInterval" or "IdleDialogIntervals": data.IdleInterval = reader.ReadRange( tag ); break;
 					case "Purr" when key == "People/CatPawn": data.Purr = ReadSound(); break;
+					case "Thrown" when data.Feline && tag.Type == 5: data.ThrownSound = ReadSound(); break;
 					case "Meow1" or "Meow2" or "Meow3" when key == "People/CatPawn":
 						data.Meows ??= new string[3];
 						data.Meows[tag.Name[^1] - '1'] = ReadSound();
@@ -759,6 +763,9 @@ internal sealed partial class PawnCatalog
 					case "HealthMax": data.Health = reader.ReadSingle(); break;
 					case "CrouchRadius": data.CrouchRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "CrouchHeight": data.CrouchHeight = reader.ReadSingle() * 2 * Units.InchesPerUnit; break;
+					case "DeathCrawlHeight": data.DeathCrawlHeight = reader.ReadSingle() * 2 * Units.InchesPerUnit; break;
+					case "DeathCrawlRadius": data.DeathCrawlRadius = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "DeathCrawlingPct": data.DeathCrawlingPct = reader.ReadSingle(); break;
 					case "CollisionRadius": data.Radius = reader.ReadSingle() * Units.InchesPerUnit; break;
 					case "CollisionHeight": data.Height = reader.ReadSingle() * 2 * Units.InchesPerUnit; break;
 				}

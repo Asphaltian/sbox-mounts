@@ -16,9 +16,13 @@ public sealed class DeadBodyMarker : Component
 	{
 		if ( !Networking.IsHost || Interval <= 0 || nextNotice > 0 ) return;
 		nextNotice = Interval;
-		var center = GameObject.GetBounds().Center;
-		foreach ( var obj in Scene.FindInPhysics( new Sphere( center, Range ) ) )
-			obj.GetComponentInParent<MountedPawn>()?.NoticeBody( GameObject, center );
+		NotifyWitnesses( GameObject, GameObject.GetBounds().Center, Range );
+	}
+
+	internal static void NotifyWitnesses( GameObject body, Vector3 center, float range )
+	{
+		foreach ( var obj in body.Scene.FindInPhysics( new Sphere( center, range ) ) )
+			obj.GetComponentInParent<MountedPawn>()?.NoticeBody( body, center );
 	}
 }
 

@@ -67,10 +67,12 @@ public abstract class PowerupPickup : BaseInventoryItem, Component.ICollisionLis
 		nextNotice = 0;
 	}
 
+	internal static bool IsLanding( Collision collision ) => !collision.Other.IsTrigger
+		&& collision.Contact.Point.z < collision.Self.Collider.GetWorldBounds().Center.z && System.MathF.Abs( collision.Contact.Normal.z ) >= 0.7f;
+
 	void ICollisionListener.OnCollisionStart( Collision collision )
 	{
-		if ( !Networking.IsHost || landed || Inventory.IsValid() || collision.Other.IsTrigger
-			|| collision.Contact.Point.z >= collision.Self.Collider.GetWorldBounds().Center.z || System.MathF.Abs( collision.Contact.Normal.z ) < 0.7f ) return;
+		if ( !Networking.IsHost || landed || Inventory.IsValid() || !IsLanding( collision ) ) return;
 		landed = true;
 		if ( this is MoneyPickup money && thrower.IsValid() && thrower.GetComponent<PlayerController>().IsValid() )
 			Npcs.MountedPawn.CallDogs( this, money.FetchAnimalClass, thrower );
@@ -82,9 +84,9 @@ public abstract class PowerupPickup : BaseInventoryItem, Component.ICollisionLis
 		if ( !Networking.IsHost || !landed || NoticeInterval <= 0 || nextNotice > 0 || Inventory.IsValid() ) return;
 		nextNotice = NoticeInterval;
 		if ( GetComponentInParent<Npcs.MountedPawn>().IsValid() ) return;
-		foreach ( var pawn in Scene.GetAllComponents<Npcs.MountedPawn>() )
+		foreach ( var obj in Scene.FindInPhysics( new Sphere( WorldPosition, NoticeRadius ) ) )
 		{
-			if ( pawn.WorldPosition.DistanceSquared( WorldPosition ) > NoticeRadius * NoticeRadius ) continue;
+			if ( obj.GetComponent<Npcs.MountedPawn>() is not { } pawn ) continue;
 			if ( this is FoodPickup food && pawn.Mouth.IsValid() && pawn.Health > 0 && thrower.IsValid() ) pawn.ConsiderPickup( food, thrower );
 			if ( AttractsBystanders ) pawn.NoticePickup( this );
 		}

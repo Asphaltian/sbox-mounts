@@ -46,6 +46,7 @@ public sealed partial class MountedPawn
 	sealed class CowChargeSchedule : BaseSchedule
 	{
 		public GameObject Target { get; set; }
+		public bool BumpedByPawn { get; set; }
 		public bool Hit { get; set; }
 		public bool HitWall { get; set; }
 		public override int Priority => SchedulePriorities.Survival;
@@ -54,7 +55,7 @@ public sealed partial class MountedPawn
 		protected override void OnStart()
 		{
 			var cow = (MountedPawn)Npc;
-			Hit = HitWall = false;
+			BumpedByPawn = Hit = HitWall = false;
 			cow.Movement.Stop();
 			cow.Animation.SetLookTarget( Target );
 			cow.PlayGesture( "precharge" );
@@ -64,6 +65,8 @@ public sealed partial class MountedPawn
 
 		sealed class Windup( float duration, CowChargeSchedule charge ) : WaitTask( duration )
 		{
+			protected override TaskResult OnUpdate() => charge.BumpedByPawn ? TaskResult.Success : base.OnUpdate();
+
 			protected override void OnEnd()
 			{
 				var cow = (MountedPawn)Npc;

@@ -63,6 +63,7 @@ public sealed partial class MountedPawn
 			damage.Tags.Add( "melee" );
 			damage.Tags.Add( "animal_attack" );
 			victim.OnDamage( damage );
+			AlertAnimalAttackWitnesses( actor );
 		}
 	}
 

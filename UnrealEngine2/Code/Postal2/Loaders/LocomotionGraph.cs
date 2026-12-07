@@ -71,6 +71,13 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var crouch = walkName is null ? null : FindClip( "c_base_pose" );
 		var crouching = crouch is null ? default : builder.BoolParameter( "crouching" );
 		var kneeling = canTalk ? FindClip( "c_base_beg" ) : null;
+		var crawl = kneeling is not null ? FindClip( "p_deathcrawl" ) : null;
+		var woundedFall = crawl is null ? null : fall ?? FindClip( "pl_s_fall_fore_inplace" ) ?? FindClip( "s_fall_fore_inplace" );
+		var crawling = woundedFall is null ? default : builder.BoolParameter( "wounded_crawl" );
+		var proneBeg = woundedFall is null ? null : FindClip( "p_beg" );
+		var proneCower = woundedFall is null ? null : cower ?? FindClip( "p_cower" );
+		var proneBegging = proneBeg is null ? default : builder.BoolParameter( "prone_beg" );
+		var proneCowering = proneCower is null ? default : builder.BoolParameter( "prone_cower" );
 		var begging = kneeling is null ? default : builder.BoolParameter( "begging" );
 		var right = canTalk ? FindClip( "s_look_right" ) : null;
 		var left = canTalk ? FindClip( "s_look_left" ) : null;
@@ -415,6 +422,29 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 
 		Graph Build( GraphBuilder.Node output )
 		{
+			if ( woundedFall is not null )
+			{
+				var posture = builder.StateMachine();
+				var upright = posture.AddState( output );
+				var drop = posture.AddState( builder.Clip( woundedFall, new() { Speed = ForwardFallRate, Looping = false, SampleRootMotion = false } ) );
+				var prone = posture.AddState( builder.Clip( crawl, new() { Looping = true, SampleRootMotion = false } ) );
+				var transition = new GraphBuilder.TransitionSettings { Duration = 0.25f };
+				posture.AddTransition( upright, drop, crawling, transition );
+				posture.AddTransition( drop, prone, posture.Completed( drop ), transition );
+				posture.AddTransition( drop, upright, builder.Not( crawling ), transition );
+				posture.AddTransition( prone, upright, builder.Not( crawling ), transition );
+				AddProneReaction( proneBegging, proneBeg );
+				AddProneReaction( proneCowering, proneCower );
+				void AddProneReaction( GraphBuilder.Node active, Clip clip )
+				{
+					if ( clip is null ) return;
+					var state = posture.AddState( builder.Clip( clip, new() { Looping = true, SampleRootMotion = false } ) );
+					posture.AddTransition( prone, state, active, new GraphBuilder.TransitionSettings { Duration = 0.5f } );
+					posture.AddTransition( state, upright, builder.Not( crawling ), transition );
+					posture.AddTransition( state, prone, builder.Not( active ), transition );
+				}
+				output = posture.Build();
+			}
 			if ( shockClip is null ) return builder.Create( output, Path );
 			var shock = builder.StateMachine();
 			var normal = shock.AddState( output );
@@ -430,7 +460,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			var cowering = builder.Compare( cowerRate, GraphBuilder.FloatComparison.GreaterThan, 0 );
 			var recovery = builder.StateMachine();
 			var up = recovery.AddState( standing );
-			var down = recovery.AddState( builder.Clip( fall, new() { Speed = ShockFallRate, Looping = false, SampleRootMotion = false } ) );
+			var down = recovery.AddState( builder.Clip( fall, new() { Speed = ForwardFallRate, Looping = false, SampleRootMotion = false } ) );
 			var curled = recovery.AddState( builder.SpeedScale( builder.Clip( cower, new() { Looping = true, SampleRootMotion = false } ), cowerRate ) );
 			recovery.AddTransition( up, down, falling, new GraphBuilder.TransitionSettings { Duration = 0.3f } );
 			recovery.AddTransition( down, curled, cowering, new GraphBuilder.TransitionSettings { Duration = 0.5f } );
@@ -459,7 +489,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		return path is null ? null : Clip.Load( path );
 	}
 
-	internal const float ShockFallRate = 3;
+	internal const float ForwardFallRate = 3;
 	internal const float PersonShockRate = 1.5f;
 
 	internal static string FindShockClipPath( GameMount mount, string model, string core, string extra, string[] linked ) =>

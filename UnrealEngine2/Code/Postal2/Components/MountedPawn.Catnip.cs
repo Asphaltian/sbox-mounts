@@ -19,22 +19,25 @@ public sealed partial class MountedPawn
 	sealed class CatnipSchedule : BaseSchedule
 	{
 		public CatnipTin Tin;
-		Vector3 destination;
-		bool covered;
+		BBox originalBounds;
+		bool moved, covered;
 		public override int Priority => SchedulePriorities.Ambient;
 		public override bool Interruptible => false;
 
 		protected override void OnStart()
 		{
-			covered = false;
+			moved = covered = false;
 			if ( !Tin.IsValid() ) return;
-			destination = Tin.WorldPosition;
-			AddTask( new ApproachTinTask( this, destination, Game.Random.Float( 50, 150 ) * Units.InchesPerUnit ) { Speed = ((MountedPawn)Npc).TrotSpeed } );
+			originalBounds = Tin.GetComponent<ModelRenderer>().Bounds;
+			AddTask( new ApproachTinTask( this, Game.Random.Float( 50, 150 ) * Units.InchesPerUnit ) { Speed = ((MountedPawn)Npc).TrotSpeed } );
 		}
 
 		void PawAtTin()
 		{
-			AddTask( new LookAtTask( Npc.WorldPosition + (Npc.WorldPosition - destination).WithZ( 0 ) ) );
+			// A newly landed tin can settle slightly while still occupying the same spot.
+			moved = Tin.IsValid() && !originalBounds.Overlaps( Tin.GetComponent<ModelRenderer>().Bounds );
+			if ( ShouldCancel() ) return;
+			AddTask( new LookAtTask( Npc.WorldPosition + (Npc.WorldPosition - Tin.WorldPosition).WithZ( 0 ) ) );
 			var cat = ((MountedPawn)Npc).Cat;
 			AddTask( new CoverTask( this, cat.CoverTime ) );
 			AddTask( new CatnipPoseTask( cat, true ) );
@@ -43,7 +46,7 @@ public sealed partial class MountedPawn
 			AddTask( new CatnipPoseTask( cat, false ) );
 		}
 
-		protected override bool ShouldCancel() => !covered && (!Tin.IsValid() || !Tin.Active || Tin.WorldPosition.DistanceSquared( destination ) > 1);
+		protected override bool ShouldCancel() => !covered && (!Tin.IsValid() || !Tin.Active || moved);
 
 		protected override void OnEnd()
 		{
@@ -61,7 +64,7 @@ public sealed partial class MountedPawn
 			Tin = null;
 		}
 
-		sealed class ApproachTinTask( CatnipSchedule visit, Vector3 position, float radius ) : MoveToTask( position, radius )
+		sealed class ApproachTinTask( CatnipSchedule visit, float radius ) : ApproachMovingTargetTask( visit.Tin.GameObject, radius )
 		{
 			protected override void OnEnd()
 			{

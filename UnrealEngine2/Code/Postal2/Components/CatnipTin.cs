@@ -3,7 +3,7 @@ using UnrealEngine2.Postal2.Npcs;
 
 namespace UnrealEngine2.Postal2;
 
-public sealed class CatnipTin : Component
+public sealed class CatnipTin : Component, Component.ICollisionListener
 {
 	[Property] public Model Dish { get; set; }
 	[Property] public Model Lid { get; set; }
@@ -14,26 +14,40 @@ public sealed class CatnipTin : Component
 	[Property] public float LidLift { get; set; }
 	[Property] public float LidSpin { get; set; }
 	TimeUntil nextNotice;
-	bool opened;
+	[Sync( SyncFlags.FromHost ), Change( nameof( OnOpenedChanged ) )] bool Opened { get; set; }
+	bool landed;
+	GameObject vapor;
+
+	void ICollisionListener.OnCollisionStart( Collision collision )
+	{
+		if ( Networking.IsHost && !landed && PowerupPickup.IsLanding( collision ) ) landed = true;
+	}
 
 	protected override void OnUpdate()
 	{
-		if ( opened || !Networking.IsHost || nextNotice > 0 || !GetComponent<Rigidbody>().Sleeping ) return;
+		if ( Opened || !Networking.IsHost || nextNotice > 0 || !landed ) return;
 		nextNotice = NoticeInterval;
-		foreach ( var pawn in Scene.GetAllComponents<MountedPawn>() )
-			if ( pawn.Cat.IsValid() && pawn.WorldPosition.DistanceSquared( WorldPosition ) <= NoticeRadius * NoticeRadius )
+		foreach ( var obj in Scene.FindInPhysics( new Sphere( WorldPosition, NoticeRadius ) ) )
+			if ( obj.GetComponent<MountedPawn>() is { } pawn && pawn.Cat.IsValid() )
 				pawn.NoticeCatnip( this );
+	}
+
+	protected override void OnStart() => ApplyOpenState();
+	void OnOpenedChanged( bool before, bool after ) => ApplyOpenState();
+
+	void ApplyOpenState()
+	{
+		if ( !Opened ) return;
+		GetComponent<Rigidbody>( true ).Enabled = false;
+		GetComponent<BoxCollider>( true ).Enabled = false;
+		GetComponent<ModelRenderer>().Model = Dish;
+		if ( !Application.IsDedicatedServer && Puff.IsValid() && !vapor.IsValid() ) vapor = Puff.Clone( global::Transform.Zero, GameObject );
 	}
 
 	internal void Open()
 	{
-		if ( opened ) return;
-		opened = true;
-		GetComponent<Rigidbody>().Enabled = false;
-		GetComponent<BoxCollider>().Enabled = false;
-		GetComponent<ModelRenderer>().Model = Dish;
-		if ( Puff.IsValid() ) Puff.Clone( WorldTransform, GameObject );
-		GameObject.Network.Refresh();
+		if ( Opened ) return;
+		Opened = true;
 
 		var lid = new GameObject( true, "Catnip tin lid" ) { WorldTransform = WorldTransform };
 		lid.AddComponent<ModelRenderer>().Model = Lid;

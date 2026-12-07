@@ -65,18 +65,18 @@ public sealed partial class MountedPawn
 	{
 		if ( answer is PetitionAnswer.Agree or PetitionAnswer.Apologize ) GestureWhileTalking();
 		else PlayGesture( Game.Random.Int( 0, 1 ) == 0 ? "s_angry" : "s_midfinger" );
-		var choices = answer switch
+		var (group, choices) = answer switch
 		{
-			PetitionAnswer.TellOff => TellOffLines,
-			PetitionAnswer.Agree => PetitionReplies.Agreement,
-			PetitionAnswer.Apologize => PetitionReplies.Apology,
-			PetitionAnswer.Refuse => PetitionReplies.Refusal,
-			PetitionAnswer.Bothered => PetitionReplies.Bothered,
-			_ => null
+			PetitionAnswer.TellOff => ("lGenericAnswer", TellOffLines),
+			PetitionAnswer.Agree => ("lSignPetition", PetitionReplies.Agreement),
+			PetitionAnswer.Apologize => ("lApologize", PetitionReplies.Apology),
+			PetitionAnswer.Refuse => ("lDontSignPetition", PetitionReplies.Refusal),
+			PetitionAnswer.Bothered => ("lPetitionBother", PetitionReplies.Bothered),
+			_ => (null, null)
 		};
 		if ( choices is not { Length: > 0 } ) return 0;
-		var line = Game.Random.FromArray( choices );
-		PlayVoice( line.Path, false, interrupt: answer == PetitionAnswer.TellOff );
+		var line = Scene.GetSystem<DialogueVoices>().Next( DialogueClass, group, choices );
+		PlayVoice( line.Path, false, interrupt: true );
 		return answer == PetitionAnswer.TellOff ? 1 : line.Duration;
 	}
 

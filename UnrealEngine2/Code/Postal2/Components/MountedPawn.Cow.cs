@@ -131,7 +131,11 @@ public sealed partial class MountedPawn
 	{
 		var charge = ActiveSchedule as CowChargeSchedule;
 		if ( charge is null && ActiveSchedule is not ScaredCowSchedule ) return false;
-		if ( charge is not null && !LoweredHorns ) return true;
+		if ( charge is not null && !LoweredHorns )
+		{
+			if ( npc.IsValid() || actor.GetComponent<PlayerController>().IsValid() ) charge.BumpedByPawn = true;
+			return true;
+		}
 		if ( Health <= 0 || npc == this || npc is { Health: <= 0 } || SameGang( npc as MountedPawn )
 			|| (!npc.IsValid() && !actor.GetComponent<PlayerController>().IsValid())
 			|| actor.GetComponentInChildren<IDamageable>() is not { } target ) return true;
@@ -141,7 +145,7 @@ public sealed partial class MountedPawn
 			&& (npc?.GetComponent<NavMeshAgent>()?.Radius ?? 0) <= 50 * Units.InchesPerUnit )
 		{
 			if ( npc is not MountedPawn { Animal: true } animal ) return true;
-			animal.StartledByCow( this );
+			animal.StartledByAnimal( this );
 		}
 		else
 		{
@@ -162,20 +166,20 @@ public sealed partial class MountedPawn
 		return true;
 	}
 
-	void StartledByCow( MountedPawn cow )
+	void StartledByAnimal( MountedPawn animal )
 	{
 		if ( Stationary || PanickingOnFire || ActiveSchedule?.Priority >= SchedulePriorities.Survival ) return;
 		if ( Cat.IsValid() )
 		{
-			danger = cow.GameObject;
+			danger = animal.GameObject;
 			EndCurrentSchedule();
 		}
 		else if ( BiteDamage > 0 )
 		{
 			if ( ActiveSchedule is WatchPersonSchedule { Alerted: true, Staring: false } ) return;
 			EndCurrentSchedule();
-			if ( HatesGang( cow.GameObject ) ) quarry = cow.GameObject;
-			else observation = WatchPerson( cow.GameObject, alerted: true );
+			if ( HatesGang( animal.GameObject ) ) quarry = animal.GameObject;
+			else observation = WatchPerson( animal.GameObject, alerted: true );
 		}
 		else if ( CowCalmDownChance >= 0 ) ScareCow();
 		else if ( Rearing is not null )

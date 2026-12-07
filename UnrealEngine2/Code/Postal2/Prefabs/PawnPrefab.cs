@@ -196,6 +196,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.Cat.RestTime = Clip.Load( $"{path}/lay_on.anim" )?.Duration ?? 0;
 				npc.Cat.GetUpTime = Clip.Load( $"{path}/lay_out.anim" )?.Duration ?? 0;
 				npc.Cat.Hiss = data.Hiss;
+				npc.Cat.ThrownSound = data.ThrownSound;
 				npc.Cat.HearsDanger = hearsDanger;
 				npc.Cat.HissDuration = Clip.Load( $"{path}/hiss.anim" )?.Duration ?? 0;
 				var senses = root.GetOrAddComponent<SensesLayer>();
@@ -238,21 +239,19 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			if ( data.CanPlayPersonStuns )
 			{
 				float Duration( string name ) => LocomotionGraph.FindClipPath( Host, path, name, data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is { } clip ? Clip.Load( clip )?.Duration ?? 0 : 0;
+				var fall = Duration( "pl_s_fall_fore_inplace" );
+				npc.ForwardFallDuration = (fall > 0 ? fall : Duration( "s_fall_fore_inplace" )) / LocomotionGraph.ForwardFallRate;
+				npc.CowerDuration = Duration( "p_cower" );
 				if ( data.ShockScale > 0 )
 				{
 					npc.DazedDuration = Duration( "s_stunned" );
-					var fall = Duration( "pl_s_fall_fore_inplace" );
-					npc.ShockFallDuration = (fall > 0 ? fall : Duration( "s_fall_fore_inplace" )) / LocomotionGraph.ShockFallRate;
-					npc.CowerDuration = Duration( "p_cower" );
 				}
 				npc.Flashbang = new MountedPawn.FlashResponse( data.PainThreshold, data.Fitness, Duration( "pl_blindreaction_in" ),
 					Duration( "pl_blindreaction_loop" ), Duration( "pl_blindreaction_out" ), data.NoExtendedAnims ? 0 : Duration( "s_pant" ), data.OutOfBreath );
 			}
 			npc.WitnessRange = hearsDanger && (witness || data.BiteDamage > 0) ? witnessRange : 0;
-			if ( hearsDanger && (data.Feline || data.BiteDamage > 0 || (witness && !data.DogFriend)) )
-			{
-				npc.DogAttackRange = Host.AnimalAttackRange;
-			}
+			npc.AnimalAttackRange = Host.AnimalAttackRange;
+			npc.HearsAnimalAttacks = animalHearsDanger || (hearsDanger && (data.Feline || witness));
 			npc.AttackAnimal = data.AttackAnimal;
 			npc.ViolenceTolerance = data.ViolenceTolerance;
 			npc.Patience = data.Patience;
@@ -336,7 +335,6 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.Cowardice = 1 - data.PainThreshold.Clamp( 0, 1 );
 				npc.Confidence = data.Confidence;
 				npc.Greeting = data.Greeting;
-			npc.DialogueClass = data.Dialog;
 				npc.SmallTalk = data.SmallTalk;
 				if ( !data.NoExtendedAnims && LocomotionGraph.FindClipPath( Host, path, "kiss2", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
 					npc.HotGreeting = data.HotGreeting;
@@ -396,6 +394,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 					npc.VomitSounds = data.VomitSounds;
 				}
 			}
+			npc.DialogueClass = data.Dialog;
 			npc.PetitionReplies = data.PetitionReplies;
 			npc.Animal = data.Animal;
 			if ( data.WeekendCow ) root.Tags.Add( "postal2_awcow" );
@@ -404,7 +403,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				var gesture = data.NoRearUp ? "idle" : "stand";
 				if ( Clip.Load( $"{path}/{gesture}.anim" ) is { } pose )
 				{
-					npc.Rearing = new( gesture, pose.Duration, data.Trumpet, Host.AnimalAttackRange, Clip.Load( $"{path}/idle.anim" )?.Duration ?? 0,
+					npc.Rearing = new( gesture, pose.Duration, data.Trumpet, Clip.Load( $"{path}/idle.anim" )?.Duration ?? 0,
 						Clip.Load( $"{path}/buck.anim" )?.Duration ?? 0, Clip.Load( $"{path}/gore.anim" )?.Duration ?? 0, data.WeekendElephant );
 					if ( data.ShakesGround ) npc.StampedeShakeInterval = Host.StampedeShakeInterval;
 					var charge = root.AddComponent<ElephantContact>();
@@ -548,6 +547,20 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				if ( !data.NoExtendedAnims && LocomotionGraph.FindClipPath( Host, path, "c_base_beg", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
 				{
 					npc.BegChance = data.Beg;
+					if ( data.DeathCrawlHeight > 0 && data.DeathCrawlRadius > 0 && data.DeathCrawlingPct > 0
+						&& npc.ForwardFallDuration > 0 && LocomotionGraph.FindClipPath( Host, path, "p_deathcrawl", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
+					{
+						npc.CrawlHull = root.AddComponent<BoxCollider>();
+						npc.CrawlHull.Enabled = false;
+						npc.CrawlHull.Surface = surface;
+						npc.CrawlHull.Friction = 0;
+						npc.CrawlHull.Center = Vector3.Up * (data.DeathCrawlHeight * 0.5f);
+						npc.CrawlHull.Scale = new( data.DeathCrawlRadius * 2, data.DeathCrawlRadius * 2, data.DeathCrawlHeight );
+						npc.CrawlSpeed = data.Speed * data.DeathCrawlingPct;
+						if ( LocomotionGraph.FindClipPath( Host, path, "p_beg", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is { } beg )
+							npc.ProneBegDuration = Clip.Load( beg )?.Duration ?? 0;
+					}
+					npc.PleaGroup = data.PleaGroup;
 					npc.Pleas = data.Pleas;
 					npc.FrightenedApologies = data.FrightenedApologies;
 					npc.TrashTalk = data.TrashTalk;
@@ -565,6 +578,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.Health = data.Health;
 			npc.HurtSounds = data.HurtSounds;
 			npc.Crying = data.Crying;
+			npc.CowerSounds = data.CowerSounds;
 			npc.Complains = data.Complains;
 			npc.DeathSounds = data.DeathSounds;
 			npc.HitStrength = data.HitStrength;
@@ -630,7 +644,6 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.BodyFlowDelay = bodyUrine.Delay;
 				npc.BodyFlowDuration = bodyUrine.Duration;
 				npc.ShockLines = data.ShockLines;
-				npc.CowerSounds = data.CowerSounds;
 			}
 			npc.Armor = data.Armor;
 			npc.MaxHealth = data.Health;

@@ -8,6 +8,23 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 {
+	class ApproachMovingTargetTask( GameObject target, float radius ) : MoveToTask( target, radius )
+	{
+		Vector3 lastGoal = target.WorldPosition;
+
+		protected override TaskResult OnUpdate()
+		{
+			var result = base.OnUpdate();
+			if ( result != TaskResult.Success || target.WorldPosition.DistanceSquared( lastGoal ) <= radius * radius ) return result;
+			// The target can move between the final path update and arrival.
+			lastGoal = target.WorldPosition;
+			var destination = target.GetBounds().ClosestPoint( Npc.WorldPosition );
+			if ( destination.DistanceSquared( Npc.WorldPosition ) <= radius * radius ) return result;
+			Npc.Movement.MoveTo( destination, radius, Speed );
+			return TaskResult.Running;
+		}
+	}
+
 	[Property] public bool ForbidRagdoll { get; set; }
 	[Property] public bool Stationary { get; set; }
 	[Property] public string AlternateDeathGraph { get; set; }
@@ -122,11 +139,20 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			flashReaction = null;
 		}
 		bool zombieReaction = UsesZombieController && (hit.AcceptedDamage > 0 || zombieBladeHit);
+		if ( ActiveSchedule is WoundedCrawlSchedule )
+		{
+			if ( hit.AcceptedDamage > 0 && hit.Instigator.IsValid() ) CryWhenWounded();
+			return;
+		}
 		if ( zombieReaction ) ReactToZombieHit( hit );
+		bool wasSpinning = Cat is { Whirling: true };
 		if ( flashReaction is null && !PanickingOnFire ) NoticeAttacker( hit, zombieBladeHit );
 		bool ownerHit = LimpsWhenOwnerHits && Hero.IsValid() && hit.Instigator == Hero;
 		bool interruptPain = ownerHit || zombieReaction;
-		if ( interruptPain || nextPain <= 0 )
+		// Knocking a cat out of its spin also triggers the falling cry on horizontal hits.
+		if ( Cat is { Whirling: false, ThrownSound: { } thrown } && (wasSpinning || hit.DamageInfo.Impulse is { z: not 0 }) )
+			PlayVoice( thrown, false, interrupt: true );
+		else if ( interruptPain || nextPain <= 0 )
 		{
 			if ( BiteDamage > 0 && danger.IsValid() ) PlayVoice( Whimper, false );
 			else Vocalize( HeadSevered ? SpitSounds : HurtSounds, interrupt: interruptPain );

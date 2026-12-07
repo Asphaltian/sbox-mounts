@@ -76,9 +76,19 @@ public sealed partial class MountedPawn
 
 	bool TrySniffCat()
 	{
-		var other = Senses.FindNearestVisible( "postal2_cat" )?.GetComponent<MountedPawn>();
-		if ( !other.IsValid() || other.Health <= 0 || other.catPartner.IsValid() || other.ActiveSchedule is not (WanderSchedule or StandingCatSchedule)
-			|| other.Animation.MoveVelocity.Length >= other.Movement.WalkSpeed || other.Senses.VisibleThreats.Count > 0 ) return false;
+		MountedPawn other = null;
+		var nearest = Senses.SightRange * Senses.SightRange;
+		foreach ( var npc in Scene.GetSystem<NpcSystem>().Npcs )
+		{
+			if ( npc is not MountedPawn { Cat: not null } cat || cat == this || cat.Health <= 0 || cat.catPartner.IsValid()
+				|| cat.ActiveSchedule is not (WanderSchedule or StandingCatSchedule) || cat.Animation.MoveVelocity.Length >= cat.Movement.WalkSpeed
+				|| cat.Senses.VisibleThreats.Count > 0 ) continue;
+			var distance = WorldPosition.DistanceSquared( cat.WorldPosition );
+			if ( distance >= nearest || !HasLineOfSight( cat.GameObject ) ) continue;
+			nearest = distance;
+			other = cat;
+		}
+		if ( other is null ) return false;
 
 		EndCurrentSchedule();
 		other.EndCurrentSchedule();

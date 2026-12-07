@@ -122,8 +122,7 @@ public sealed partial class MountedPawn
 		if ( HandleDervishHit( attacker, hit.AcceptedDamage ) ) return;
 		if ( ShockCycle > 0 && (shockSource.IsValid() || CowerRate != 0) )
 		{
-			if ( CowerRate > 0 && hit.AcceptedDamage > 0 && Crying is { Length: > 0 } )
-				PlayVoice( Game.Random.FromArray( Crying ).Path, false, interrupt: true );
+			if ( CowerRate > 0 && hit.AcceptedDamage > 0 ) PleadOrCry( false );
 			return;
 		}
 		if ( BiteDamage > 0 )
@@ -154,7 +153,15 @@ public sealed partial class MountedPawn
 		}
 		if ( ActiveSchedule is BegSchedule )
 		{
-			if ( Crying is { Length: > 0 } ) PlayVoice( Game.Random.FromArray( Crying ).Path, false, interrupt: true );
+			PleadOrCry( false );
+			if ( hit.AcceptedDamage > 0 && CrawlHull.IsValid() && Health <= MaxHealth * 0.4f && Health / MaxHealth < Game.Random.Float() )
+			{
+				EndCurrentSchedule();
+				var crawl = GetSchedule<WoundedCrawlSchedule>();
+				crawl.Attacker = attacker;
+				observation = crawl;
+				return;
+			}
 			if ( !hit.DamageInfo.Tags.Has( "shock" ) && Game.Random.Float() >= Health / MaxHealth * 0.25f ) return;
 			danger = attacker;
 			EndCurrentSchedule();

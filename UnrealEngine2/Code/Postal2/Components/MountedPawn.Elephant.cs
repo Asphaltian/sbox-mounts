@@ -8,7 +8,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn
 {
-	public sealed record RearUpReaction( string Gesture, float Duration, string Trumpet, float AlarmRange, float IdleDuration, float StompDuration, float GoreDuration, bool Weekend );
+	public sealed record RearUpReaction( string Gesture, float Duration, string Trumpet, float IdleDuration, float StompDuration, float GoreDuration, bool Weekend );
 	[Property] public bool ResistsCharge { get; set; }
 	[Property] public RearUpReaction Rearing { get; set; }
 
@@ -114,7 +114,8 @@ public sealed partial class MountedPawn
 		public GameObject Target { get; set; }
 		public override int Priority => SchedulePriorities.Survival;
 		public override bool Interruptible => false;
-		protected override bool ShouldCancel() => !IsLiveTarget( Target );
+		protected override bool ShouldCancel() => !IsLiveTarget( Target ) || Target.GetComponent<BaseNpc>() is { Health: <= 0 };
+		protected override void OnCancelled() => ((MountedPawn)Npc).ChargeAt( null );
 		protected override void OnStart()
 		{
 			base.OnStart();
@@ -148,8 +149,7 @@ public sealed partial class MountedPawn
 			{
 				base.OnStart();
 				var animal = (MountedPawn)Npc;
-				foreach ( var obj in animal.Scene.FindInPhysics( new Sphere( animal.WorldPosition, animal.Rearing.AlarmRange ) ) )
-					if ( obj.GetComponent<MountedPawn>() is { } witness && witness != animal ) witness.WitnessAnimalAttack( animal );
+				animal.AlertAnimalAttackWitnesses(  );
 			}
 
 			protected override void OnEnd()
