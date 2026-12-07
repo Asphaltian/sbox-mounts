@@ -12,6 +12,8 @@ internal sealed partial class WeaponCatalog
 	internal DervishEffects CatEffects { get; private set; }
 	internal Npcs.PawnFluidStream.Settings UrineStream { get; private set; }
 	internal (PuddleSetup Pool, float Delay, float Duration) BodyUrine { get; private set; }
+	internal Npcs.MountedPawn.PunctureEffects Puncture { get; private set; }
+	internal string ThroatSpout { get; private set; }
 	internal Npcs.PawnFluidStream.Settings VomitStream { get; private set; }
 
 	// Both and Double are the two firing styles that can catch a melee swing.
@@ -70,6 +72,8 @@ internal sealed partial class WeaponCatalog
 		public int? MaxBounces;
 		public string[] BloodSprites;
 		public float SplatSizeStart, SplatSizeRange;
+		public float? HackLegChance, SeverDamage;
+		public string DervishSeverClass;
 		public string DervishMesh, DustClass, BloodMistClass, DervishMoveSound, DervishAttackSound, DervishEndSound;
 		public float? DervishTimeMax, DervishAccel, DervishGroundSpeed, DervishEndRadius, DervishDamage, DervishAttachTime, DervishSoundRadius;
 		public string Mesh, Ammo, Icon, Texture, BoxColor, ContactSkin, ModeSwitchSound, MilkMaterial;
@@ -92,7 +96,7 @@ internal sealed partial class WeaponCatalog
 		public int? FlightIntervals;
 		public int? BounceLimit;
 		public float? BounceInterval, RecoveryDamping, JumpSpeed;
-		public string DamageType, PrimaryDamageType, AlternateDamageType;
+		public string DamageType, PrimaryDamageType, AlternateDamageType, BodyDamageType;
 		public int? ProjectileHealth;
 		public string FluidTrail, TrailStarter, TrailFire;
 		public float? FireRadius, FireHeight, ParticleSpacing;
@@ -136,6 +140,7 @@ internal sealed partial class WeaponCatalog
 		public string Projectile, AlternateProjectile, ExplosionClass;
 		public Vector3? SeekAdjust;
 		public float? SeekStart, SeekRandomChance, SeekRandomMagnitude;
+		public float? ImpactRatio;
 		public float? TraceAccuracy, TraceDistance, ProjectileSpeed, LifeSpan, ProjectileDamage, MultiplayerDamage, ProjectileRadius, MomentumTransfer, TossZ;
 		public Vector3? Acceleration, Velocity, FireOffset;
 		public string WallHit, BodyHit, HitEffect;
@@ -229,11 +234,16 @@ internal sealed partial class WeaponCatalog
 		}
 	}
 
+	internal Npcs.CatchableCat.SeverHit DervishSeverHit( string pawn, string controller ) => new(
+		Inherited( pawn, e => e.HackLegChance ) ?? 0, Inherited( controller, e => e.SeverDamage ) ?? 0, MeleeDamageTag( Inherited( controller, e => e.DervishSeverClass ) ) );
+
 	string MeleeDamageTag( string type )
 	{
 		if ( type is null ) return null;
-		if ( type == "BaseFX/SledgeDamage" || DerivesFrom( type, "BaseFX/SledgeDamage" ) ) return "crush";
-		if ( type is "BaseFX/MacheteDamage" or "BaseFX/ScytheDamage" || DerivesFrom( type, "BaseFX/MacheteDamage" ) || DerivesFrom( type, "BaseFX/ScytheDamage" ) ) return "sever";
+		if ( type == "BaseFX/BaliDamage" || DerivesFrom( type, "BaseFX/BaliDamage" ) ) return "bali";
+		if ( type == "BaseFX/SledgeDamage" || DerivesFrom( type, "BaseFX/SledgeDamage" ) ) return "sledge";
+		if ( type == "BaseFX/MacheteDamage" || DerivesFrom( type, "BaseFX/MacheteDamage" ) ) return "machete";
+		if ( type == "BaseFX/ScytheDamage" || DerivesFrom( type, "BaseFX/ScytheDamage" ) ) return "scythe";
 		return null;
 	}
 
@@ -306,6 +316,8 @@ internal sealed partial class WeaponCatalog
 		foreach ( var effect in effects )
 			if ( effect is not null && classes.ContainsKey( effect ) ) assets.RegisterParticleEffect( context, effect );
 	}
+
+	internal string RegisterParticleEffect( MountContext context, string effect ) => effect is not null && classes.ContainsKey( effect ) ? assets.RegisterParticleEffect( context, effect ) : null;
 
 	internal string RegisterSpriteEffect( MountContext context, string effect ) => assets.RegisterSpriteEffect( context, effect );
 
@@ -394,6 +406,10 @@ internal sealed partial class WeaponCatalog
 		context.Add( ResourceType.PrefabFile, Npcs.BodyFirePrefab.AssetPath, new Npcs.BodyFirePrefab(
 			assets.RegisterSpriteEffect( context, torso, true ), Inherited( torso, e => e.LifeSpan ).Value,
 			Inherited( torso, e => e.ProjectileDamage ).Value, Inherited( torso, e => e.FireHealth ).Value ) );
+		const string mist = "FX/PuncturedHeadEffects";
+		Puncture = new( assets.RegisterParticleEffect( context, mist ), assets.RegisterLineEffect( context, "BasePeople/BloodSpoutFeeder", "StripEmitter", true ),
+			Inherited( mist, e => e.ImpactRatio ).Value );
+		ThroatSpout = assets.RegisterLineEffect( context, "BasePeople/ThroatBloodSpoutFeeder", "StripEmitter", true );
 		VomitStream = Stream( context, "FX/PukePourFeeder" );
 		const string bodyFeeder = "FX/UrineBodyFeeder";
 		var bodyPool = RegisterPuddle( context, assets, files, bodyFeeder );
@@ -522,6 +538,9 @@ internal sealed partial class WeaponCatalog
 				data.PickupAmmo = Inherited( pickup, e => e.AmmoGiveCount ) ?? 0;
 				data.MultiplayerPickupAmmo = Inherited( pickup, e => e.MultiplayerAmmoGiveCount );
 				string ammo = Inherited( key, e => e.Ammo );
+				var damageType = Inherited( ammo, e => e.PrimaryDamageType );
+				data.ShotgunDamage = string.Equals( damageType, "BaseFX/ShotGunDamage", StringComparison.OrdinalIgnoreCase );
+				data.PistolHeadMultiplier = damageType switch { "BaseFX/BulletDamage" => 1, "BaseFX/SuperBulletDamage" => 2, _ => 0 };
 				if ( data.ScopeCorner is not null )
 				{
 					string projectile = Inherited( ammo, e => e.Projectile );
@@ -539,7 +558,8 @@ internal sealed partial class WeaponCatalog
 						Inherited( bag, e => e.BodyHit ), Inherited( bag, e => e.WallHit ), impactPath );
 				}
 				data.Ammo = RegisterAmmo( context, ammo, $"{data.Title} rounds" );
-				data.Damage = Inherited( ammo, e => key == "AWPStuff/SawnOffWeapon" ? e.AltDamage : e.Damage ).Value;
+				data.StandardPelletDamage = Inherited( ammo, e => e.Damage ).Value;
+				data.Damage = key == "AWPStuff/SawnOffWeapon" ? Inherited( ammo, e => e.AltDamage ).Value : data.StandardPelletDamage;
 				if ( data.MaximumExecutionLevel > 0 ) data.ExecutionDamageMultiplier = Inherited( ammo, e => e.ExecutionDamageMultiplier ).Value;
 				data.Momentum = Inherited( ammo, e => e.Momentum ).Value;
 				data.Icon = WeaponIcon( key, ammo );
@@ -829,7 +849,8 @@ internal sealed partial class WeaponCatalog
 						assets.RegisterWeaponSound( context, Inherited( key, e => e.EndSound ) ), assets.RegisterWeaponSound( context, Inherited( key, e => e.AltFireSound ) ),
 						new( Inherited( key, e => e.BloodSkins ), 0, 0 ), classes[key].ChainSkins, Inherited( key, e => e.ImpactSound ), Inherited( key, e => e.BodySounds ),
 						assets.RegisterSpriteEffect( context, "FX/SmokeHitPuffMelee" ), assets.RegisterSpriteEffect( context, "FX/DirtClodsMachineGun" ), assets.RegisterSpriteEffect( context, "FX/SparkHitMachineGun" ) )
-					{ SpinUp = Inherited( key, e => e.SpinUp ) ?? 0, SpinDown = Inherited( key, e => e.SpinDown ) ?? 0, CutSpeedVariation = Inherited( key, e => e.SpeedVariation ) ?? 0 };
+					{ SeverTag = MeleeDamageTag( Inherited( key, e => e.PrimaryDamageType ) ), BodyTag = MeleeDamageTag( Inherited( key, e => e.BodyDamageType ) ),
+						SpinUp = Inherited( key, e => e.SpinUp ) ?? 0, SpinDown = Inherited( key, e => e.SpinDown ) ?? 0, CutSpeedVariation = Inherited( key, e => e.SpeedVariation ) ?? 0 };
 					if ( classes[key].WeedEmitter is { } shred )
 					{
 						string path = $"effects/{shred}.prefab";
@@ -921,7 +942,7 @@ internal sealed partial class WeaponCatalog
 						Inherited( key, e => e.ProjectileSpeed ).Value, Inherited( pawn, e => e.DervishTimeMax ).Value,
 						Inherited( pawn, e => e.DervishAccel ).Value, Inherited( pawn, e => e.DervishGroundSpeed ).Value, Inherited( "AWPStuff/CatRocketController", e => e.DervishEndRadius ).Value,
 						Inherited( "AWPStuff/CatRocketController", e => e.DervishDamage ).Value, Inherited( "AWPStuff/CatRocketController", e => e.DervishAttachTime ).Value,
-						SpinEffects( context, pawn ), catExplosion, assets.RegisterWeaponSound( context, Inherited( pawn, e => e.BlastAirSound ) ),
+						DervishSeverHit( pawn, "AWPStuff/CatRocketController" ), SpinEffects( context, pawn ), catExplosion, assets.RegisterWeaponSound( context, Inherited( pawn, e => e.BlastAirSound ) ),
 						assets.RegisterWeaponSound( context, Inherited( pawn, e => e.DervishEndSound ) ) ) );
 					float variation = Inherited( key, e => e.SpeedVariation ).GetValueOrDefault();
 					setup = new CatLauncherSetup( mesh, drawSpeed, fire, variation, Inherited( key, e => e.ModeSwitchSound ), catPath, nado,

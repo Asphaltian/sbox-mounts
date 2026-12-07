@@ -1,3 +1,4 @@
+using System.Linq;
 using Sandbox;
 using Sandbox.Animation;
 using Sandbox.Npcs;
@@ -65,6 +66,8 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		}
 		if ( Renderer.IsValid() )
 		{
+			// A late join can receive the limb mask before the animation graph is ready.
+			UpdateLimbPose( 0, MissingLimbs );
 			lastYaw = Renderer.WorldRotation.Yaw();
 			// The network object ID gives each bystander the same walk on every peer.
 			var style = (uint)GameObject.Id.GetHashCode() % (Zombie ? 10u : 2u);
@@ -94,14 +97,60 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 
 	protected override void OnDamaged( IDamageable.DamageEvent hit )
 	{
-		var zombieBladeHit = SurvivesMacheteHits && hit.DamageInfo.Damage > 0 && IsMacheteHit( hit.DamageInfo );
+		deathSplit = Health <= 0 && waistCut == hit.DamageInfo ? (hit.DamageInfo.Tags.Has( "double_shell" ) ? Waist with { Sound = null } : Waist) : null;
+		waistCut = null;
+		punctureDirection = null;
+		var zombieBladeHit = SurvivesDismemberment && hit.DamageInfo.Damage > 0 && hit.DamageInfo.Tags.Has( "machete" );
 		if ( hit.AcceptedDamage <= 0 && !zombieBladeHit && !(TakesHitsWithoutDamage && hit.DamageInfo.Damage > 0) ) return;
-		Armor = System.MathF.Max( 0, Armor - ArmorAbsorption( hit.DamageInfo ) );
+		if ( armorHits is not null && armorHits.TryGetValue( hit, out var armorHit ) )
+		{
+			Armour = System.MathF.Max( 0, Armour - armorHit.Absorbed );
+			armorHits.Remove( hit );
+		}
+		if ( Networking.IsHost && !Zombie && Limbs.Bones is { Length: > 0 } && hit.DamageInfo.Tags.Has( "super_rifle" )
+			&& hit.DamageInfo.Damage >= Health + hit.AcceptedDamage - 30 && HitRegion( hit.DamageInfo ) is >= 0 and var limb )
+			SeverLimb( limb, false );
+		if ( !throatCut && ThroatSpout is not null && Neck.IsValid() && hit.AcceptedDamage > 0 && hit.DamageInfo.Tags.Has( "bali" )
+			&& hit.DamageInfo.Damage >= Health + hit.AcceptedDamage - 30 && HitRegion( hit.DamageInfo ) == -1 )
+		{
+			CutThroat( hit.DamageInfo );
+			if ( Health > 0 ) return;
+		}
 		if ( Health <= 0 )
 		{
+			if ( Networking.IsHost && !HeadSevered && SeverableHead.IsValid() && HeadshotScale( hit.DamageInfo, out _, out var burst ) )
+			{
+				if ( burst )
+				{
+					HeadSevered = true;
+					BurstHead( HeadBurst, hit.DamageInfo.Position );
+				}
+				else
+				{
+					var impulse = hit.DamageInfo.Impulse ?? Vector3.Zero;
+					if ( Game.Random.Float() <= 0.5f )
+						PlayPunctureMist( Puncture.Mist, hit.DamageInfo.Position, impulse * Puncture.ImpactRatio, GetVelocity( GameObject ) );
+					else if ( !throatCut )
+						punctureDirection = new Vector3( -Game.Random.Float() * impulse.x, -Game.Random.Float() * impulse.y, 0 ) / Units.InchesPerUnit;
+				}
+			}
+			if ( Networking.IsHost && !Zombie && ExplosionDismemberment && Limbs.Bones is { Length: > 0 } && hit.DamageInfo.Tags.Has( "explosion" ) )
+			{
+				var region = BlastRegion();
+				if ( region < 4 ) SeverLimb( region, false );
+				else if ( region == 4 ) deathSplit = Waist with { Sound = null };
+			}
 			GetComponent<CarriedAccessories>()?.Drop();
 			DropCaughtProjectile();
 			if ( DeathSounds is { Length: > 0 } ) PlaySoundAt( Game.Random.FromArray( DeathSounds ), EyePosition );
+			return;
+		}
+		if ( MustCrawl && ActiveSchedule is not WoundedCrawlSchedule )
+		{
+			GetSchedule<WoundedCrawlSchedule>().Attacker = hit.Instigator;
+			GetComponent<CarriedAccessories>()?.Drop();
+			TossWeapon();
+			EndCurrentSchedule();
 			return;
 		}
 		if ( hit.AcceptedDamage > 0 && hit.DamageInfo.Tags.Has( "shock" ) && Cat is not { Whirling: true } )
@@ -226,12 +275,23 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			var death = AlternateDeathGraph is not null && Game.Random.Float() < 0.5f ? AlternateDeathGraph : DeathGraph;
 			if ( death is null || (graph = Graph.Load( death )) is null ) return null;
 		}
+		if ( deathSplit is { } split && split.GetModels( Renderer.Model, out var upper, out var lower ) )
+		{
+			MakeCorpse( simulate, graph, lower, false );
+			return MakeCorpse( simulate, graph, upper, true );
+		}
+		return MakeCorpse( simulate, graph );
+	}
+
+	GameObject MakeCorpse( bool simulate, Graph graph, Model half = null, bool upper = false )
+	{
 		// Clone preserves the model's local scale. Supply only the scale inherited from the pawn.
 		var transform = Renderer.WorldTransform.WithScale( WorldScale );
 		var body = Renderer.GameObject.Clone( transform, startEnabled: false, name: $"{DisplayName} corpse" );
 		body.Tags.Add( "removable", "corpse" );
 		foreach ( var hitbox in body.GetComponentsInChildren<ManualHitbox>( true ) ) hitbox.Destroy();
 		var renderer = body.GetComponent<SkinnedModelRenderer>( true );
+		if ( half is not null ) SetCorpseHalf( renderer, half, upper );
 		if ( simulate )
 		{
 			body.Tags.Add( "ragdoll" );
@@ -241,11 +301,28 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			physics.Renderer = renderer;
 			using ( Scene.BatchGroup() ) body.Enabled = true;
 			physics.CopyBonesFrom( Renderer, true );
+			Limbs.PoseRagdoll( Renderer, physics, MissingLimbs );
 		}
 		else
 		{
 			renderer.Animation.Graph = graph;
 			body.Enabled = true;
+		}
+		if ( half is not null ) (deathSplit ?? Waist).Finish( renderer, body.GetComponent<ModelPhysics>(), upper );
+		if ( simulate && Limbs.Bones is { Length: > 0 } )
+		{
+			var cuts = body.AddComponent<CorpseDamage>();
+			cuts.Limbs = Limbs;
+			cuts.Waist = Waist;
+			cuts.Half = upper || MissingPelvis ? CorpseDamage.BodyHalf.Upper : half is null ? CorpseDamage.BodyHalf.Whole : CorpseDamage.BodyHalf.Lower;
+			cuts.Missing = MissingLimbs | (half is null ? 0 : upper ? 12 : 3);
+			if ( !HeadSevered && SeverableHead.IsValid() && (half is null || upper) )
+			{
+				cuts.Neck = renderer.GetBoneObject( "MALE01 neck" );
+				cuts.Head = renderer.GetComponentsInChildren<ModelRenderer>( true ).FirstOrDefault( r => r.GameObject.Name == SeverableHead.GameObject.Name );
+				cuts.Burst = HeadBurst;
+				cuts.HeadPhysics = new( HeadRadius, HeadMass, HeadLaunchSpeed, NeckCutSound );
+			}
 		}
 		if ( BodyNoticeRadius > 0 && BodyNoticeInterval > 0 )
 		{
@@ -254,6 +331,8 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			marker.Interval = BodyNoticeInterval;
 		}
 		body.NetworkSpawn( true, null );
+		if ( punctureDirection is { } direction && (half is null || upper) && renderer.GetBoneObject( "MALE01 neck" ) is { } neck )
+			BloodSpout.Attach( neck, Puncture.Spout, direction: direction );
 		return body;
 	}
 

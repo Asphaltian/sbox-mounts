@@ -123,6 +123,11 @@ public abstract partial class GameMount
 		protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 		{
 			type = default;
+			if ( SplitBone is not null && (name == "upper.vmdl" || name == "lower.vmdl") )
+			{
+				type = ResourceType.Model;
+				return new BodyHalf( name == "upper.vmdl" );
+			}
 			if ( name.Equals( SkeletonName, StringComparison.OrdinalIgnoreCase ) )
 			{
 				type = ResourceType.AnimationSkeleton;
@@ -135,6 +140,11 @@ public abstract partial class GameMount
 			if ( separator < 0 ) return new AnimationResource( name[..^5] );
 			return Host.TryResolve( Host.animations, package, name[..separator], out var set )
 				? new AnimationResource( name[(separator + 1)..^5], set ) : null;
+		}
+
+		sealed class BodyHalf( bool upper ) : ResourceLoader<GameMount>
+		{
+			protected override object Load() => ((SkeletalModel)Parent).Build( Path, upperHalf: upper );
 		}
 
 		sealed class AnimationResource( string sequence = null, AnimationSet set = null ) : ResourceLoader<GameMount>

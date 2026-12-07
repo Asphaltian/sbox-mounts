@@ -14,7 +14,9 @@ internal sealed class FirearmData
 	public string Ammo;
 	public string FetchAnimalClass;
 	public bool CanDrop = true, CanDropMultiplayer = true;
-	public bool DualWield;
+	public bool DualWield, ShotgunDamage;
+	public float StandardPelletDamage;
+	public int PistolHeadMultiplier;
 	public bool UsesDualFireClip;
 	public bool KeepMuzzleFlash;
 	public string CatModel, CatFlash;

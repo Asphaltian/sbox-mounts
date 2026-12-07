@@ -7,7 +7,7 @@ using Sandbox.Npcs.Layers;
 namespace UnrealEngine2.Postal2.Npcs;
 
 internal sealed class PawnSetup( GameMount host, string title, string pawnClass, PawnCatalog.Defaults data, string graph, string deathGraph, string alternateDeathGraph,
-	string[] headSkins, Transform headTransform, bool staticHead, string closeGun, string farGun, string[] startingWeapons, float witnessRange, PawnFluidStream.Settings vomit, PawnFluidStream.Settings urine,
+	string[] headSkins, Transform headTransform, bool staticHead, string closeGun, string farGun, string[] startingWeapons, float witnessRange, PawnFluidStream.Settings vomit, PawnFluidStream.Settings urine, string throatSpout, MountedPawn.PunctureEffects puncture,
 	(Weapons.PuddleSetup Pool, float Delay, float Duration) bodyUrine )
 {
 	internal readonly record struct Attachment( string Bone, Transform Transform, float DamageScale );
@@ -154,7 +154,7 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 		npc.TrotSpeed = data.Speed * data.TrottingPct;
 		npc.ImpactTypes = data.ImpactTypes;
 		npc.SameImpactScale = data.SameImpactScale;
-		npc.TakesDervishDamage = data.TakesDervishDamage;
+		npc.TakesDervishDamage = data.CanSever ? data.TakesDervishDamage : null;
 		npc.CatScareSpeed = data.Feline ? 0 : System.MathF.Max( data.Speed, data.GroundSpeedMax );
 		if ( (data.Feline || data.PounceRate > 0) && host.HasSequence( path, "piss" ) && Clip.Load( $"{path}/piss.anim" ) is { } mark )
 		{
@@ -178,7 +178,7 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 				root.AddComponent<FlyingLayer>( false );
 				(npc.Cat.DervishDust, npc.Cat.DervishMist) = data.DervishEffects.Build( root, host.Ident );
 				npc.Cat.Dervish = new( data.WeekendCat, data.DervishChance, data.DervishChaserChance, data.DervishTime, data.DervishSpeed, data.DervishDamage, data.DervishScale,
-					data.DervishLimit, data.DervishEnd, visual.Model, visual.Animation.Graph, Model.Load( $"mount://{host.Ident}/{data.DervishModel}" ),
+					data.DervishSeverHit, data.DervishLimit, data.DervishEnd, visual.Model, visual.Animation.Graph, Model.Load( $"mount://{host.Ident}/{data.DervishModel}" ),
 					Graph.Load( $"mount://{host.Ident}/animations/projectiles/dervish.ag" ) );
 			}
 			npc.Cat.CoverTime = Clip.Load( $"{path}/cover.anim" )?.Duration ?? 0;
@@ -237,6 +237,19 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 			var fall = Duration( "pl_s_fall_fore_inplace" );
 			npc.ForwardFallDuration = (fall > 0 ? fall : Duration( "s_fall_fore_inplace" )) / LocomotionGraph.ForwardFallRate;
 			npc.CowerDuration = Duration( "p_cower" );
+			if ( !data.Zombie && data.DeathCrawlHeight > 0 && data.DeathCrawlRadius > 0 && data.DeathCrawlingPct > 0
+				&& npc.ForwardFallDuration > 0 && LocomotionGraph.FindClipPath( host, path, "p_deathcrawl", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
+			{
+				npc.CrawlHull = root.AddComponent<BoxCollider>();
+				npc.CrawlHull.Enabled = false;
+				npc.CrawlHull.Surface = surface;
+				npc.CrawlHull.Friction = 0;
+				npc.CrawlHull.Center = Vector3.Up * (data.DeathCrawlHeight * 0.5f);
+				npc.CrawlHull.Scale = new( data.DeathCrawlRadius * 2, data.DeathCrawlRadius * 2, data.DeathCrawlHeight );
+				npc.CrawlSpeed = data.Speed * data.DeathCrawlingPct;
+				if ( LocomotionGraph.FindClipPath( host, path, "p_beg", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is { } beg )
+					npc.ProneBegDuration = Clip.Load( beg )?.Duration ?? 0;
+			}
 			if ( data.ShockScale > 0 )
 			{
 				npc.DazedDuration = Duration( "s_stunned" );
@@ -501,13 +514,50 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 		npc.Whimper = data.Whimper;
 		npc.Gang = data.Gang;
 		npc.Zombie = data.Zombie;
-		npc.SurvivesMacheteHits = data.SurvivesMacheteHits;
-		if ( data.Zombie && data.CanLoseHead && data.MacheteScale >= 1 && face is not null && data.HeadMass > 0 && data.HeadRadius > 0 )
+		npc.SurvivesDismemberment = data.SurvivesDismemberment;
+		if ( data.CanSever )
 		{
-			npc.ZombieFace = face;
-			npc.ZombieNeck = visual.GetBoneObject( "MALE01 neck" );
+			npc.CanBeBackstabbed = data.MacheteScale == 1;
+			if ( !data.SurvivesDismemberment && face is not null )
+			{
+				npc.Neck = visual.GetBoneObject( "MALE01 neck" );
+				npc.ThroatSpout = $"mount://{host.Ident}/{throatSpout}";
+			}
+			npc.MacheteScale = data.MacheteScale;
+			npc.ScytheScale = data.ScytheScale;
+			npc.SledgeScale = data.SledgeScale;
+			npc.ZombieSmashScale = data.ZombieSmashScale;
+		}
+		if ( data.CanSever && !data.NoDismemberment && data.SeverBones is { Length: >= 8 } )
+		{
+			npc.Limbs = new( data.SeverBones, null, null, default, null );
+			var skin = (skins ?? data.Skins) is { Length: > 0 } bodySkins ? bodySkins[0] : null;
+			bool Wears( string suffix ) => System.IO.Path.GetFileNameWithoutExtension( model ?? data.Model ).Contains( suffix, System.StringComparison.OrdinalIgnoreCase )
+				|| System.IO.Path.GetFileNameWithoutExtension( skin )?.Contains( suffix, System.StringComparison.OrdinalIgnoreCase ) == true;
+			bool big = Wears( "_Big" );
+			var limb = big ? data.BigLimb ?? data.Limb : data.Limb;
+			var stump = big ? data.BigStump ?? data.Stump : data.Stump;
+			if ( limb?.PartMeshes is not null && stump?.PartMeshes is not null )
+			{
+				string Asset( string[] meshes, int index ) => meshes is not null && index < meshes.Length && meshes[index] is { } mesh ? $"mount://{host.Ident}/{mesh}" : null;
+				var legs = Wears( "_Pants" ) ? limb.SleeveMeshes : limb.PartMeshes;
+				var ends = Wears( "_Skirt" ) ? stump.SkirtMeshes : data.Female ? stump.FemaleMeshes : stump.PartMeshes;
+				string[] pieces = [Asset( limb.PartMeshes, limb.LeftArm ), Asset( limb.PartMeshes, limb.RightArm ), Asset( legs, limb.LeftLeg ), Asset( legs, limb.RightLeg )];
+				string[] stumps = [Asset( stump.PartMeshes, stump.LeftArm ), Asset( stump.PartMeshes, stump.RightArm ), Asset( ends, stump.LeftLeg ), Asset( ends, stump.RightLeg )];
+				npc.Limbs = new( data.SeverBones, pieces, stumps, new( limb.Mass, limb.Radius, limb.Height, data.LimbMomentum * Units.InchesPerUnit, limb.SpinRate ), data.LimbCutSound );
+				var waist = data.Fat ? (data.Female ? stump.FatFemaleMeshes : stump.FatMeshes) : (data.Female ? stump.FemaleMeshes : stump.PartMeshes);
+				npc.Waist = new( Asset( waist, stump.Torso ), Asset( waist, stump.Pelvis ), data.StumpOffset, data.WaistCutSound, data.TorsoMomentum * Units.InchesPerUnit );
+			}
+		}
+		if ( data.CanSever && !data.NoDismemberment && data.CanLoseHead && face is not null && data.HeadMass > 0 && data.HeadRadius > 0 )
+		{
+			npc.SeverableHead = face;
+			npc.Puncture = new( $"mount://{host.Ident}/{puncture.Mist}", $"mount://{host.Ident}/{puncture.Spout}", puncture.ImpactRatio );
+			npc.Neck = visual.GetBoneObject( "MALE01 neck" );
 			npc.HeadRadius = data.HeadRadius;
 			npc.HeadMass = data.HeadMass;
+			npc.HeadBurst = new( data.HeadBurst is null ? null : $"mount://{host.Ident}/{data.HeadBurst}", data.HeadBurstSound );
+			npc.NeckCutSound = data.NeckCutSound;
 			npc.HeadNoticeRadius = host.DeadHeadMarker.Range;
 			npc.HeadNoticeInterval = host.DeadHeadMarker.Interval;
 			npc.HeadDissolve = data.HeadDissolve with { Effect = data.HeadDissolve.Effect is { } effectPath ? $"mount://{host.Ident}/{effectPath}" : null };
@@ -545,19 +595,6 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 			if ( !data.NoExtendedAnims && LocomotionGraph.FindClipPath( host, path, "c_base_beg", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
 			{
 				npc.BegChance = data.Beg;
-				if ( data.DeathCrawlHeight > 0 && data.DeathCrawlRadius > 0 && data.DeathCrawlingPct > 0
-					&& npc.ForwardFallDuration > 0 && LocomotionGraph.FindClipPath( host, path, "p_deathcrawl", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
-				{
-					npc.CrawlHull = root.AddComponent<BoxCollider>();
-					npc.CrawlHull.Enabled = false;
-					npc.CrawlHull.Surface = surface;
-					npc.CrawlHull.Friction = 0;
-					npc.CrawlHull.Center = Vector3.Up * (data.DeathCrawlHeight * 0.5f);
-					npc.CrawlHull.Scale = new( data.DeathCrawlRadius * 2, data.DeathCrawlRadius * 2, data.DeathCrawlHeight );
-					npc.CrawlSpeed = data.Speed * data.DeathCrawlingPct;
-					if ( LocomotionGraph.FindClipPath( host, path, "p_beg", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is { } beg )
-						npc.ProneBegDuration = Clip.Load( beg )?.Duration ?? 0;
-				}
 				npc.PleaGroup = data.PleaGroup;
 				npc.Pleas = data.Pleas;
 				npc.FrightenedApologies = data.FrightenedApologies;
@@ -643,10 +680,17 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 			npc.BodyFlowDuration = bodyUrine.Duration;
 			npc.ShockLines = data.ShockLines;
 		}
-		npc.Armor = data.Armor;
+		npc.Armour = data.Armor;
+		npc.MaxArmour = data.ArmorMax;
 		npc.MaxHealth = data.Health;
+		npc.RegionalBulletDamage = data.RegionalBulletDamage;
+		npc.BulletDamageMultiplier = data.BulletDamageMultiplier;
 		npc.RifleHeadHeight = (1 + data.HeadRatio) * height * 0.5f;
 		npc.RifleHeadScale = data.RifleHeadScale;
+		npc.ShotgunHeadScale = data.ShotgunHeadScale;
+		npc.PistolHeadScale = data.PistolHeadScale;
+		npc.ShotgunHead = face;
+		npc.HeadHitOffset = data.HeadHitOffset;
 		npc.ForbidRagdoll = data.ForbidRagdoll;
 		npc.Immune = data.Immune;
 		npc.DamageScale = data.DamageScale;

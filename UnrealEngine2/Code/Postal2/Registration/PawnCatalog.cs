@@ -66,7 +66,9 @@ internal sealed partial class PawnCatalog
 		public bool DiesAfterMilked;
 		public string PreChargeSound, HitWallSound;
 		public float PickTargetFreq, PickDudeFreq, ChargeSpeed, ChargeDamage;
-		public float RunDamage, Armor, HeadRatio, RifleHeadScale;
+		public bool RegionalBulletDamage;
+		public float BulletDamageMultiplier = 1;
+		public float RunDamage, Armor, ArmorMax, HeadRatio, RifleHeadScale, ShotgunHeadScale, PistolHeadScale, HeadHitOffset;
 		public string Shield;
 		public float HeadDrawScale = 1, AnthraxScale = 1;
 		public bool UsesZombieController;
@@ -96,7 +98,8 @@ internal sealed partial class PawnCatalog
 		public bool IgnoresIgnition, RunsFromFire, ShakesOffFire, TakesHitsWithoutDamage, SuperChamp;
 		public bool CanIgnite => !Immune && !CowBoss && !IgnoresIgnition && FireScale > 0;
 		public DervishEffects DervishEffects;
-		public float AccessorySpin;
+		public CatchableCat.SeverHit DervishSeverHit;
+		public float SpinRate;
 		public bool WeekendCat, BystanderPawn, Zombie;
 		public string SpeciesTag;
 		public float MoanFreq, PathCheckTimePoint, ChargeFreq, WalkAttackTimeHalf, ChargeAttackTimeHalf, PathCheckTimeActor;
@@ -155,8 +158,20 @@ internal sealed partial class PawnCatalog
 		public string[] LinkedAnimations;
 		public bool WeekendCow, IgnoresMilkBucket, RunsScaredWhenHit, RearsWhenHit, NoRearUp, WeekendElephant, Persistent, AuthorityClass;
 		public ZombieHead.DissolveSettings HeadDissolve;
-		public float Mass, HeadMomentum, HeadMass, HeadRadius, MacheteScale;
-		public bool CanLoseHead, SurvivesMacheteHits;
+		public float Mass, HeadMomentum, HeadMass, HeadRadius, MacheteScale, ScytheScale, SledgeScale, ZombieSmashScale;
+		public string HeadBurst, HeadBurstSound;
+		public string NeckCutSound, LimbCutSound, LimbClass, BigLimbClass, StumpClass, BigStumpClass;
+		public Defaults Limb, BigLimb, Stump, BigStump;
+		public bool BodyPart;
+		public string[] PartMeshes, SleeveMeshes, FemaleMeshes, SkirtMeshes;
+		public byte LeftArm, RightArm, LeftLeg, RightLeg, Torso, Pelvis;
+		public string[] FatMeshes, FatFemaleMeshes;
+		public Vector3 StumpOffset;
+		public string WaistCutSound;
+		public float TorsoMomentum;
+		public float LimbMomentum;
+		public string[] SeverBones;
+		public bool CanLoseHead, SurvivesDismemberment, CanSever, NoDismemberment;
 		public string Trumpet, ChargingSound;
 		public bool ShakesGround;
 		public float ChargingVolume, ChargingRadius, ShakeInterval;
@@ -213,7 +228,7 @@ internal sealed partial class PawnCatalog
 		mount.DeadHeadMarker = (headMarker.Radius, headMarker.NotifyTime);
 		var bodyMarker = Resolve( "Postal2Game/DeadBodyMarker" );
 		mount.DeadBodyMarker = (bodyMarker.Radius, bodyMarker.NotifyTime);
-		mount.AccessorySpin = Resolve( "Postal2Game/BoltonPart" ).AccessorySpin;
+		mount.AccessorySpin = Resolve( "Postal2Game/BoltonPart" ).SpinRate;
 		if ( entries.ContainsKey( "GameTypes/ChameleonPlus" ) && Resolve( "GameTypes/ChameleonPlus" ) is { ExtendedBoltons: true, Variants: { } variants } )
 			mount.BodyVariants = variants;
 		mount.CrowdBalance = Resolve( "Postal2Game/Chameleon" ).Balance;
@@ -257,13 +272,25 @@ internal sealed partial class PawnCatalog
 			{
 				1 => "Avg_Big_Skel", 2 => "Avg_Fat_Skel", 3 => "Avg_Fem_Skel", 4 => "Avg_Mini_Skel", _ => "Avg_Dude_Skel"
 			} : null);
-			if ( rigName is not null && !data.ForbidRagdoll && rigs.TryGetValue( rigName, out var rig ) )
+			var rig = rigName is not null && !data.ForbidRagdoll ? rigs.GetValueOrDefault( rigName ) : null;
+			void ConfigureBody( string model )
 			{
-				mount.SetRagdoll( data.Model, rig );
-				if ( appearanceSet is not null && !data.NoChamelBoltons )
-					foreach ( var variant in mount.BodyVariants )
-						if ( variant.Original.Equals( data.Model, StringComparison.OrdinalIgnoreCase ) )
-							foreach ( var model in variant.Alternatives ) mount.SetRagdoll( model, rig );
+				if ( rig is not null ) mount.SetRagdoll( model, rig );
+				if ( data.CanSever && data.SeverBones is { Length: > 0 } )
+				{
+					mount.LimbBones.TryAdd( $"mount://{mount.Ident}/{model}", data.SeverBones );
+					mount.SetBodySplit( model, "MALE01 spine1" );
+				}
+			}
+			ConfigureBody( data.Model );
+			if ( appearanceSet is not null && !data.NoChamelBoltons )
+				foreach ( var variant in mount.BodyVariants )
+					if ( variant.Original.Equals( data.Model, StringComparison.OrdinalIgnoreCase ) )
+						foreach ( var model in variant.Alternatives ) ConfigureBody( model );
+			if ( data.CanSever && !data.NoDismemberment )
+			{
+				Defaults Part( string type ) => type is not null && entries.ContainsKey( type ) ? Resolve( type ) : null;
+				data = data with { Limb = Part( data.LimbClass ), BigLimb = Part( data.BigLimbClass ), Stump = Part( data.StumpClass ), BigStump = Part( data.BigStumpClass ) };
 			}
 			var title = name.EndsWith( "Pawn" ) ? name[..^4] : name;
 			var id = person ? key : name;
@@ -307,8 +334,9 @@ internal sealed partial class PawnCatalog
 			if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) )
 			{
 				var head = Resolve( data.HeadClass );
-				if ( data.Zombie ) data = data with { HeadMass = head.Mass > 0 ? head.Mass : Resolve( "Engine/Actor" ).Mass, HeadRadius = head.Radius,
-					HeadDissolve = head.HeadDissolve with { Effect = weapons.RegisterSpriteEffect( context, head.HeadDissolve.Effect ) } };
+				data = data with { HeadHitOffset = 5 * Units.InchesPerUnit - head.Height * 0.5f };
+				if ( data.CanSever && data.CanLoseHead && !data.NoDismemberment ) data = data with { HeadMass = head.Mass > 0 ? head.Mass : Resolve( "Engine/Actor" ).Mass, HeadRadius = head.Radius, HeadBurst = weapons.RegisterParticleEffect( context, head.HeadBurst ), HeadBurstSound = head.HeadBurstSound };
+				if ( data.Zombie ) data = data with { HeadDissolve = head.HeadDissolve with { Effect = weapons.RegisterSpriteEffect( context, head.HeadDissolve.Effect ) } };
 				if ( data.HeadSkin is not null )
 				{
 					headSkins = new string[Math.Max( head.HeadSkinIndex + 1, head.Skins?.Length ?? 0 )];
@@ -348,7 +376,7 @@ internal sealed partial class PawnCatalog
 					data = data with { BiteDamage = data.Immune ? 0 : controller.BiteDamage, MouthBone = controller.MouthBone, DroppingModel = controller.DroppingModel, CatchChance = controller.CatchesProjectiles ? data.CatchChance : 0 };
 				data = data with { SpotSounds = controller.SpotSounds, SpotSoundChance = controller.SpotSoundChance, EnemyAbandonRadius = controller.EnemyAbandonRadius, RunDamage = controller.RunDamage, ChargeDamage = controller.ChargeDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, WeekendElephant = controller.WeekendElephant, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresDesiredPickups = controller.IgnoresDesiredPickups, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
 					GunCrazy = data.GunCrazy || controller.GunCrazy, DrawWeaponWhenIdle = controller.DrawWeaponWhenIdle, HolsterFrequency = controller.BystanderResponse && !controller.DrawWeaponWhenIdle ? controller.HolsterFrequency : 0, SwitchWeaponFrequency = controller.SwitchWeaponFrequency, RunsFromFire = controller.RunsFromFire, ShakesOffFire = controller.ShakesOffFire, SuperChamp = controller.SuperChamp, HurtSounds = controller.HurtSounds.Length > 0 ? controller.HurtSounds : data.HurtSounds, IdleSounds = controller.IdleSounds ?? data.IdleSounds,
-					DervishEffects = weapons.CatEffects, DervishDamage = controller.DervishDamage, DervishLimit = controller.DervishLimit, FriendlyCatCalls = controller.FriendlyCatCalls, CatPickupSound = controller.CatPickupSound, IdleInterval = controller.IdleInterval == default ? data.IdleInterval : controller.IdleInterval,
+					DervishEffects = weapons.CatEffects, DervishSeverHit = controller.DervishDamage > 0 ? weapons.DervishSeverHit( key, data.Controller ) : default, DervishDamage = controller.DervishDamage, DervishLimit = controller.DervishLimit, FriendlyCatCalls = controller.FriendlyCatCalls, CatPickupSound = controller.CatPickupSound, IdleInterval = controller.IdleInterval == default ? data.IdleInterval : controller.IdleInterval,
 					UsesZombieController = controller.UsesZombieController, PainInterval = controller.PainInterval == default ? data.PainInterval : controller.PainInterval, DeathSounds = controller.DeathSounds ?? data.DeathSounds };
 			}
 			if ( data.CollisionClass is not null && entries.ContainsKey( data.CollisionClass ) )
@@ -379,7 +407,7 @@ internal sealed partial class PawnCatalog
 				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.MouthBone is not null || data.ShakesOffFire ? data.PounceRate : 0, (person && farGun is not null) || data.CanCarryFirearms, data.ArmedRunRate, data.Trained, data.Fat ? "fat_fist" : data.CharacterType == 4 ? "mini_fist" : "fist", data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
 			if ( data.JumpLandingEffect is not null ) data = data with { JumpLandingEffect = weapons.RegisterSpriteEffect( context, data.JumpLandingEffect ) };
 			var setup = new PawnSetup( mount, title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
-				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, startingWeapons, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
+				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, startingWeapons, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.ThroatSpout, weapons.Puncture, weapons.BodyUrine );
 			if ( appearanceSet is not null )
 			{
 				var head = new AppearancePart( data.HeadSkin, data.Head );
@@ -457,6 +485,8 @@ internal sealed partial class PawnCatalog
 				case "AWPStuff/SuperChamp": data.TakesHitsWithoutDamage = true; break;
 				case "AIPack/CatController": case "AIPack/DogController": data.RunsFromFire = true; break;
 				case "AWPStuff/SuperChampController": data.ShakesOffFire = true; data.SuperChamp = true; break;
+				case "Postal2Game/P2Pawn": data.RegionalBulletDamage = true; break;
+				case "PLPawns/PLBossPawn": case "PLPawns/BanditLeader": data.RegionalBulletDamage = false; break;
 				case "Postal2Game/AnimalPawn": data.Animal = true; break;
 				case "AWPawns/AWZombieController": data.UsesZombieController = true; break;
 				case "PLPawns/PLZombieController": data.TellsOffPetitioners = true; break;
@@ -471,13 +501,16 @@ internal sealed partial class PawnCatalog
 				case "PLPawns/SurvivalistController": data.RetaliatesWhenSplashed = true; break;
 				case "AIPack/MilitaryController": case "AWPawns/AWMilitaryController": data.PoliceResponse = false; break;
 				case "PLPawns/MutantChamp": data.Falling = null; data.HitPoses = []; data.TrotRate = data.ScaredRunRate = data.PounceRate = 0; break;
-				case "Postal2Holidays/EasterBunny": case "PLPawns/SlimBitch":
+				case "Postal2Holidays/EasterBunny": data.RegionalBulletDamage = false; data.HitPoses = []; break;
+				case "PLPawns/SlimBitch":
 					data.HitPoses = []; break; // These pawns override the inherited hit animation with an empty handler.
 				case "AWPawns/AWHeadDogPawn": data.SpeciesTag = "postal2_headdog"; data.Immune = true; break;
 				case "PLPawns/PLZombie": data.FastSwipe = true; break;
-				case "Postal2Holidays/SkeletonBase": data.FastSwipe = true; data.SurvivesMacheteHits = false; break;
+				case "Postal2Holidays/SkeletonBase": data.FastSwipe = true; data.SurvivesDismemberment = false; break;
+				case "BasePeople/Limb": case "BasePeople/Stump": data.BodyPart = true; break;
+				case "BasePeople/AWPerson": data.CanSever = true; break;
 				case "BasePeople/AWZombie":
-					data.Zombie = true; data.SurvivesMacheteHits = true; data.Idle = "z_idle_stand"; data.Walk = "z_walk1"; data.Run = "z_charge"; break;
+					data.Zombie = true; data.SurvivesDismemberment = true; data.Idle = "z_idle_stand"; data.Walk = "z_walk1"; data.Run = "z_charge"; break;
 				case "BasePeople/Bystanders": data.BystanderPawn = true; break;
 				case "BasePeople/Police": data.Cop = true; break;
 				case "PLPawns/LawmenBase": data.Cop = false; data.Dialog = "PLPawns/DialogMaleLawmen"; break;
@@ -678,7 +711,11 @@ internal sealed partial class PawnCatalog
 					case "ChamelHeadMeshPkgs": data.HeadPackages = reader.ReadArray( 1, reader.ReadObjectName ); break;
 					case "ShieldStaticMesh": data.Shield = ReadModel(); break;
 					case "Armor": data.Armor = reader.ReadSingle(); break;
+					case "ArmorMax": data.ArmorMax = reader.ReadSingle(); break;
 					case "HEAD_RATIO_OF_FULL_HEIGHT": data.HeadRatio = reader.ReadSingle(); break;
+					case "DamageMult": data.BulletDamageMultiplier = reader.ReadSingle(); break;
+					case "TakesPistolHeadShot": data.PistolHeadScale = reader.ReadSingle(); break;
+					case "TakesShotgunHeadShot": data.ShotgunHeadScale = reader.ReadSingle(); break;
 					case "TakesRifleHeadShot": data.RifleHeadScale = reader.ReadSingle(); break;
 					case "HeadSkinIndex": data.HeadSkinIndex = reader.ReadInt32(); break;
 					case "MyDamage" when tag.Type == 5: data.ImpactDamage = ReadObject(); break;
@@ -743,8 +780,37 @@ internal sealed partial class PawnCatalog
 					case "MinDissolveSize": data.HeadDissolve.MinScale = reader.ReadSingle(); break;
 					case "dissolveclass": data.HeadDissolve.Effect = ReadObject(); break;
 					case "DissolveSound": data.HeadDissolve.Sound = ReadSound(); break;
+					case "BladeCleaveNeckSound": data.NeckCutSound = ReadSound(); break;
+					case "StumpAdjust": data.StumpOffset = ReadPosition(); break;
+					case "CutInHalfSound": data.WaistCutSound = ReadSound(); break;
+					case "TopMomMag": data.TorsoMomentum = reader.ReadSingle(); break;
+					case "TorsoI" when data.BodyPart: data.Torso = reader.ReadByte(); break;
+					case "PelvisI" when data.BodyPart: data.Pelvis = reader.ReadByte(); break;
+					case "FatMeshes" when data.BodyPart: data.FatMeshes = reader.ReadArray( 1, ReadModel ); break;
+					case "FatFemaleMeshes" when data.BodyPart: data.FatFemaleMeshes = reader.ReadArray( 1, ReadModel ); break;
 					case "HeadMomMag": data.HeadMomentum = reader.ReadSingle(); break;
+					case "LimbClass": data.LimbClass = ReadObject(); break;
+					case "LimbBigClass": data.BigLimbClass = ReadObject(); break;
+					case "StumpClass": data.StumpClass = ReadObject(); break;
+					case "StumpBigClass": data.BigStumpClass = ReadObject(); break;
+					case "CutLimbSound": data.LimbCutSound = ReadSound(); break;
+					case "LimbMomMag": data.LimbMomentum = reader.ReadSingle(); break;
+					case "Meshes" when data.BodyPart && tag.Type == 9: data.PartMeshes = reader.ReadArray( 1, ReadModel ); break;
+					case "SleeveMeshes" when data.BodyPart: data.SleeveMeshes = reader.ReadArray( 1, ReadModel ); break;
+					case "FemaleMeshes" when data.BodyPart: data.FemaleMeshes = reader.ReadArray( 1, ReadModel ); break;
+					case "SkirtMeshes" when data.BodyPart: data.SkirtMeshes = reader.ReadArray( 1, ReadModel ); break;
+					case "LeftArmI" when data.BodyPart: data.LeftArm = reader.ReadByte(); break;
+					case "RightArmI" when data.BodyPart: data.RightArm = reader.ReadByte(); break;
+					case "LeftLegI" when data.BodyPart: data.LeftLeg = reader.ReadByte(); break;
+					case "RightLegI" when data.BodyPart: data.RightLeg = reader.ReadByte(); break;
+					case "SeverBone": data.SeverBones = reader.ReadArray( 1, reader.ReadObjectName ); break;
+					case "TakesSledgeDamage": data.SledgeScale = reader.ReadSingle(); break;
+					case "TakesZombieSmashDamage": data.ZombieSmashScale = reader.ReadSingle(); break;
+					case "HeadExplosionEffect": data.HeadBurst = ReadObject(); break;
+					case "ExplodeHeadSound": data.HeadBurstSound = ReadSound(); break;
+					case "TakesScytheDamage": data.ScytheScale = reader.ReadSingle(); break;
 					case "TakesMacheteDamage": data.MacheteScale = reader.ReadSingle(); break;
+					case "bNoDismemberment": data.NoDismemberment = tag.BoolValue; break;
 					case "bHeadCanComeOff": data.CanLoseHead = tag.BoolValue; break;
 					case "TakesFireDamage": data.BurnDamageScale = reader.ReadSingle(); break;
 					case "TakesOnFireDamage": data.FireScale = reader.ReadSingle(); break;
@@ -779,7 +845,7 @@ internal sealed partial class PawnCatalog
 					case "RelativeRotation": data.RelativeRotation = ReadRotation(); break;
 					case "PrePivot": data.PrePivot = ReadPosition(); break;
 					case "TakeDamageModifier": data.DamageScale = reader.ReadSingle(); break;
-					case "SpinStartRate": data.AccessorySpin = reader.ReadSingle() * (System.MathF.Tau / 65536); break;
+					case "SpinStartRate": data.SpinRate = reader.ReadSingle() * (System.MathF.Tau / 65536); break;
 					case "Boltons":
 						var parts = new Accessory[System.Math.Max( data.Accessories.Length, tag.ArrayIndex + 1 )];
 						Array.Copy( data.Accessories, parts, data.Accessories.Length );

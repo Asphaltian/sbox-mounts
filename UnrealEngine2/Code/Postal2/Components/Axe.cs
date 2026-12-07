@@ -46,6 +46,10 @@ public sealed class Axe : BloodMeleeWeapon
 		base.OnHolstered();
 	}
 
+	protected override string GetDamageTag( SceneTraceResult hit ) => charged
+		&& (hit.GameObject.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not null || hit.GameObject.GetComponentInParent<PlayerController>() is not null)
+		? AlternateDamageTag : PrimaryDamageTag;
+
 	protected override void ApplyHit( SceneTraceResult hit )
 	{
 		ApplyMeleeHit( hit, "slash", charged ? ChargedDamage : Damage );

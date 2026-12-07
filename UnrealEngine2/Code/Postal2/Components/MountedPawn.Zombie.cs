@@ -209,7 +209,12 @@ public sealed partial class MountedPawn
 			if ( Scene.Trace.Ray( origin, point ).IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( obj ).IgnoreDynamic().WithoutTags( "trigger" ).Run().Hit ) continue;
 			var damage = new DamageInfo( smash ? SmashDamage : SwipeDamage, GameObject, GameObject ) { Origin = origin, Position = point, Impulse = impulse };
 			damage.Tags.Add( "melee" );
-			if ( smash ) damage.Tags.Add( "crush" );
+			damage.Tags.Add( "slash" );
+			if ( smash )
+			{
+				damage.Tags.Add( "crush" );
+				damage.Tags.Add( "zombie_smash" );
+			}
 			victim.OnDamage( damage );
 		}
 	}

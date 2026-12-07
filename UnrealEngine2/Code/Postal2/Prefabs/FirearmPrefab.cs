@@ -46,6 +46,8 @@ internal sealed class FirearmPrefab( string id, FirearmData data, string hold, i
 			else if ( data.ShotAmmoUse > 1 )
 			{
 				var shotgun = root.AddComponent<SawnOff>();
+				shotgun.AttackDamageTags.Add( "double_shell" );
+				shotgun.StandardPelletDamage = data.StandardPelletDamage;
 				shotgun.ShellsPerShot = data.ShotAmmoUse;
 				shotgun.SilencedSpread = Firearm.SpreadAngle( 0.8f, data.TraceDistance );
 				shotgun.ReloadTime = Clip.Load( $"{mount}/{data.ViewModel}/Reload.anim" ).Duration / data.ReloadSpeed;
@@ -87,6 +89,8 @@ internal sealed class FirearmPrefab( string id, FirearmData data, string hold, i
 				weapon = dual;
 			}
 			else weapon = root.AddComponent<Firearm>();
+			weapon.ShotgunDamage = data.ShotgunDamage;
+			weapon.PistolHeadMultiplier = data.PistolHeadMultiplier;
 			weapon.CanDrop = data.CanDrop;
 			weapon.FetchAnimalClass = data.FetchAnimalClass;
 			weapon.CanDropMultiplayer = data.CanDropMultiplayer;

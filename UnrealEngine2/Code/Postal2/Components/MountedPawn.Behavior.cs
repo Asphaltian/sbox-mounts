@@ -201,6 +201,7 @@ public sealed partial class MountedPawn
 
 	protected override BaseSchedule SelectSchedule()
 	{
+		if ( MustCrawl ) return GetSchedule<WoundedCrawlSchedule>();
 		var body = defeatedBody;
 		defeatedBody = null;
 		if ( shockSource.IsValid() ) return GetSchedule<ShockedSchedule>();

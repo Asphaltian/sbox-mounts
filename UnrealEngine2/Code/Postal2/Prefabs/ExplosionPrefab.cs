@@ -9,6 +9,7 @@ internal class ExplosionPrefab( float delay, float amount, float radius, float f
 	public float HearingRange { get; init; }
 	public float NotifyDelay { get; init; }
 	public bool Spit { get; init; }
+	public bool ExplosiveDamage { get; init; }
 	public bool Burns { get; init; }
 	public string FlashFill { get; init; }
 	public string FlashOverlay { get; init; }
@@ -27,6 +28,7 @@ internal class ExplosionPrefab( float delay, float amount, float radius, float f
 			damage.Radius = radius;
 			damage.PhysicsForceScale = force;
 			damage.DamageTags.Add( Spit ? "vomit" : "blast" );
+			if ( ExplosiveDamage ) damage.DamageTags.Add( "explosion" );
 			if ( Burns ) damage.DamageTags.Add( "burn" );
 			Explosion explosion;
 			if ( FlashOverlay is not null )

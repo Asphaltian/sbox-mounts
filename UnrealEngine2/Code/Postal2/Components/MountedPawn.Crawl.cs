@@ -13,6 +13,7 @@ public sealed partial class MountedPawn
 	enum CrawlStage { Upright, Falling, Prone, Begging, Cowering }
 	[Sync( SyncFlags.FromHost ), Change( nameof( OnCrawlChanged ) )] int CrawlPose { get; set; }
 	float standingEyeHeight;
+	bool MustCrawl => ((MissingLimbs & 12) != 0 || throatCrawl) && CrawlHull.IsValid();
 
 	void OnCrawlChanged( int previous, int current )
 	{
@@ -74,7 +75,7 @@ public sealed partial class MountedPawn
 			{
 				var half = hull.Scale * 0.5f * pawn.WorldScale;
 				var center = pawn.WorldPosition + Vector3.Up * (half.z + 0.1f);
-				var trace = pawn.Scene.Trace.Box( new BBox( -half, half ), center, center ).IgnoreGameObjectHierarchy( pawn.GameObject ).WithoutTags( "trigger" ).Run();
+				var trace = pawn.Scene.Trace.Box( new BBox( -half, half ), center, center ).IgnoreGameObjectHierarchy( pawn.GameObject ).WithoutTags( "trigger", "debris" ).Run();
 				if ( trace.StartedSolid || trace.Hit )
 				{
 					retry = 3;

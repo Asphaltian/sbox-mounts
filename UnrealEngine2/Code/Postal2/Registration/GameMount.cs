@@ -27,8 +27,21 @@ public sealed partial class GameMount : Base.GameMount
 	Weapons.WeaponCatalog catalog;
 	Npcs.PawnCatalog pawns;
 
+	internal Dictionary<string, string[]> LimbBones { get; } = new( System.StringComparer.OrdinalIgnoreCase );
+
 	private protected override void AddBoneMasks( Sandbox.Animation.SkeletonBuilder builder, Model model )
 	{
+		if ( LimbBones.TryGetValue( model.ResourcePath, out var pairs ) )
+		{
+			for ( int i = 0; i + 1 < pairs.Length; i += 2 )
+			{
+				var root = model.Bones.GetBone( pairs[i] );
+				var end = model.Bones.GetBone( pairs[i + 1] );
+				if ( root is null || end is null ) continue;
+				var weights = model.Bones.AllBones.ToDictionary( b => b.Name, b => b == root ? Npcs.MountedPawn.CutRootScale : b == end ? 0f : 1f );
+				builder.AddBoneMask( $"sever_{i / 2}", weights );
+			}
+		}
 		foreach ( var root in new[] { "MALE01 spine1", "MALE01 spine2", "MALE01 head" } )
 		{
 			if ( model.Bones.GetBone( root ) is null ) continue;

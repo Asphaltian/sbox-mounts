@@ -85,7 +85,7 @@ internal sealed class KarmaRig
 		} ).ToArray();
 	}
 
-	public void Build( ModelBuilder builder, string[] bones, Transform[] poses, float units )
+	public void Build( ModelBuilder builder, string[] bones, Transform[] poses, float units, bool[] included = null )
 	{
 		var indices = parts.Select( p => Array.FindIndex( bones, bone => string.Equals( bone, p.Bone, StringComparison.OrdinalIgnoreCase ) ) ).ToArray();
 		if ( indices.Contains( -1 ) ) return;
@@ -97,7 +97,7 @@ internal sealed class KarmaRig
 		for ( int i = 0; i < parts.Length; i++ )
 		{
 			var part = parts[i];
-			if ( part.Shapes.Length == 0 ) continue;
+			if ( part.Shapes.Length == 0 || (included is not null && !included[indices[i]]) ) continue;
 			bodies[i] = bodyCount++;
 			var body = builder.AddBody( part.Mass, surface, bones[indices[i]] ).SetBindPose( poses[indices[i]] )
 				.SetDamping( part.LinearDamping, part.AngularDamping );

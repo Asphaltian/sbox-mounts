@@ -8,6 +8,12 @@ namespace UnrealEngine2.Postal2.Weapons;
 
 internal sealed partial class WeaponCatalog
 {
+	bool IsExplosiveDamage( string effect )
+	{
+		var type = Inherited( effect, e => e.DamageType );
+		return type == "BaseFX/ExplodedDamage" || (type is not null && DerivesFrom( type, "BaseFX/ExplodedDamage" ));
+	}
+
 	sealed class WeaponAssets( WeaponCatalog catalog, BaseFileSystem files )
 	{
 		readonly HashSet<string> weaponSounds = new( StringComparer.OrdinalIgnoreCase );
@@ -74,7 +80,7 @@ internal sealed partial class WeaponCatalog
 				[.. paths[..groundStart], .. paths[pawnEnd..]], paths[groundStart..groundEnd], paths[groundEnd..pawnEnd],
 				catalog.Inherited( effect, e => e.BlastAirSound ), catalog.Inherited( effect, e => e.BlastGroundSound ) )
 			{
-				Spit = spit, HearingRange = catalog.ExplosionHearingRange( effect ),
+				ExplosiveDamage = catalog.IsExplosiveDamage( effect ), Spit = spit, HearingRange = catalog.ExplosionHearingRange( effect ),
 				NotifyDelay = delayedAlert ? catalog.Inherited( effect, e => e.BlastNotifyDelay ) ?? 0 : 0,
 				FlashFill = hud?.FlashFill, FlashOverlay = hud?.FlashOverlay, FlashRing = hud?.FlashRing
 			} );
@@ -130,6 +136,8 @@ internal sealed partial class WeaponCatalog
 
 		public string RegisterParticleEffect( MountContext context, string effect )
 		{
+			string path = $"effects/{effect}.prefab";
+			if ( !spriteEffects.Add( effect ) ) return path;
 			var emitters = catalog.ReadEmitters( effect, files, "ParticleEmitter" );
 			var layers = new Base.ParticleEmitterPrefab.Layer[emitters.Length];
 			for ( int i = 0; i < layers.Length; i++ )
@@ -137,7 +145,6 @@ internal sealed partial class WeaponCatalog
 				var layer = emitters[i];
 				layers[i] = layer.Mesh is null ? SpriteLayer( context, layer ) : new( layer, null );
 			}
-			string path = $"effects/{effect}.prefab";
 			context.Add( ResourceType.PrefabFile, path, new Base.ParticleEmitterPrefab( layers, Units.InchesPerUnit, false ) );
 			return path;
 		}

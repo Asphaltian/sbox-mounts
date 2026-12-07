@@ -17,7 +17,7 @@ internal sealed partial class WeaponCatalog
 			if ( pair.Value.Parent == "Postal2Game/xCatSilencer" ) return true;
 			if ( pair.Key is "AWEffects/VomitSplatMaker" or "AWEffects/VomitSplat" ) return true;
 			if ( pair.Key is "BasePeople/VomitProjectile" or "PLFX/PLVomitProjectile" or "Postal2Holidays/SkeletonProjectileZombie" or "FX/VomitExplosion" or "Postal2Holidays/BoneExplosion" ) return true;
-			if ( pair.Key == "Inventory/BouncyProjectile" ) return true;
+			if ( pair.Key is "FX/BodyEffects" or "FX/PuncturedHeadEffects" or "Inventory/BouncyProjectile" ) return true;
 			if ( pair.Key is "BaseFX/MeatExplosion" or "Postal2Game/ShockerSteamEmitter" or "FX/UrineBodyFeeder" or "FX/BloodBodyFeeder" or "FX/UrinePuddleNoBubbles" ) return true;
 			if ( pair.Key is "PLInventory/DualWieldInv" or "PLInventory/DualWieldPickup" ) return true;
 			if ( pair.Key.Equals( "Inventory/CatInv", StringComparison.OrdinalIgnoreCase ) || pair.Key == "Inventory/CatPickup" ) return true;
@@ -170,6 +170,7 @@ internal sealed partial class WeaponCatalog
 				case "FlyingSound" when tag.Type == 5: entry.FlightSound = Reference(); break;
 				case "FlySoundTime": entry.FlightSoundInterval = reader.ReadSingle(); break;
 				case "DamageTypeInflicted" when tag.Type == 5: entry.PrimaryDamageType = Reference(); break;
+				case "BodyDamage" when tag.Type == 5: entry.BodyDamageType = Reference(); break;
 				case "AltDamageTypeInflicted" when tag.Type == 5: entry.AlternateDamageType = Reference(); break;
 				case "MyDamageType": entry.DamageType = Reference(); break;
 				case "Health" when tag.Type == 4: entry.FireHealth = reader.ReadSingle(); break;
@@ -349,6 +350,7 @@ internal sealed partial class WeaponCatalog
 				case "LightSaturation": entry.Light.Saturation = reader.ReadByte(); break;
 				case "FadeTime": entry.FadeTime = reader.ReadSingle(); break;
 				case "WaitAfterFadeTime": entry.WaitAfterFadeTime = reader.ReadSingle(); break;
+				case "ImpactRatio": entry.ImpactRatio = reader.ReadSingle(); break;
 				case "LifeSpan": entry.LifeSpan = reader.ReadSingle(); break;
 				case "MomentumHitMag": entry.Momentum = reader.ReadSingle(); break;
 				case "DisplayFOV": entry.DisplayFov = reader.ReadSingle(); break;
@@ -521,6 +523,9 @@ internal sealed partial class WeaponCatalog
 				case "FistsBloodTextures": entry.HandBloodSkins = Base.SkinLoader.Read( reader, tag, package, name ); break;
 				case "FistBloodSkinIndex": entry.HandBloodSlot = reader.ReadInt32(); break;
 				case "ThirdPersonBloodSkinIndex": entry.WorldBloodSlot = reader.ReadInt32(); break;
+				case "HackLegFreq": entry.HackLegChance = reader.ReadSingle(); break;
+				case "SeverDamageAmt": entry.SeverDamage = reader.ReadSingle(); break;
+				case "DervishSeverClass": entry.DervishSeverClass = Reference(); break;
 				case "DervishDamageAmt": entry.DervishDamage = reader.ReadSingle(); break;
 				case "TotalAttachTime": entry.DervishAttachTime = reader.ReadSingle(); break;
 				case "DervishAccel": entry.DervishAccel = reader.ReadSingle(); break;

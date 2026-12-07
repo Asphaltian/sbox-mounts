@@ -2,50 +2,6 @@ using Sandbox;
 
 namespace UnrealEngine2.Postal2.Npcs;
 
-public sealed partial class MountedPawn
-{
-	[Property] public bool SurvivesMacheteHits { get; set; }
-	[Property] public ModelRenderer ZombieFace { get; set; }
-	[Property] public GameObject ZombieNeck { get; set; }
-	[Property] public float HeadRadius { get; set; }
-	[Property] public ZombieHead.DissolveSettings HeadDissolve { get; set; }
-	[Property] public float HeadNoticeRadius { get; set; }
-	[Property] public float HeadNoticeInterval { get; set; }
-	[Property] public float HeadMass { get; set; }
-	[Property] public float HeadLaunchSpeed { get; set; }
-	[Sync( SyncFlags.FromHost ), Change( nameof( UpdateZombieFace ) )] bool HeadSevered { get; set; }
-
-	void UpdateZombieFace( bool before, bool severed )
-	{
-		if ( ZombieFace.IsValid() ) ZombieFace.GameObject.Enabled = !severed;
-	}
-
-	static bool IsMacheteHit( DamageInfo hit ) => hit.Weapon.IsValid()
-		&& (hit.Weapon.GetComponent<Weapons.Machete>() is not null || hit.Weapon.GetComponent<Weapons.ThrownMachete>() is not null);
-
-	bool TrySeverZombieHead( DamageInfo hit )
-	{
-		if ( !Networking.IsHost || HeadSevered || !ZombieFace.IsValid() || !ZombieNeck.IsValid() ) return false;
-		if ( hit.Position.z <= ZombieNeck.WorldPosition.z - 10 * Units.InchesPerUnit ) return false;
-
-		var head = new GameObject( false, "Zombie head" ) { NetworkMode = NetworkMode.Object, WorldTransform = ZombieFace.WorldTransform };
-		var visual = ZombieFace.GameObject.Clone( global::Transform.Zero, head );
-		head.AddComponent<SphereCollider>().Radius = HeadRadius / head.WorldScale.x;
-		var body = head.AddComponent<Rigidbody>();
-		body.MassOverride = HeadMass;
-		var detached = head.AddComponent<ZombieHead>();
-		detached.Zombie = this;
-		detached.Notice = (HeadNoticeRadius, HeadNoticeInterval);
-		detached.Visual = visual;
-		detached.Dissolve = HeadDissolve;
-		head.Enabled = true;
-		body.Velocity = (Vector3.Up + Vector3.Random.Normal * 0.05f) * HeadLaunchSpeed;
-		head.NetworkSpawn( true, null );
-		HeadSevered = true;
-		return true;
-	}
-}
-
 public sealed class ZombieHead : Component, Component.IDamageable
 {
 	internal MountedPawn Zombie { get; set; }

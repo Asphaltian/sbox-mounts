@@ -70,7 +70,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var crouch = walkName is null ? null : FindClip( "c_base_pose" );
 		var crouching = crouch is null ? default : builder.BoolParameter( "crouching" );
 		var kneeling = canTalk ? FindClip( "c_base_beg" ) : null;
-		var crawl = kneeling is not null ? FindClip( "p_deathcrawl" ) : null;
+		var crawl = personStuns && !zombieHits ? FindClip( "p_deathcrawl" ) : null;
 		var woundedFall = crawl is null ? null : fall ?? FindClip( "pl_s_fall_fore_inplace" ) ?? FindClip( "s_fall_fore_inplace" );
 		var crawling = woundedFall is null ? default : builder.BoolParameter( "wounded_crawl" );
 		var proneBeg = woundedFall is null ? null : FindClip( "p_beg" );
@@ -94,6 +94,8 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		bool canStunCow = cowCharge is not null && FindClip( "stun_loop" ) is not null;
 		var stunnedCow = canStunCow ? builder.BoolParameter( "cow_stunned" ) : default;
 		var charging = cowCharge is null ? default : builder.FloatParameter( "cow_charge", 0, 1 );
+		var cuts = idle.Skeleton.MaskNames.Where( name => name.StartsWith( "sever_", System.StringComparison.Ordinal ) )
+			.Select( name => (name, enabled: builder.BoolParameter( name )) ).ToArray();
 		var rest = builder.Clip( idle, new() { SampleRootMotion = false } );
 		if ( armedRunRate > 0 && FindClip( "shoot1" ) is { } shootOne && FindClip( "shoot2" ) is { } shootTwo )
 		{
@@ -110,7 +112,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			posture.AddTransition( grazing, standing, builder.Not( feeding ), blend );
 			rest = posture.Build();
 		}
-		if ( walkName is null ) return builder.Create( rest, Path );
+		if ( walkName is null ) return Finish( rest );
 		var walk = FindClip( walkName ) ?? (idleName == "s_base1" ? FindClip( "s_walk1" ) : null);
 		var run = zombie ? FindClip( runName ) : LoadClip( runName );
 		if ( walk is null || run is null ) return null;
@@ -445,7 +447,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 				}
 				output = posture.Build();
 			}
-			if ( shockClip is null ) return builder.Create( output, Path );
+			if ( shockClip is null ) return Finish( output );
 			var shock = builder.StateMachine();
 			var normal = shock.AddState( output );
 			var shake = shock.AddState( builder.Clip( shockClip, new() { Speed = personStuns ? PersonShockRate : 10, Looping = true, SampleRootMotion = false } ) );
@@ -454,7 +456,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			shock.AddTransition( shake, normal, builder.Not( shocked ), blend );
 			var standing = shock.Build();
 			if ( cower is null )
-				return builder.Create( standing, Path );
+				return Finish( standing );
 
 			var falling = builder.Compare( cowerRate, GraphBuilder.FloatComparison.LessThan, 0 );
 			var cowering = builder.Compare( cowerRate, GraphBuilder.FloatComparison.GreaterThan, 0 );
@@ -468,7 +470,14 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			var standingAgain = builder.Compare( cowerRate, GraphBuilder.FloatComparison.NearEqual, 0, 0.01f );
 			recovery.AddTransition( down, up, standingAgain, blend );
 			recovery.AddTransition( curled, up, standingAgain, blend );
-			return builder.Create( recovery.Build(), Path );
+			return Finish( recovery.Build() );
+		}
+
+		Graph Finish( GraphBuilder.Node output )
+		{
+			foreach ( var (name, enabled) in cuts )
+				output = builder.Scale( output, builder.BoneMask( name ), enabled );
+			return builder.Create( output, Path );
 		}
 
 		Clip FindClip( string name ) => FindClipPath( Host, path, name, coreAnimation, extraAnimation, linkedAnimations ) is { } clipPath ? Clip.Load( clipPath ) : null;

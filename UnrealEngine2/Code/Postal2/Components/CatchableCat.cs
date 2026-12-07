@@ -6,8 +6,21 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed class CatchableCat : Component, Component.ICollisionListener
 {
+	public record struct SeverHit( float Chance, float Damage, string Tag )
+	{
+		internal bool TryApply( GameObject cat, BaseNpc victim )
+		{
+			if ( victim is not MountedPawn { TakesDervishDamage: not null } || Tag is null || Game.Random.Float() >= Chance ) return false;
+			var hit = new DamageInfo( Damage, cat, cat ) { Position = cat.WorldPosition, Impulse = Vector3.Random.Normal * (10000 * Units.InchesPerUnit) };
+			hit.Tags.Add( "slash" );
+			hit.Tags.Add( Tag );
+			((IDamageable)victim).OnDamage( hit );
+			return true;
+		}
+	}
+
 	public record struct DervishSettings( bool AlwaysEligible, float HurtChance, float ChaserChance, float Duration, float Speed, float Damage, float DamageScale,
-		float AttachTimeout, string EndSound, Model NormalModel, Graph NormalGraph, Model SpinModel, Graph SpinGraph );
+		SeverHit Sever, float AttachTimeout, string EndSound, Model NormalModel, Graph NormalGraph, Model SpinModel, Graph SpinGraph );
 
 	[Property] public DervishSettings? Dervish { get; set; }
 	internal bool HasUsedCatnip { get; set; }

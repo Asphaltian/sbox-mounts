@@ -90,7 +90,7 @@ public sealed class ThrownMachete : Component
 			lastPierced = pierced?.GameObject;
 			if ( damageable )
 				// The original projectile applies damage at its center when its collision volume touches a target.
-				BaseCombatWeapon.ShootBullet( hit with { HitPosition = WorldPosition }, Networking.IsActive ? Impact.MultiplayerDamage : Impact.Damage, Impact.Momentum, thrower, GameObject, ["melee", "slash", "sever"], hitboxTags: false );
+				BaseCombatWeapon.ShootBullet( hit with { HitPosition = WorldPosition }, Networking.IsActive ? Impact.MultiplayerDamage : Impact.Damage, Impact.Momentum, thrower, GameObject, ["melee", "slash", "sever", "machete", "flying_machete"], hitboxTags: false );
 			if ( pierced is not null && !blocked ) return;
 			if ( !damageable && ++bounces >= Flight.BounceLimit )
 			{

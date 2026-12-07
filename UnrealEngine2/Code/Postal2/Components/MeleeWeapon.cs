@@ -173,10 +173,17 @@ public class MeleeWeapon : Weapon
 	protected virtual void ApplyHit( SceneTraceResult hit ) =>
 		ApplyMeleeHit( hit, Alternate && CuttingAlternate ? "slash" : "blunt" );
 
+	protected virtual string GetDamageTag( SceneTraceResult hit ) => Alternate ? AlternateDamageTag : PrimaryDamageTag;
+
 	protected void ApplyMeleeHit( SceneTraceResult hit, string type, float? damage = null )
 	{
 		TagSet tags = ["melee", type];
-		if ( (Alternate ? AlternateDamageTag : PrimaryDamageTag) is { } tag ) tags.Add( tag );
+		if ( GetDamageTag( hit ) is { } tag )
+		{
+			tags.Add( tag );
+			if ( tag == "sledge" ) tags.Add( "crush" );
+			if ( tag is "machete" or "scythe" ) tags.Add( "sever" );
+		}
 		ShootBullet( hit, damage ?? (Networking.IsActive ? MultiplayerDamage ?? Damage : Damage), 0, tags, hitboxTags: false );
 	}
 

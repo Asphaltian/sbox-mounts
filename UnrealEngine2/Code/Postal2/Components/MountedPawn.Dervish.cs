@@ -8,7 +8,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn
 {
-	[Property] public float TakesDervishDamage { get; set; } = 1;
+	[Property] public float? TakesDervishDamage { get; set; }
 
 	[Property] public bool FleesAttachedCat { get; set; }
 
@@ -126,6 +126,7 @@ public sealed partial class MountedPawn
 					return TaskResult.Running;
 				}
 				if ( victim.Tags.Has( "postal2_cat" ) ) return TaskResult.Success;
+				if ( settings.Sever.TryApply( pawn.GameObject, other ) ) return TaskResult.Success;
 				Npc.Movement.Stop();
 				previousMover = pawn.Movement;
 				pawn.SetMovement( pawn.GetComponent<FlyingLayer>( true ) );
