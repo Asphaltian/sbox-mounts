@@ -1,4 +1,5 @@
 using Sandbox;
+using Sandbox.Npcs;
 using Sandbox.Npcs.Schedules;
 using Sandbox.Npcs.Tasks;
 
@@ -79,10 +80,13 @@ public sealed partial class MountedPawn
 		{
 			var pawn = (MountedPawn)Npc;
 			Npc.Movement.Stop();
+			pawn.GetComponent<BaseNpcInventory>()?.Switch( null, allowHolster: true );
 			if ( Shooter.IsValid() ) Npc.Animation.SetLookTarget( Shooter );
 			else Npc.Animation.SetLookTarget( Position );
 			if ( Response == SpectatorResponse.Stare )
 			{
+				if ( pawn.Hmm is { Length: > 0 } lines )
+					pawn.PlayVoice( pawn.Scene.GetSystem<DialogueVoices>().Next( pawn.DialogueClass, "lHmm", lines ).Path, false );
 				AddTask( new WaitTask( Game.Random.Float( 1, 6 ) ) );
 			}
 			else if ( Response == SpectatorResponse.Laugh )
