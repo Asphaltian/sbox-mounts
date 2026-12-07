@@ -41,6 +41,7 @@ internal sealed partial class WeaponCatalog
 		public readonly Source Source = source;
 		public UnrealPackage.Export Export => Source.Package.Exports[index];
 		public bool DefaultsLoaded;
+		public bool? NoHudReticle, NoHudReticleReload;
 		public bool? Edible, RunToDesire, AllowMovement, BumpStartsFight;
 		public int? NotifyTime;
 		public float? AmountToAdd;
@@ -458,14 +459,17 @@ internal sealed partial class WeaponCatalog
 			Inherited( type, e => e.LifeSpan ).Value, Inherited( type, e => e.Lifetime ).GetValueOrDefault(), catStart,
 			catIntro, catFlight, catBounce, catTrail, catExplosion, catSplat );
 
+		var reticle = ReadReticle( files );
 		foreach ( string key in weapons )
 		{
+			var crosshair = Inherited( key, e => e.NoHudReticle ) == true ? default : reticle with { HideOnReload = Inherited( key, e => e.NoHudReticleReload ) == true };
 			if ( firearms.TryGetValue( key, out var firearm ) )
 			{
 				npcWeapons[key] = firearm.Id;
 				var data = firearm.Data;
 				data.CanBlockMelee = CanBlockMelee( key );
 				data.Threat = WeaponThreat( key );
+				data.Crosshair = crosshair;
 				data.BumpStartsFight = Inherited( key, e => e.BumpStartsFight ) ?? false;
 				data.UsesDualFireClip = key == "Inventory/ShotGunWeapon";
 				data.DualWield = DerivesFrom( key, "Postal2Game/P2DualWieldWeapon" )
@@ -927,7 +931,7 @@ internal sealed partial class WeaponCatalog
 						float variation = Inherited( key, e => e.SpeedVariation ).GetValueOrDefault();
 						setup = new MiniNukeSetup( mesh, ammoPath, Inherited( visuals, e => e.AmmoGiveCount ) ?? 0, drawSpeed, fire, variation,
 							Inherited( key, e => e.FireOffset ).Value, Inherited( key, e => e.TraceDistance ).Value, Inherited( key, e => e.SeekerFuelMultiplier ).Value,
-							Inherited( key, e => e.SeekerSound ), assets.RegisterWeaponSound( context, Inherited( key, e => e.FireSound ) ), ReadReticle( files ) );
+							Inherited( key, e => e.SeekerSound ), assets.RegisterWeaponSound( context, Inherited( key, e => e.FireSound ) ) );
 						context.Add( ResourceType.AnimationGraph, graph, new WeaponViewGraph( mesh, idleSpeed, drawSpeed, new( fire, variation, 0 ) ) { FireTween = Weapon.FireTweenDuration, DeployBlend = 0 } );
 					}
 					else if ( key == "Inventory/PlagueWeapon" )
@@ -1058,6 +1062,7 @@ internal sealed partial class WeaponCatalog
 			var pickupClass = Inherited( key, e => e.Pickup );
 			var prefab = new InventoryPrefab( title, model, Inherited( visuals, e => e.Skins ), view, ViewOffset( key ), world )
 			{
+				Crosshair = crosshair,
 				Icon = WeaponIcon( key, Inherited( key, e => e.Ammo ) ),
 				EquipSounds = kick ? default : EquipSounds( key ),
 				CanDrop = Inherited( key, e => e.CanDrop ) ?? true,

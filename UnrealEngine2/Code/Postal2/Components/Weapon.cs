@@ -5,6 +5,19 @@ namespace UnrealEngine2.Postal2.Weapons;
 
 public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 {
+	[Property] public Texture CrosshairTexture { get; set; }
+	[Property] public Color CrosshairTint { get; set; }
+	[Property] public float CrosshairScale { get; set; }
+	[Property] public bool HideCrosshairOnReload { get; set; }
+	protected virtual Color CurrentCrosshairTint => CrosshairTint;
+
+	public override void DrawCrosshair( Painter painter, Vector2 center )
+	{
+		if ( CrosshairTexture is not { IsError: false } texture || (HideCrosshairOnReload && IsReloading) ) return;
+		var size = new Vector2( texture.Width, texture.Height ) * CrosshairScale;
+		painter.Texture( texture, new Rect( center - size * 0.5f, size ), CurrentCrosshairTint );
+	}
+
 	public readonly record struct SpeechLine( string Path, float Duration )
 	{
 		public SoundFile LoadSound() => Path is null || Application.IsHeadless ? null : SoundFile.Load( Path );

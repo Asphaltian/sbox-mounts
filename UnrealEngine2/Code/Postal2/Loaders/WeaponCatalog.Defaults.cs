@@ -71,6 +71,8 @@ internal sealed partial class WeaponCatalog
 				case "NoHitMarkerMade": entry.NoHitMarker = Reference(); break;
 				case "AmountToAdd" when tag.Type == 4: entry.AmountToAdd = reader.ReadSingle(); break;
 				case "NotifyTime": entry.NotifyTime = reader.ReadInt32(); break;
+				case "bNoHudReticle": entry.NoHudReticle = tag.BoolValue; break;
+				case "bNoHudReticleReload": entry.NoHudReticleReload = tag.BoolValue; break;
 				case "bAllowMovement": entry.AllowMovement = tag.BoolValue; break;
 				case "bEdible": entry.Edible = tag.BoolValue; break;
 				case "PowerupName": entry.Title = reader.ReadName(); break;
