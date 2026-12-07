@@ -57,6 +57,12 @@ public sealed partial class MountedPawn
 			return;
 		}
 
+		if ( CowHead.Model is not null && !CowHeadLost && CowHead.Breaks( info, WorldRotation.Forward, CollisionCenter, cowHeadDamage, out var crush )
+			&& (crush || !CowHead.Undead) )
+		{
+			hit.AcceptedDamage = Health;
+			return;
+		}
 		if ( TakesHitsWithoutDamage )
 		{
 			hit.AcceptedDamage = 0;

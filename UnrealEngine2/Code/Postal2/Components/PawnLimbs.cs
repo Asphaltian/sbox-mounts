@@ -7,7 +7,7 @@ public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] St
 	public string[] Halves { get; set; }
 	public SeveredPartBlood.Settings Damage { get; set; }
 	public string BloodEffect { get; set; }
-	public string StumpBlood { get; set; }
+	public StumpBlood.Effect StumpBlood { get; set; }
 
 	public record struct Physics( float Mass, float Radius, float Height, float Momentum, float Spin );
 
@@ -69,7 +69,7 @@ public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] St
 			var end = new GameObject( joint, true, "Stump" ) { LocalTransform = global::Transform.Zero.WithScale( 1 / MountedPawn.CutRootScale ), NetworkMode = NetworkMode.Object };
 			MountedPawn.AddPartModel( renderer, end, stump );
 			end.NetworkSpawn( true, null );
-			PawnBlood.AttachedBurst( end, null, StumpBlood );
+			StumpBlood.Play( end, null );
 		}
 		if ( playSound && LimbCutSound is not null ) MountedPawn.PlaySoundAt( LimbCutSound, pose.Position );
 		return true;

@@ -58,7 +58,7 @@ public sealed partial class MountedPawn
 
 	public record struct WaistCut( string TorsoStump, string PelvisStump, Vector3 Offset, string Sound, float Momentum )
 	{
-		public string StumpBlood { get; set; }
+		public StumpBlood.Effect StumpBlood { get; set; }
 		public TorsoGuts.Settings Guts { get; set; }
 		public string Curl { get; set; }
 		public string Snake { get; set; }
@@ -70,7 +70,7 @@ public sealed partial class MountedPawn
 				PawnBlood.AttachedBurst( body, "MALE01 spine1", Curl );
 				PawnBlood.AttachedBurst( body, "MALE01 spine1", Snake );
 			}
-			else PawnBlood.AttachedBurst( body, "MALE01 spine", StumpBlood );
+			else StumpBlood.Play( body, "MALE01 spine" );
 		}
 
 		internal bool GetModels( Model source, out Model upper, out Model lower )
@@ -205,7 +205,7 @@ public sealed partial class MountedPawn
 
 		DetachHead( SeverableHead, HeadRadius, HeadMass, HeadLaunchSpeed, HeadBurst, BloodEffect, hit, Zombie ? this : null );
 		HeadSevered = true;
-		if ( Zombie ) PawnBlood.AttachedBurst( Renderer.GameObject, "MALE01 neck", Limbs.StumpBlood );
+		if ( Zombie ) Limbs.StumpBlood.Play( Renderer.GameObject, "MALE01 neck" );
 		if ( NeckCutSound is not null ) PlaySoundAt( NeckCutSound, hit.Position );
 		return true;
 	}

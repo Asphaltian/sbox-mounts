@@ -4,7 +4,7 @@ using UnrealEngine2.Postal2.Weapons;
 
 namespace UnrealEngine2.Postal2.Npcs;
 
-internal sealed class PawnBloodPrefab( string hit, string head, SplatSetup wall, SplatSetup floor, string popped, float ratio, string drips, string limbDrips, string limbBurst, PawnFluidStream.Settings stream, string sound, PuddleSetup streamPool, PuddleSetup pool, float delay, float duration ) : ResourceLoader<GameMount>
+internal sealed class PawnBloodPrefab( string hit, string head, SplatSetup wall, SplatSetup floor, SplatSetup bodyImpact, string popped, float ratio, string drips, string limbDrips, string limbBurst, PawnFluidStream.Settings stream, string sound, PuddleSetup streamPool, PuddleSetup pool, float delay, float duration ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -21,6 +21,7 @@ internal sealed class PawnBloodPrefab( string hit, string head, SplatSetup wall,
 			blood.Drips = $"mount://{Host.Ident}/{drips}";
 			blood.LimbDrips = $"mount://{Host.Ident}/{limbDrips}";
 			blood.LimbBurst = $"mount://{Host.Ident}/{limbBurst}";
+			blood.BodyImpact = bodyImpact.Load( Host.Ident );
 			blood.Wall = wall.Load( Host.Ident );
 			blood.Floor = floor.Load( Host.Ident ) with { Scale = new( 0.2f, 0.6f ) };
 			blood.Splash = GameObject.GetPrefab( $"mount://{Host.Ident}/{stream.Splash}" );

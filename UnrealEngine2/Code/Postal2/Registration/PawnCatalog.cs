@@ -171,11 +171,16 @@ internal sealed partial class PawnCatalog
 		public byte LeftArm, RightArm, LeftLeg, RightLeg, Torso, Pelvis;
 		public string[] FatMeshes, FatFemaleMeshes;
 		public Vector3 StumpOffset;
+		public float StumpDuration;
 		public string WaistCutSound, StumpBlood, GutsCurl, GutsSnake;
 		public float TorsoMomentum;
 		public float LimbMomentum;
 		public string[] SeverBones;
 		public bool Automaton, Bloodless;
+		public float BodyImpactInterval;
+		public float CowHeadHealth, CowScytheScale, CowMacheteScale, CowShotRange;
+		public string CowHeadMesh, CowNeckClass, CowNeckMesh, CowHeadBurst;
+		public bool UndeadCow;
 		public bool CanLoseHead, SurvivesDismemberment, CanSever, NoDismemberment;
 		public string Trumpet, ChargingSound;
 		public bool ShakesGround;
@@ -287,6 +292,9 @@ internal sealed partial class PawnCatalog
 					mount.SetBodySplit( model, "MALE01 spine1" );
 				}
 			}
+			if ( data.CowHeadHealth > 0 && data.CowNeckClass is not null && data.HeadClass is not null )
+				data = data with { CowHeadMesh = Resolve( data.HeadClass ).StaticModel, CowNeckMesh = Resolve( data.CowNeckClass ).StaticModel,
+					CowHeadBurst = weapons.RegisterParticleEffect( context, data.CowHeadBurst ) };
 			ConfigureBody( data.Model );
 			if ( appearanceSet is not null && !data.NoChamelBoltons )
 				foreach ( var variant in mount.BodyVariants )
@@ -295,7 +303,7 @@ internal sealed partial class PawnCatalog
 			if ( data.CanSever && !data.NoDismemberment )
 			{
 				Defaults Part( string type ) => type is not null && entries.ContainsKey( type ) ? Resolve( type ) : null;
-				data = data with { StumpBlood = weapons.RegisterParticleEffect( context, data.StumpBlood ), GutsCurl = weapons.RegisterParticleEffect( context, data.GutsCurl ),
+				data = data with { StumpDuration = weapons.StumpDuration( data.StumpBlood ), StumpBlood = weapons.RegisterParticleEffect( context, data.StumpBlood ), GutsCurl = weapons.RegisterParticleEffect( context, data.GutsCurl ),
 					GutsSnake = weapons.RegisterParticleEffect( context, data.GutsSnake ), Guts = Part( data.GutsClass ), Limb = Part( data.LimbClass ), BigLimb = Part( data.BigLimbClass ), Stump = Part( data.StumpClass ), BigStump = Part( data.BigStumpClass ) };
 			}
 			var title = name.EndsWith( "Pawn" ) ? name[..^4] : name;
@@ -829,6 +837,14 @@ internal sealed partial class PawnCatalog
 					case "ExplodeHeadSound": data.HeadBurstSound = ReadSound(); break;
 					case "TakesScytheDamage": data.ScytheScale = reader.ReadSingle(); break;
 					case "TakesMacheteDamage": data.MacheteScale = reader.ReadSingle(); break;
+					case "HeadHealth": data.CowHeadHealth = reader.ReadSingle(); break;
+					case "HeadTakesScytheDamage": data.CowScytheScale = reader.ReadSingle(); break;
+					case "HeadTakesMacheteDamage": data.CowMacheteScale = reader.ReadSingle(); break;
+					case "HeadExplodeMaxDist2": data.CowShotRange = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "NeckStumpClass": data.CowNeckClass = ReadObject(); break;
+					case "HeadExplodeClass": data.CowHeadBurst = ReadObject(); break;
+					case "bZombie": data.UndeadCow = tag.BoolValue; break;
+					case "TimeBetweenPainSounds": data.BodyImpactInterval = reader.ReadSingle(); break;
 					case "bIsAutomaton": data.Automaton = tag.BoolValue; break;
 					case "bNoDismemberment": data.NoDismemberment = tag.BoolValue; break;
 					case "bHeadCanComeOff": data.CanLoseHead = tag.BoolValue; break;

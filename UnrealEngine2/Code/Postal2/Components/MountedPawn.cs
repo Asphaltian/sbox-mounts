@@ -96,6 +96,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 	[Property] public string[] HurtSounds { get; set; }
 
 	[Property] public string BloodEffect { get; set; }
+	[Property] public float BodyImpactInterval { get; set; }
 	[Property] public bool PoolsBlood { get; set; }
 	[Property] public float BloodOffset { get; set; }
 	bool poolOnDeath;
@@ -107,6 +108,8 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		punctureDirection = null;
 		var zombieBladeHit = SurvivesDismemberment && hit.DamageInfo.Damage > 0 && hit.DamageInfo.Tags.Has( "machete" );
 		if ( hit.AcceptedDamage <= 0 && !zombieBladeHit && !(TakesHitsWithoutDamage && hit.DamageInfo.Damage > 0) ) return;
+		if ( CowHead.Model is not null && !CowHeadLost && hit.AcceptedDamage > 0 )
+			CowHeadLost = CowHead.Apply( Renderer, hit.DamageInfo, WorldRotation.Forward, CollisionCenter, ref cowHeadDamage, BloodEffect );
 		var bloody = hit.AcceptedDamage > 0 && BloodEffect is not null && PawnBlood.MakesBlood( hit.DamageInfo );
 		if ( bloody )
 		{
@@ -318,6 +321,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			physics.Renderer = renderer;
 			using ( Scene.BatchGroup() ) body.Enabled = true;
 			physics.CopyBonesFrom( Renderer, true );
+			CorpseImpact.Attach( physics, BloodEffect, BodyImpactInterval );
 			Limbs.PoseRagdoll( Renderer, physics, MissingLimbs );
 		}
 		else
@@ -326,6 +330,13 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			body.Enabled = true;
 		}
 		if ( half is not null ) (deathSplit ?? Waist).Finish( renderer, body.GetComponent<ModelPhysics>(), upper );
+		if ( CowHead.Model is not null && !CowHeadLost )
+		{
+			var cow = body.AddComponent<CowCorpseHead>();
+			cow.Settings = CowHead;
+			cow.Damage = cowHeadDamage;
+			cow.Blood = BloodEffect;
+		}
 		if ( simulate && Limbs.Bones is { Length: > 0 } )
 		{
 			var cuts = body.AddComponent<CorpseDamage>();

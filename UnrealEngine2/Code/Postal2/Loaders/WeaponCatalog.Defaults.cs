@@ -17,7 +17,7 @@ internal sealed partial class WeaponCatalog
 			if ( pair.Value.Parent == "Postal2Game/xCatSilencer" ) return true;
 			if ( pair.Key is "AWEffects/VomitSplatMaker" or "AWEffects/VomitSplat" ) return true;
 			if ( pair.Key is "BasePeople/VomitProjectile" or "PLFX/PLVomitProjectile" or "Postal2Holidays/SkeletonProjectileZombie" or "FX/VomitExplosion" or "Postal2Holidays/BoneExplosion" ) return true;
-			if ( pair.Key is "BasePeople/BloodSpoutFeeder" or "BasePeople/ThroatBloodSpoutFeeder" or "FX/PoppedHeadEffects" or "FX/BloodPuddle" or "Postal2Game/BloodDripSplat" or "FX/BodyEffects" or "FX/PuncturedHeadEffects" or "Inventory/BouncyProjectile" ) return true;
+			if ( pair.Key is "BasePeople/BloodSpoutFeeder" or "BasePeople/ThroatBloodSpoutFeeder" or "Postal2Game/BloodExplosionSplat" or "FX/StumpBlood" or "FX/PoppedHeadEffects" or "FX/BloodPuddle" or "Postal2Game/BloodDripSplat" or "FX/BodyEffects" or "FX/PuncturedHeadEffects" or "Inventory/BouncyProjectile" ) return true;
 			if ( pair.Key is "BaseFX/MeatExplosion" or "Postal2Game/ShockerSteamEmitter" or "FX/UrineBodyFeeder" or "FX/BloodBodyFeeder" or "FX/UrinePuddleNoBubbles" ) return true;
 			if ( pair.Key is "PLInventory/DualWieldInv" or "PLInventory/DualWieldPickup" ) return true;
 			if ( pair.Key.Equals( "Inventory/CatInv", StringComparison.OrdinalIgnoreCase ) || pair.Key == "Inventory/CatPickup" ) return true;
@@ -355,6 +355,7 @@ internal sealed partial class WeaponCatalog
 				case "FadeTime": entry.FadeTime = reader.ReadSingle(); break;
 				case "WaitAfterFadeTime": entry.WaitAfterFadeTime = reader.ReadSingle(); break;
 				case "SplashingSound" when tag.Type == 5: entry.SplashingSound = Reference(); break;
+				case "spewtime" when tag.Type == 4: entry.SpewTime = reader.ReadSingle(); break;
 				case "ImpactRatio": entry.ImpactRatio = reader.ReadSingle(); break;
 				case "LifeSpan": entry.LifeSpan = reader.ReadSingle(); break;
 				case "MomentumHitMag": entry.Momentum = reader.ReadSingle(); break;

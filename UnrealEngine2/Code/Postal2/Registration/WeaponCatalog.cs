@@ -141,7 +141,7 @@ internal sealed partial class WeaponCatalog
 		public Vector3? SeekAdjust;
 		public float? SeekStart, SeekRandomChance, SeekRandomMagnitude;
 		public string SplashingSound;
-		public float? ImpactRatio;
+		public float? ImpactRatio, SpewTime;
 		public float? TraceAccuracy, TraceDistance, ProjectileSpeed, LifeSpan, ProjectileDamage, MultiplayerDamage, ProjectileRadius, MomentumTransfer, TossZ;
 		public Vector3? Acceleration, Velocity, FireOffset;
 		public string WallHit, BodyHit, HitEffect;
@@ -318,6 +318,8 @@ internal sealed partial class WeaponCatalog
 			if ( effect is not null && classes.ContainsKey( effect ) ) assets.RegisterParticleEffect( context, effect );
 	}
 
+	internal float StumpDuration( string effect ) => effect is null ? 0 : Inherited( effect, e => e.SpewTime ) ?? 0;
+
 	internal string RegisterParticleEffect( MountContext context, string effect ) => effect is not null && classes.ContainsKey( effect ) ? assets.RegisterParticleEffect( context, effect ) : null;
 
 	internal string RegisterSpriteEffect( MountContext context, string effect ) => assets.RegisterSpriteEffect( context, effect );
@@ -412,7 +414,7 @@ internal sealed partial class WeaponCatalog
 		var pool = RegisterPuddle( context, assets, files, blood );
 		context.Add( ResourceType.PrefabFile, Npcs.PawnBlood.AssetPath, new Npcs.PawnBloodPrefab(
 			assets.RegisterParticleEffect( context, "Postal2Game/BloodImpactMachineGun" ), assets.RegisterParticleEffect( context, "Postal2Game/BloodImpactHeadShot" ),
-			assets.RegisterSplat( context, "Postal2Game/BloodMachineGunSplat" ), assets.RegisterSplat( context, "Postal2Game/BloodDripSplat" ),
+			assets.RegisterSplat( context, "Postal2Game/BloodMachineGunSplat" ), assets.RegisterSplat( context, "Postal2Game/BloodDripSplat" ), assets.RegisterSplat( context, "Postal2Game/BloodExplosionSplat" ),
 			assets.RegisterParticleEffect( context, "FX/PoppedHeadEffects" ), Inherited( "FX/PoppedHeadEffects", e => e.ImpactRatio ).Value, assets.RegisterSpriteEffect( context, "FX/BloodChunksDripping", true ),
 			assets.RegisterParticleEffect( context, "AWEffects/LimbBlood" ), assets.RegisterParticleEffect( context, "BasePeople/LimbExplode" ), Stream( context, spout ), assets.RegisterWeaponSound( context, Inherited( spout, e => e.SplashingSound ), true ),
 			new( pool.Path, Inherited( spout, e => e.PuddleRate ).Value, Inherited( spout, e => e.PuddleDelay ).Value, Inherited( spout, e => e.FluidRadius ).Value ), pool, Inherited( blood, e => e.FlowDelay ).Value, Inherited( blood, e => e.FluidQuantity ).Value / pool.Rate ) );

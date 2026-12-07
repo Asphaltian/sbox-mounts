@@ -9,6 +9,7 @@ public sealed class PawnBlood : Component
 	[Property] public GameObject Hit { get; set; }
 	[Property] public GameObject Head { get; set; }
 	[Property] public ProjectileSplat Wall { get; set; }
+	[Property] public ProjectileSplat BodyImpact { get; set; }
 	[Property] public ProjectileSplat Floor { get; set; }
 	[Property] public PuddleFeeder Feeder { get; set; }
 	[Property] public GameObject Splash { get; set; }
@@ -76,17 +77,28 @@ public sealed class PawnBlood : Component
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void AttachedBurst( GameObject owner, string bone, string path )
+	internal static void AttachedBurst( GameObject owner, string bone, string path, string bloodPath = null, float duration = 0 )
 	{
 		if ( Application.IsDedicatedServer || !owner.IsValid() || path is null ) return;
 		var parent = bone is null ? owner : owner.GetComponent<SkinnedModelRenderer>()?.GetBoneObject( bone );
 		if ( !parent.IsValid() || GameObject.GetPrefab( path ) is not { } effect ) return;
 		var burst = effect.Clone( global::Transform.Zero, parent );
+		if ( duration > 0 && bloodPath is not null && GameObject.GetPrefab( bloodPath )?.GetComponent<PawnBlood>() is { } blood )
+			StumpBlood.StartSpraying( parent, blood, duration );
 		foreach ( var emitter in burst.GetComponentsInChildren<ParticleEmitter>() )
 		{
 			emitter.Loop = false;
 			emitter.DestroyOnEnd = true;
 		}
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	internal static void CowHeadHit( string path, string burst, Vector3 position, GameObject owner )
+	{
+		if ( Application.IsDedicatedServer || GameObject.GetPrefab( path )?.GetComponent<PawnBlood>() is not { } blood ) return;
+		GameObject.GetPrefab( burst ?? blood.Popped )?.Clone( position );
+		var hit = Game.ActiveScene.Trace.Ray( position, position + Vector3.Down * (200 * Units.InchesPerUnit) ).IgnoreGameObjectHierarchy( owner ).WithoutTags( "trigger" ).Run();
+		if ( hit.Hit && hit.Body?.BodyType == PhysicsBodyType.Static ) blood.Wall.Place( hit.HitPosition, hit.Normal );
 	}
 
 	internal static void StartPool( string path, GameObject pelvis )

@@ -156,6 +156,7 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 			part.Component.Velocity = original.Velocity;
 			part.Component.AngularVelocity = original.AngularVelocity;
 		}
+		if ( GetComponent<CorpseImpact>() is { } impact ) CorpseImpact.Attach( physics, impact.Effect, impact.Interval );
 		cut.Finish( renderer, physics, upper );
 		body.NetworkSpawn( true, null );
 		cut.Bleed( body, upper );

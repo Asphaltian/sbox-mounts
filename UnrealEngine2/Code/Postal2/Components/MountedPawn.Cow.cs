@@ -9,6 +9,9 @@ namespace UnrealEngine2.Postal2.Npcs;
 public sealed partial class MountedPawn
 {
 	[Property] public float CowCalmDownChance { get; set; } = -1;
+	[Property] public CowHeadWound CowHead { get; set; }
+	float cowHeadDamage;
+	bool CowHeadLost;
 	int scaredCowRuns;
 	[Property] public float MilkRemaining { get; set; }
 	[Property] public bool DiesAfterMilked { get; set; }

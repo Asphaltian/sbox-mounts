@@ -152,6 +152,10 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 		if ( data.Zombie && data.UsesZombieController && data.Walk is not null ) root.GetOrAddComponent<BaseNpcInventory>();
 		var npc = root.AddComponent<MountedPawn>();
 		if ( !data.Automaton && !data.Bloodless ) npc.BloodEffect = $"mount://{host.Ident}/{PawnBlood.AssetPath}";
+		if ( data.CowHeadMesh is not null && data.CowNeckMesh is not null )
+			npc.CowHead = new( $"mount://{host.Ident}/{data.CowHeadMesh}", $"mount://{host.Ident}/{data.CowNeckMesh}", $"mount://{host.Ident}/{data.CowHeadBurst}",
+				data.HeadBurstSound, data.CowHeadHealth, data.CowMacheteScale, data.CowScytheScale, data.CowShotRange, data.UndeadCow );
+		npc.BodyImpactInterval = data.BodyImpactInterval;
 		npc.PoolsBlood = !data.Animal && npc.BloodEffect is not null;
 		npc.BloodOffset = radius * 0.2f;
 		npc.TrotSpeed = data.Speed * data.TrottingPct;
@@ -534,6 +538,7 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 		if ( data.CanSever && !data.NoDismemberment && data.SeverBones is { Length: >= 8 } )
 		{
 			string Effect( string path ) => path is null ? null : $"mount://{host.Ident}/{path}";
+			var stumpEffect = new StumpBlood.Effect( Effect( data.StumpBlood ), npc.BloodEffect, data.StumpDuration );
 			npc.Limbs = new( data.SeverBones, null, null, default, null );
 			var skin = (skins ?? data.Skins) is { Length: > 0 } bodySkins ? bodySkins[0] : null;
 			bool Wears( string suffix ) => System.IO.Path.GetFileNameWithoutExtension( model ?? data.Model ).Contains( suffix, System.StringComparison.OrdinalIgnoreCase )
@@ -548,7 +553,7 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 				var ends = Wears( "_Skirt" ) ? stump.SkirtMeshes : data.Female ? stump.FemaleMeshes : stump.PartMeshes;
 				string[] pieces = [Asset( limb.PartMeshes, limb.LeftArm ), Asset( limb.PartMeshes, limb.RightArm ), Asset( legs, limb.LeftLeg ), Asset( legs, limb.RightLeg )];
 				string[] stumps = [Asset( stump.PartMeshes, stump.LeftArm ), Asset( stump.PartMeshes, stump.RightArm ), Asset( ends, stump.LeftLeg ), Asset( ends, stump.RightLeg )];
-				npc.Limbs = new( data.SeverBones, pieces, stumps, new( limb.Mass, limb.Radius, limb.Height, data.LimbMomentum * Units.InchesPerUnit, limb.SpinRate ), data.LimbCutSound ) { BloodEffect = npc.BloodEffect, StumpBlood = Effect( data.StumpBlood ) };
+				npc.Limbs = new( data.SeverBones, pieces, stumps, new( limb.Mass, limb.Radius, limb.Height, data.LimbMomentum * Units.InchesPerUnit, limb.SpinRate ), data.LimbCutSound ) { BloodEffect = npc.BloodEffect, StumpBlood = stumpEffect };
 				if ( limb.Splits )
 				{
 					int[] indices = [limb.LeftArm, limb.RightArm, limb.LeftLeg, limb.RightLeg];
@@ -563,7 +568,7 @@ internal sealed class PawnSetup( GameMount host, string title, string pawnClass,
 				}
 				npc.Limbs = npc.Limbs with { Damage = new( limb.PartHealth, limb.BlastScale, limb.SplitMomentum ) };
 				var waist = data.Fat ? (data.Female ? stump.FatFemaleMeshes : stump.FatMeshes) : (data.Female ? stump.FemaleMeshes : stump.PartMeshes);
-				npc.Waist = new( Asset( waist, stump.Torso ), Asset( waist, stump.Pelvis ), data.StumpOffset, data.WaistCutSound, data.TorsoMomentum * Units.InchesPerUnit ) { StumpBlood = Effect( data.StumpBlood ), Curl = Effect( data.GutsCurl ), Snake = Effect( data.GutsSnake ) };
+				npc.Waist = new( Asset( waist, stump.Torso ), Asset( waist, stump.Pelvis ), data.StumpOffset, data.WaistCutSound, data.TorsoMomentum * Units.InchesPerUnit ) { StumpBlood = stumpEffect, Curl = Effect( data.GutsCurl ), Snake = Effect( data.GutsSnake ) };
 				if ( data.Guts is { } guts && (data.Female ? guts.FemaleGuts : guts.StaticModel) is { } gutsModel )
 					npc.Waist = npc.Waist with { Guts = new( Effect( gutsModel ), guts.RelativeRotation ?? Rotation.Identity, guts.PartScale, guts.ScaleSpeed, guts.SlideSpeed ) };
 			}
