@@ -86,6 +86,7 @@ public sealed partial class MountedPawn
 			{
 				HeadSevered = true;
 				BurstHead( HeadBurst, info.Position );
+				if ( BloodEffect is not null ) PawnBlood.BurstDrips( BloodEffect, GameObject, CollisionCenter, info.Impulse ?? Vector3.Zero, Game.Random.Int( 0, 3 ) );
 				hit.AcceptedDamage = Health;
 				return;
 			}

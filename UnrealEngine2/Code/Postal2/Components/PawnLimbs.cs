@@ -4,6 +4,11 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] StumpModels, PawnLimbs.Physics DetachedLimb, string LimbCutSound )
 {
+	public string[] Halves { get; set; }
+	public SeveredPartBlood.Settings Damage { get; set; }
+	public string BloodEffect { get; set; }
+	public string StumpBlood { get; set; }
+
 	public record struct Physics( float Mass, float Radius, float Height, float Momentum, float Spin );
 
 	internal int Closest( SkinnedModelRenderer renderer, Vector3 position, int missing, float distance )
@@ -33,6 +38,14 @@ public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] St
 			var position = pose.Position + forward * (25 * Units.InchesPerUnit);
 			var part = new GameObject( false, "Severed limb" ) { WorldPosition = position, WorldRotation = Rotation.LookAt( forward ), NetworkMode = NetworkMode.Object };
 			part.Tags.Add( "debris" );
+			if ( BloodEffect is not null )
+			{
+				var blood = part.AddComponent<SeveredPartBlood>();
+				blood.Effect = BloodEffect;
+				blood.Damage = Damage;
+				blood.First = Halves?[region * 2];
+				blood.Second = Halves?[region * 2 + 1];
+			}
 			MountedPawn.AddPartModel( renderer, part, model );
 			var collider = part.AddComponent<HullCollider>();
 			collider.Type = HullCollider.PrimitiveType.Cylinder;
@@ -44,6 +57,11 @@ public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] St
 			if ( DetachedLimb.Mass > 0 ) body.Velocity = ((position - renderer.WorldPosition).Normal + Vector3.Random.Normal * 0.01f) * (DetachedLimb.Momentum / DetachedLimb.Mass);
 			body.AngularVelocity = Vector3.Random * DetachedLimb.Spin;
 			part.NetworkSpawn( true, null );
+			if ( BloodEffect is not null && GameObject.GetPrefab( BloodEffect )?.GetComponent<PawnBlood>() is { } bloodFx )
+			{
+				PawnBlood.AttachedBurst( part, null, bloodFx.LimbDrips );
+				MountedPawn.PlayBurst( bloodFx.LimbBurst, pose.Position );
+			}
 		}
 		if ( StumpModels?[region] is { } stumpPath && Model.Load( stumpPath ) is { IsError: false } stump && renderer.GetBoneObject( Bones[region * 2] ) is { } joint )
 		{
@@ -51,6 +69,7 @@ public record struct PawnLimbs( string[] Bones, string[] LimbModels, string[] St
 			var end = new GameObject( joint, true, "Stump" ) { LocalTransform = global::Transform.Zero.WithScale( 1 / MountedPawn.CutRootScale ), NetworkMode = NetworkMode.Object };
 			MountedPawn.AddPartModel( renderer, end, stump );
 			end.NetworkSpawn( true, null );
+			PawnBlood.AttachedBurst( end, null, StumpBlood );
 		}
 		if ( playSound && LimbCutSound is not null ) MountedPawn.PlaySoundAt( LimbCutSound, pose.Position );
 		return true;

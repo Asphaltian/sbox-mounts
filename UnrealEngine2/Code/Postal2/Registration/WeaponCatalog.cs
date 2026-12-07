@@ -140,6 +140,7 @@ internal sealed partial class WeaponCatalog
 		public string Projectile, AlternateProjectile, ExplosionClass;
 		public Vector3? SeekAdjust;
 		public float? SeekStart, SeekRandomChance, SeekRandomMagnitude;
+		public string SplashingSound;
 		public float? ImpactRatio;
 		public float? TraceAccuracy, TraceDistance, ProjectileSpeed, LifeSpan, ProjectileDamage, MultiplayerDamage, ProjectileRadius, MomentumTransfer, TossZ;
 		public Vector3? Acceleration, Velocity, FireOffset;
@@ -406,6 +407,15 @@ internal sealed partial class WeaponCatalog
 		context.Add( ResourceType.PrefabFile, Npcs.BodyFirePrefab.AssetPath, new Npcs.BodyFirePrefab(
 			assets.RegisterSpriteEffect( context, torso, true ), Inherited( torso, e => e.LifeSpan ).Value,
 			Inherited( torso, e => e.ProjectileDamage ).Value, Inherited( torso, e => e.FireHealth ).Value ) );
+		const string blood = "FX/BloodBodyFeeder";
+		const string spout = "BasePeople/BloodSpoutFeeder";
+		var pool = RegisterPuddle( context, assets, files, blood );
+		context.Add( ResourceType.PrefabFile, Npcs.PawnBlood.AssetPath, new Npcs.PawnBloodPrefab(
+			assets.RegisterParticleEffect( context, "Postal2Game/BloodImpactMachineGun" ), assets.RegisterParticleEffect( context, "Postal2Game/BloodImpactHeadShot" ),
+			assets.RegisterSplat( context, "Postal2Game/BloodMachineGunSplat" ), assets.RegisterSplat( context, "Postal2Game/BloodDripSplat" ),
+			assets.RegisterParticleEffect( context, "FX/PoppedHeadEffects" ), Inherited( "FX/PoppedHeadEffects", e => e.ImpactRatio ).Value, assets.RegisterSpriteEffect( context, "FX/BloodChunksDripping", true ),
+			assets.RegisterParticleEffect( context, "AWEffects/LimbBlood" ), assets.RegisterParticleEffect( context, "BasePeople/LimbExplode" ), Stream( context, spout ), assets.RegisterWeaponSound( context, Inherited( spout, e => e.SplashingSound ), true ),
+			new( pool.Path, Inherited( spout, e => e.PuddleRate ).Value, Inherited( spout, e => e.PuddleDelay ).Value, Inherited( spout, e => e.FluidRadius ).Value ), pool, Inherited( blood, e => e.FlowDelay ).Value, Inherited( blood, e => e.FluidQuantity ).Value / pool.Rate ) );
 		const string mist = "FX/PuncturedHeadEffects";
 		Puncture = new( assets.RegisterParticleEffect( context, mist ), assets.RegisterLineEffect( context, "BasePeople/BloodSpoutFeeder", "StripEmitter", true ),
 			Inherited( mist, e => e.ImpactRatio ).Value );

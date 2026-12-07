@@ -58,6 +58,21 @@ public sealed partial class MountedPawn
 
 	public record struct WaistCut( string TorsoStump, string PelvisStump, Vector3 Offset, string Sound, float Momentum )
 	{
+		public string StumpBlood { get; set; }
+		public TorsoGuts.Settings Guts { get; set; }
+		public string Curl { get; set; }
+		public string Snake { get; set; }
+
+		internal void Bleed( GameObject body, bool upper )
+		{
+			if ( upper )
+			{
+				PawnBlood.AttachedBurst( body, "MALE01 spine1", Curl );
+				PawnBlood.AttachedBurst( body, "MALE01 spine1", Snake );
+			}
+			else PawnBlood.AttachedBurst( body, "MALE01 spine", StumpBlood );
+		}
+
 		internal bool GetModels( Model source, out Model upper, out Model lower )
 		{
 			upper = Model.Load( $"{source.ResourcePath}/upper.vmdl" );
@@ -76,6 +91,8 @@ public sealed partial class MountedPawn
 				if ( renderer.GameObject.Network.Active ) end.NetworkSpawn( true, null );
 			}
 			if ( !upper ) return;
+			if ( Guts.Model is not null && renderer.GetBoneObject( "MALE01 spine1" ) is { } spine )
+				TorsoGuts.Create( Guts, spine, renderer.GameObject.Network.Active );
 			if ( Sound is not null ) PlaySoundAt( Sound, joint.IsValid() ? joint.WorldPosition : renderer.WorldPosition );
 			if ( physics.IsValid() && Momentum > 0 && physics.Mass > 0 )
 			{
@@ -111,6 +128,7 @@ public sealed partial class MountedPawn
 		MakeCorpse( simulate, simulate || DeathGraph is null ? null : Sandbox.Animation.Graph.Load( DeathGraph ), lower, false );
 		UpperBody = upper;
 		split.Finish( Renderer, null, true );
+		split.Bleed( Renderer.GameObject, true );
 		MissingLimbs |= 12;
 	}
 
@@ -185,8 +203,9 @@ public sealed partial class MountedPawn
 	{
 		if ( HeadSevered || !SeverableHead.IsValid() || !Neck.IsValid() ) return false;
 
-		DetachHead( SeverableHead, HeadRadius, HeadMass, HeadLaunchSpeed, Zombie ? this : null );
+		DetachHead( SeverableHead, HeadRadius, HeadMass, HeadLaunchSpeed, HeadBurst, BloodEffect, hit, Zombie ? this : null );
 		HeadSevered = true;
+		if ( Zombie ) PawnBlood.AttachedBurst( Renderer.GameObject, "MALE01 neck", Limbs.StumpBlood );
 		if ( NeckCutSound is not null ) PlaySoundAt( NeckCutSound, hit.Position );
 		return true;
 	}
@@ -194,16 +213,16 @@ public sealed partial class MountedPawn
 	internal static void BurstHead( HeadBurstSettings settings, Vector3 position )
 	{
 		if ( settings.Sound is not null ) PlaySoundAt( settings.Sound, position );
-		if ( settings.Effect is not null ) PlayHeadBurst( settings.Effect, position );
+		if ( settings.Effect is not null ) PlayBurst( settings.Effect, position );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	static void PlayHeadBurst( string effect, Vector3 position )
+	internal static void PlayBurst( string effect, Vector3 position )
 	{
 		if ( !Application.IsDedicatedServer ) GameObject.GetPrefab( effect )?.Clone( position );
 	}
 
-	internal static void DetachHead( ModelRenderer face, float radius, float mass, float speed, MountedPawn zombie = null )
+	internal static void DetachHead( ModelRenderer face, float radius, float mass, float speed, HeadBurstSettings burst, string bloodEffect, DamageInfo hit, MountedPawn zombie = null )
 	{
 		var head = new GameObject( false, zombie.IsValid() ? "Zombie head" : "Severed head" ) { NetworkMode = NetworkMode.Object, WorldTransform = face.WorldTransform };
 		var visual = face.GameObject.Clone( global::Transform.Zero, head );
@@ -219,8 +238,16 @@ public sealed partial class MountedPawn
 			detached.Visual = visual;
 			detached.Dissolve = zombie.HeadDissolve;
 		}
+		if ( !zombie.IsValid() && bloodEffect is not null )
+		{
+			var detached = head.AddComponent<SeveredHeadBlood>();
+			detached.Effect = bloodEffect;
+			detached.Burst = burst;
+		}
 		head.Enabled = true;
 		body.Velocity = (Vector3.Up + Vector3.Random.Normal * 0.05f) * speed;
 		head.NetworkSpawn( true, null );
+		if ( bloodEffect is not null )
+			PawnBlood.PoppedHead( bloodEffect, head, hit.Position, hit.Impulse ?? Vector3.Zero, Sandbox.Npcs.BaseNpc.GetVelocity( face.GameObject.Root ) );
 	}
 }

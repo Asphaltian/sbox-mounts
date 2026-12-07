@@ -161,16 +161,21 @@ internal sealed partial class PawnCatalog
 		public float Mass, HeadMomentum, HeadMass, HeadRadius, MacheteScale, ScytheScale, SledgeScale, ZombieSmashScale;
 		public string HeadBurst, HeadBurstSound;
 		public string NeckCutSound, LimbCutSound, LimbClass, BigLimbClass, StumpClass, BigStumpClass;
-		public Defaults Limb, BigLimb, Stump, BigStump;
+		public Defaults Limb, BigLimb, Stump, BigStump, Guts;
+		public string GutsClass, FemaleGuts;
+		public Vector3 PartScale = Vector3.One;
+		public float ScaleSpeed, SlideSpeed, PartHealth, BlastScale, SplitMomentum;
+		public bool Splits;
 		public bool BodyPart;
 		public string[] PartMeshes, SleeveMeshes, FemaleMeshes, SkirtMeshes;
 		public byte LeftArm, RightArm, LeftLeg, RightLeg, Torso, Pelvis;
 		public string[] FatMeshes, FatFemaleMeshes;
 		public Vector3 StumpOffset;
-		public string WaistCutSound;
+		public string WaistCutSound, StumpBlood, GutsCurl, GutsSnake;
 		public float TorsoMomentum;
 		public float LimbMomentum;
 		public string[] SeverBones;
+		public bool Automaton, Bloodless;
 		public bool CanLoseHead, SurvivesDismemberment, CanSever, NoDismemberment;
 		public string Trumpet, ChargingSound;
 		public bool ShakesGround;
@@ -290,7 +295,8 @@ internal sealed partial class PawnCatalog
 			if ( data.CanSever && !data.NoDismemberment )
 			{
 				Defaults Part( string type ) => type is not null && entries.ContainsKey( type ) ? Resolve( type ) : null;
-				data = data with { Limb = Part( data.LimbClass ), BigLimb = Part( data.BigLimbClass ), Stump = Part( data.StumpClass ), BigStump = Part( data.BigStumpClass ) };
+				data = data with { StumpBlood = weapons.RegisterParticleEffect( context, data.StumpBlood ), GutsCurl = weapons.RegisterParticleEffect( context, data.GutsCurl ),
+					GutsSnake = weapons.RegisterParticleEffect( context, data.GutsSnake ), Guts = Part( data.GutsClass ), Limb = Part( data.LimbClass ), BigLimb = Part( data.BigLimbClass ), Stump = Part( data.StumpClass ), BigStump = Part( data.BigStumpClass ) };
 			}
 			var title = name.EndsWith( "Pawn" ) ? name[..^4] : name;
 			var id = person ? key : name;
@@ -506,7 +512,7 @@ internal sealed partial class PawnCatalog
 					data.HitPoses = []; break; // These pawns override the inherited hit animation with an empty handler.
 				case "AWPawns/AWHeadDogPawn": data.SpeciesTag = "postal2_headdog"; data.Immune = true; break;
 				case "PLPawns/PLZombie": data.FastSwipe = true; break;
-				case "Postal2Holidays/SkeletonBase": data.FastSwipe = true; data.SurvivesDismemberment = false; break;
+				case "Postal2Holidays/SkeletonBase": data.Bloodless = true; data.FastSwipe = true; data.SurvivesDismemberment = false; break;
 				case "BasePeople/Limb": case "BasePeople/Stump": data.BodyPart = true; break;
 				case "BasePeople/AWPerson": data.CanSever = true; break;
 				case "BasePeople/AWZombie":
@@ -791,6 +797,19 @@ internal sealed partial class PawnCatalog
 					case "HeadMomMag": data.HeadMomentum = reader.ReadSingle(); break;
 					case "LimbClass": data.LimbClass = ReadObject(); break;
 					case "LimbBigClass": data.BigLimbClass = ReadObject(); break;
+					case "GutsClass": data.GutsClass = ReadObject(); break;
+					case "FemMesh": data.FemaleGuts = ReadModel(); break;
+					case "DrawScale3D": data.PartScale = reader.ReadVector(); break;
+					case "ScaleSpeed": data.ScaleSpeed = reader.ReadSingle(); break;
+					case "PosSpeed": data.SlideSpeed = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "bCanCutInHalf": data.Splits = tag.BoolValue; break;
+					case "SplitMag": data.SplitMomentum = reader.ReadSingle() * Units.InchesPerUnit; break;
+					case "TakesExploded": data.BlastScale = reader.ReadSingle(); break;
+					case "Health" when tag.Type == 4: data.PartHealth = reader.ReadSingle(); break;
+					case "Health" when tag.Type == 2: data.PartHealth = reader.ReadInt32(); break;
+					case "StumpBloodClass": data.StumpBlood = ReadObject(); break;
+					case "GutsEmitterClass1": data.GutsCurl = ReadObject(); break;
+					case "GutsEmitterClass2": data.GutsSnake = ReadObject(); break;
 					case "StumpClass": data.StumpClass = ReadObject(); break;
 					case "StumpBigClass": data.BigStumpClass = ReadObject(); break;
 					case "CutLimbSound": data.LimbCutSound = ReadSound(); break;
@@ -810,6 +829,7 @@ internal sealed partial class PawnCatalog
 					case "ExplodeHeadSound": data.HeadBurstSound = ReadSound(); break;
 					case "TakesScytheDamage": data.ScytheScale = reader.ReadSingle(); break;
 					case "TakesMacheteDamage": data.MacheteScale = reader.ReadSingle(); break;
+					case "bIsAutomaton": data.Automaton = tag.BoolValue; break;
 					case "bNoDismemberment": data.NoDismemberment = tag.BoolValue; break;
 					case "bHeadCanComeOff": data.CanLoseHead = tag.BoolValue; break;
 					case "TakesFireDamage": data.BurnDamageScale = reader.ReadSingle(); break;

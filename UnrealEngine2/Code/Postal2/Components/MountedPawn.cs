@@ -95,6 +95,11 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 	[Property] public float FireScale { get; set; } = 1;
 	[Property] public string[] HurtSounds { get; set; }
 
+	[Property] public string BloodEffect { get; set; }
+	[Property] public bool PoolsBlood { get; set; }
+	[Property] public float BloodOffset { get; set; }
+	bool poolOnDeath;
+
 	protected override void OnDamaged( IDamageable.DamageEvent hit )
 	{
 		deathSplit = Health <= 0 && waistCut == hit.DamageInfo ? (hit.DamageInfo.Tags.Has( "double_shell" ) ? Waist with { Sound = null } : Waist) : null;
@@ -102,6 +107,17 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		punctureDirection = null;
 		var zombieBladeHit = SurvivesDismemberment && hit.DamageInfo.Damage > 0 && hit.DamageInfo.Tags.Has( "machete" );
 		if ( hit.AcceptedDamage <= 0 && !zombieBladeHit && !(TakesHitsWithoutDamage && hit.DamageInfo.Damage > 0) ) return;
+		var bloody = hit.AcceptedDamage > 0 && BloodEffect is not null && PawnBlood.MakesBlood( hit.DamageInfo );
+		if ( bloody )
+		{
+			var info = hit.DamageInfo;
+			var center = CollisionCenter;
+			var point = info.Position == Vector3.Zero ? center : info.Position;
+			var outward = (point - center).Normal;
+			PawnBlood.Impact( BloodEffect, GameObject, center, point, (outward * BloodOffset).WithZ( outward.z * BloodOffset * 0.75f ),
+				info.Impulse ?? point - info.Origin, ShotgunHead.IsValid() && point.z >= ShotgunHead.WorldPosition.z + HeadHitOffset );
+		}
+		poolOnDeath = PoolsBlood && bloody && Health <= 0;
 		if ( armorHits is not null && armorHits.TryGetValue( hit, out var armorHit ) )
 		{
 			Armour = System.MathF.Max( 0, Armour - armorHit.Absorbed );
@@ -118,18 +134,19 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 		}
 		if ( Health <= 0 )
 		{
-			if ( Networking.IsHost && !HeadSevered && SeverableHead.IsValid() && HeadshotScale( hit.DamageInfo, out _, out var burst ) )
+			if ( Networking.IsHost && BloodEffect is not null && !HeadSevered && SeverableHead.IsValid() && HeadshotScale( hit.DamageInfo, out _, out var burst ) )
 			{
 				if ( burst )
 				{
 					HeadSevered = true;
 					BurstHead( HeadBurst, hit.DamageInfo.Position );
+					if ( BloodEffect is not null ) PawnBlood.BurstDrips( BloodEffect, GameObject, CollisionCenter, hit.DamageInfo.Impulse ?? Vector3.Zero, Game.Random.Int( 0, 3 ) );
 				}
 				else
 				{
 					var impulse = hit.DamageInfo.Impulse ?? Vector3.Zero;
 					if ( Game.Random.Float() <= 0.5f )
-						PlayPunctureMist( Puncture.Mist, hit.DamageInfo.Position, impulse * Puncture.ImpactRatio, GetVelocity( GameObject ) );
+						PlayBloodMist( Puncture.Mist, hit.DamageInfo.Position, impulse * Puncture.ImpactRatio, GetVelocity( GameObject ) );
 					else if ( !throatCut )
 						punctureDirection = new Vector3( -Game.Random.Float() * impulse.x, -Game.Random.Float() * impulse.y, 0 ) / Units.InchesPerUnit;
 				}
@@ -314,6 +331,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			var cuts = body.AddComponent<CorpseDamage>();
 			cuts.Limbs = Limbs;
 			cuts.Waist = Waist;
+			cuts.BloodEffect = BloodEffect;
 			cuts.Half = upper || MissingPelvis ? CorpseDamage.BodyHalf.Upper : half is null ? CorpseDamage.BodyHalf.Whole : CorpseDamage.BodyHalf.Lower;
 			cuts.Missing = MissingLimbs | (half is null ? 0 : upper ? 12 : 3);
 			if ( !HeadSevered && SeverableHead.IsValid() && (half is null || upper) )
@@ -321,6 +339,7 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 				cuts.Neck = renderer.GetBoneObject( "MALE01 neck" );
 				cuts.Head = renderer.GetComponentsInChildren<ModelRenderer>( true ).FirstOrDefault( r => r.GameObject.Name == SeverableHead.GameObject.Name );
 				cuts.Burst = HeadBurst;
+				cuts.NeckSpout = Puncture.Spout;
 				cuts.HeadPhysics = new( HeadRadius, HeadMass, HeadLaunchSpeed, NeckCutSound );
 			}
 		}
@@ -331,8 +350,15 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			marker.Interval = BodyNoticeInterval;
 		}
 		body.NetworkSpawn( true, null );
-		if ( punctureDirection is { } direction && (half is null || upper) && renderer.GetBoneObject( "MALE01 neck" ) is { } neck )
-			BloodSpout.Attach( neck, Puncture.Spout, direction: direction );
+		if ( half is not null ) (deathSplit ?? Waist).Bleed( body, upper );
+		if ( poolOnDeath && !throatCut && !HeadSevered && punctureDirection is null && (half is null || !upper)
+			&& renderer.GetBoneObject( "MALE01 pelvis" ) is { } pelvis )
+			PawnBlood.StartPool( BloodEffect, pelvis );
+		if ( BloodEffect is not null && (punctureDirection is not null || (HeadSevered && !Zombie)) && !throatCut && (half is null || upper) && renderer.GetBoneObject( "MALE01 neck" ) is { } neck )
+		{
+			var vomit = HeadSevered ? Renderer.GetComponentsInChildren<PawnFluidStream>().FirstOrDefault( x => x.IsVomiting ) : null;
+			BloodSpout.Attach( neck, Puncture.Spout, BloodEffect, direction: punctureDirection ?? Vector3.Zero, vomit: vomit );
+		}
 		return body;
 	}
 

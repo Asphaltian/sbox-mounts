@@ -21,6 +21,8 @@ public sealed class PawnFluidStream : Component, Component.IAnimationEvent
 	[Property] public float Lift { get; set; }
 	[Property] public float Variance { get; set; }
 
+	internal bool IsVomiting => !GroundMarking && arc is not null;
+
 	MountedPawn splashed;
 	GameObject stream;
 	ParticleEffect[] layers;

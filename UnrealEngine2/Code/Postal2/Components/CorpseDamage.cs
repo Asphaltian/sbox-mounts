@@ -14,6 +14,8 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 	public record struct HeadSettings( float Radius, float Mass, float LaunchSpeed, string CutSound );
 	[Property] public MountedPawn.HeadBurstSettings Burst { get; set; }
 	[Property] public ModelRenderer Head { get; set; }
+	[Property] public string BloodEffect { get; set; }
+	[Property] public string NeckSpout { get; set; }
 	[Property] public HeadSettings HeadPhysics { get; set; }
 	[Sync( SyncFlags.FromHost ), Change( nameof( UpdateHead ) )] bool HeadSevered { get; set; }
 
@@ -25,9 +27,13 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 	void IDamageable.OnDamage( in DamageInfo hit )
 	{
 		if ( !Networking.IsHost || hit.Damage <= 0 ) return;
+		if ( BloodEffect is not null && PawnBlood.MakesBlood( hit ) )
+			PawnBlood.Impact( BloodEffect, GameObject, WorldPosition, hit.Position, Vector3.Zero, hit.Impulse ?? hit.Position - hit.Origin, false );
 		bool blast = MountedPawn.ExplosionDismemberment && hit.Tags.Has( "explosion" );
 		bool rifle = hit.Tags.Has( "super_rifle" );
-		if ( !blast && !rifle && !hit.Tags.HasAny( "machete", "sledge", "scythe" ) ) return;
+		bool headshot = !HeadSevered && Head.IsValid() && SeveredHeadBlood.CanBurst( hit )
+			&& Head.WorldPosition.DistanceSquared( hit.Position ) <= HeadPhysics.Radius * HeadPhysics.Radius;
+		if ( !headshot && !blast && !rifle && !hit.Tags.HasAny( "machete", "sledge", "scythe" ) ) return;
 		var physics = GetComponent<ModelPhysics>();
 		if ( !physics.IsValid() ) return;
 		if ( blast )
@@ -49,12 +55,13 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 				break;
 			}
 		}
-		if ( hit.Tags.Has( "sledge" ) )
+		if ( headshot || hit.Tags.Has( "sledge" ) )
 		{
-			if ( !HeadSevered && Head.IsValid() && position.z > WorldPosition.z )
+			if ( !HeadSevered && Head.IsValid() && (headshot || position.z > WorldPosition.z) )
 			{
 				HeadSevered = true;
 				MountedPawn.BurstHead( Burst, hit.Position );
+				StartNeckSpout();
 			}
 			return;
 		}
@@ -72,12 +79,19 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 		if ( region < 0 )
 		{
 			if ( rifle || HeadSevered || !Head.IsValid() ) return;
-			MountedPawn.DetachHead( Head, HeadPhysics.Radius, HeadPhysics.Mass, HeadPhysics.LaunchSpeed );
+			MountedPawn.DetachHead( Head, HeadPhysics.Radius, HeadPhysics.Mass, HeadPhysics.LaunchSpeed, Burst, BloodEffect, hit );
+			StartNeckSpout();
 			HeadSevered = true;
 			if ( HeadPhysics.CutSound is not null ) MountedPawn.PlaySoundAt( HeadPhysics.CutSound, hit.Position );
 			return;
 		}
 		CutLimb( physics, region, !rifle );
+	}
+
+	void StartNeckSpout()
+	{
+		if ( BloodEffect is not null && NeckSpout is not null && Neck.IsValid() && Neck.GetComponentInChildren<BloodSpout>() is null )
+			BloodSpout.Attach( Neck, NeckSpout, BloodEffect );
 	}
 
 	bool Split( ModelPhysics physics, MountedPawn.WaistCut cut )
@@ -104,6 +118,7 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 		cuts.Half = upper ? BodyHalf.Upper : BodyHalf.Lower;
 		cuts.Missing = Missing | (upper ? 12 : 3);
 		cuts.Limbs = Limbs;
+		cuts.BloodEffect = BloodEffect;
 		var physics = body.AddComponent<ModelPhysics>();
 		physics.Model = model;
 		physics.Renderer = renderer;
@@ -123,6 +138,7 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 			cuts.Head = copy.GetComponent<ModelRenderer>( true );
 			cuts.Neck = renderer.GetBoneObject( "MALE01 neck" );
 			cuts.HeadPhysics = HeadPhysics;
+			cuts.NeckSpout = NeckSpout;
 			cuts.Burst = Burst;
 		}
 		if ( GetComponent<DeadBodyMarker>() is { } marker )
@@ -142,6 +158,7 @@ public sealed class CorpseDamage : Component, Component.IDamageable
 		}
 		cut.Finish( renderer, physics, upper );
 		body.NetworkSpawn( true, null );
+		cut.Bleed( body, upper );
 	}
 
 	void CutLimb( ModelPhysics physics, int region, bool playSound = true )

@@ -17,7 +17,7 @@ internal sealed partial class WeaponCatalog
 			if ( pair.Value.Parent == "Postal2Game/xCatSilencer" ) return true;
 			if ( pair.Key is "AWEffects/VomitSplatMaker" or "AWEffects/VomitSplat" ) return true;
 			if ( pair.Key is "BasePeople/VomitProjectile" or "PLFX/PLVomitProjectile" or "Postal2Holidays/SkeletonProjectileZombie" or "FX/VomitExplosion" or "Postal2Holidays/BoneExplosion" ) return true;
-			if ( pair.Key is "FX/BodyEffects" or "FX/PuncturedHeadEffects" or "Inventory/BouncyProjectile" ) return true;
+			if ( pair.Key is "BasePeople/BloodSpoutFeeder" or "BasePeople/ThroatBloodSpoutFeeder" or "FX/PoppedHeadEffects" or "FX/BloodPuddle" or "Postal2Game/BloodDripSplat" or "FX/BodyEffects" or "FX/PuncturedHeadEffects" or "Inventory/BouncyProjectile" ) return true;
 			if ( pair.Key is "BaseFX/MeatExplosion" or "Postal2Game/ShockerSteamEmitter" or "FX/UrineBodyFeeder" or "FX/BloodBodyFeeder" or "FX/UrinePuddleNoBubbles" ) return true;
 			if ( pair.Key is "PLInventory/DualWieldInv" or "PLInventory/DualWieldPickup" ) return true;
 			if ( pair.Key.Equals( "Inventory/CatInv", StringComparison.OrdinalIgnoreCase ) || pair.Key == "Inventory/CatPickup" ) return true;
@@ -255,7 +255,11 @@ internal sealed partial class WeaponCatalog
 				case "BloodSprites" when tag.Type == 5:
 				case "ProjTexture" when tag.Type == 5:
 					string path = MaterialPath();
-					if ( tag.Name != "ProjTexture" ) (entry.BloodSprites ??= new string[5])[tag.ArrayIndex] = path;
+					if ( tag.Name != "ProjTexture" )
+					{
+						if ( (entry.BloodSprites?.Length ?? 0) <= tag.ArrayIndex ) Array.Resize( ref entry.BloodSprites, tag.ArrayIndex + 1 );
+						entry.BloodSprites[tag.ArrayIndex] = path;
+					}
 					else entry.ProjectedMaterial = path;
 					break;
 				case "RicHit" when tag.Type == 5: (entry.Ricochets ??= new string[2])[tag.ArrayIndex] = Reference(); break;
@@ -350,6 +354,7 @@ internal sealed partial class WeaponCatalog
 				case "LightSaturation": entry.Light.Saturation = reader.ReadByte(); break;
 				case "FadeTime": entry.FadeTime = reader.ReadSingle(); break;
 				case "WaitAfterFadeTime": entry.WaitAfterFadeTime = reader.ReadSingle(); break;
+				case "SplashingSound" when tag.Type == 5: entry.SplashingSound = Reference(); break;
 				case "ImpactRatio": entry.ImpactRatio = reader.ReadSingle(); break;
 				case "LifeSpan": entry.LifeSpan = reader.ReadSingle(); break;
 				case "MomentumHitMag": entry.Momentum = reader.ReadSingle(); break;
