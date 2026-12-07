@@ -13,6 +13,26 @@ public sealed partial class MountedPawn
 
 	TimeUntil nextCatCheck;
 
+	BaseSchedule FleeThreat( GameObject threat )
+	{
+		var escape = GetSchedule<CatEscapeSchedule>();
+		escape.Attacker = threat;
+		escape.NoisePosition = IsLiveTarget( threat ) ? null : threat.GetBounds().Center;
+		return EscapeOrFightDog( escape );
+	}
+
+	sealed class CatEscapeSchedule : EscapeSchedule
+	{
+		protected override Vector3? FindDestination( Vector3 origin )
+		{
+			var mesh = Npc.Scene.NavMesh;
+			if ( mesh.GetRandomPoint( Npc.WorldPosition, 2048 * Units.InchesPerUnit ) is not { } point ) return null;
+			var path = mesh.CalculatePath( new() { Start = Npc.WorldPosition, Target = point, Agent = Npc.GetComponent<NavMeshAgent>() } );
+			// A partial path ends on the cat's side of an unreachable gap.
+			return path.IsValid && path.Points.Count > 0 ? path.Points[^1].Position : null;
+		}
+	}
+
 	internal void FleePickup( Vector3 origin )
 	{
 		if ( ActiveSchedule?.Priority >= SchedulePriorities.Survival ) return;
@@ -174,7 +194,6 @@ public sealed partial class MountedPawn
 			if ( sit ) pawn.AlertNearbyDogs();
 			if ( sit && pawn.Senses.VisibleThreats.Count > 0 )
 			{
-				pawn.danger = pawn.Senses.VisibleThreats[0];
 				pawn.EndCurrentSchedule();
 				return;
 			}

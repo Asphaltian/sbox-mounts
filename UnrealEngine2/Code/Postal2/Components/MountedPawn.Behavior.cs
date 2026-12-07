@@ -215,21 +215,13 @@ public sealed partial class MountedPawn
 		}
 		if ( SelectGunfight() is { } gunfight ) return gunfight;
 		if ( Cat.IsValid() && ActiveSchedule is not RestNearPersonSchedule && !danger.IsValid() && Senses.VisibleThreats.Count > 0 )
-		{
-			var runner = Senses.VisibleThreats[0];
-			return EscapeOrFightDog( EscapeFrom( runner, Senses.SightRange ) );
-		}
+			return FleeThreat( Senses.VisibleThreats[0] );
 		if ( danger.IsValid() )
 		{
 			float distance = BiteDamage > 0 ? (WorldPosition - danger.WorldPosition).WithZ( 0 ).Length + Game.Random.Float( 300, 600 ) * Units.InchesPerUnit : EscapeDistance;
-			var escape = EscapeFrom( danger, distance );
-			if ( Cat.IsValid() )
-			{
-				if ( !IsLiveTarget( danger ) ) escape.NoisePosition = danger.GetBounds().Center;
-				escape.Distance = WorldPosition.Distance( escape.NoisePosition ?? danger.WorldPosition ) + Senses.SightRange;
-			}
+			var escape = Cat.IsValid() ? FleeThreat( danger ) : EscapeFrom( danger, distance );
 			danger = null;
-			return EscapeOrFightDog( escape );
+			return escape;
 		}
 		if ( insultedBy.IsValid() ) return GetSchedule<InsultSchedule>();
 		if ( lookForTrouble ) return GetSchedule<LookForTroubleSchedule>();
@@ -430,12 +422,7 @@ public sealed partial class MountedPawn
 				else cat.Vocalize( cat.HurtSounds, interrupt: true );
 			}
 			var origin = NoisePosition ?? Attacker.WorldPosition;
-			var offset = (GameObject.WorldPosition - origin).WithZ( 0 );
-			float distance = Distance;
-			if ( offset.Length >= distance ) return;
-			var away = offset.Length > 0 ? offset.Normal : GameObject.WorldRotation.Forward;
-			var point = GameObject.WorldPosition + away * (distance - offset.Length);
-			if ( Npc.Movement.ProjectPoint( point ) is { } target )
+			if ( FindDestination( origin ) is { } target )
 			{
 				var pawn = (MountedPawn)Npc;
 				if ( pawn.Renderer.Animation.Parameters.TryGetFloat( "scared_run", out _ ) )
@@ -448,5 +435,13 @@ public sealed partial class MountedPawn
 		}
 
 		protected virtual void AddEscapeMove( MoveToTask move ) => AddTask( move );
+
+		protected virtual Vector3? FindDestination( Vector3 origin )
+		{
+			var offset = (Npc.WorldPosition - origin).WithZ( 0 );
+			if ( offset.Length >= Distance ) return null;
+			var away = offset.Length > 0 ? offset.Normal : Npc.WorldRotation.Forward;
+			return Npc.Movement.ProjectPoint( Npc.WorldPosition + away * (Distance - offset.Length) );
+		}
 	}
 }
