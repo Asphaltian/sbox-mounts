@@ -787,7 +787,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 			return Watch( noise.Position );
 		}
 		if ( noise.Kind == Weapons.Kick.MissStimulus )
-			return !Animal && noise.Source.IsValid() && CanWitness( noise.Source ) ? Watch( noise.Position, noise.Source ) : null;
+			return !Animal && noise.Source.IsValid() ? Watch( noise.Position, noise.Source ) : null;
 		if ( noise.Kind == StimulusKinds.Gunshot && !Police && SafeDistance > 0 && noise.Source.IsValid() )
 		{
 			var source = noise.Source;
@@ -978,6 +978,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 		public override int Priority => SchedulePriorities.Alert;
 		protected override void OnStart()
 		{
+			Npc.GetComponent<CarriedAccessories>()?.Drop();
 			nextInterestCheck = 0;
 			lastShot = Npc.Senses?.Disturbance;
 			if ( Interest.IsValid() && Interest.GetComponent<PlayerController>().IsValid() )
