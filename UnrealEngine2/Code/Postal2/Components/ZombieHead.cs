@@ -53,19 +53,34 @@ public sealed class ZombieHead : Component, Component.IDamageable
 	[Sync( SyncFlags.FromHost )] public bool Dissolving { get; private set; }
 	[Sync( SyncFlags.FromHost )] TimeUntil expires { get; set; }
 	TimeSince severed = 0;
-	TimeUntil undisturbed;
+	TimeUntil? undisturbed;
 	GameObject puddle;
 	GameObject lastAttacker;
 	SoundHandle boil;
 	bool presented;
 
-	protected override void OnStart() => undisturbed = Dissolve.Delay;
+	bool HasLanded()
+	{
+		const float stopSpeed = 50 * Units.InchesPerUnit;
+		if ( GetComponent<Rigidbody>().Velocity.LengthSquared >= stopSpeed * stopSpeed ) return false;
+		var radius = GetComponent<SphereCollider>().Radius * WorldScale.x;
+		var floor = Scene.Trace.Ray( WorldPosition, WorldPosition + Vector3.Down * (radius + 1) )
+			.IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
+		return floor.Hit && floor.Normal.z > 0.7f && !floor.GameObject.GetComponentInParent<Sandbox.Npcs.BaseNpc>().IsValid()
+			&& !floor.GameObject.GetComponentInParent<PlayerController>().IsValid();
+	}
 
 	protected override void OnUpdate()
 	{
 		if ( !Dissolving )
 		{
-			if ( !Networking.IsHost || Dissolve.Duration <= 0 || undisturbed > 0 || GameObject.Parent != Scene ) return;
+			if ( !Networking.IsHost || Dissolve.Duration <= 0 || GameObject.Parent != Scene ) return;
+			if ( undisturbed is null )
+			{
+				if ( HasLanded() ) undisturbed = Dissolve.Delay;
+				return;
+			}
+			if ( undisturbed > 0 ) return;
 			expires = Dissolve.Duration;
 			Dissolving = true;
 		}
@@ -100,13 +115,13 @@ public sealed class ZombieHead : Component, Component.IDamageable
 	{
 		GetComponent<Rigidbody>( true ).Enabled = !carried;
 		GetComponent<SphereCollider>( true ).Enabled = !carried;
-		undisturbed = Dissolve.Delay;
+		undisturbed = null;
 	}
 
 	void IDamageable.OnDamage( in DamageInfo hit )
 	{
 		if ( !Networking.IsHost || GameObject.IsDestroyed || Dissolving || hit.Damage <= 0 || (Zombie.IsValid() && hit.Attacker == Zombie.GameObject) ) return;
-		undisturbed = Dissolve.Delay;
+		undisturbed = null;
 		lastAttacker = hit.Attacker;
 		BodyMarker.Kicker = hit.Attacker;
 		if ( hit.Tags.Has( "bullet" ) || hit.Tags.Has( "buckshot" ) || hit.Tags.Has( "blast" ) || hit.Tags.Has( "explosion" )
