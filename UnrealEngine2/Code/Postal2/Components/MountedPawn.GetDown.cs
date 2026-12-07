@@ -65,7 +65,6 @@ public sealed partial class MountedPawn
 		{
 			if ( obj == GameObject || obj == opponent || !IsLiveTarget( obj ) ) continue;
 			var npc = obj.GetComponent<BaseNpc>();
-			if ( npc is MountedPawn { Animal: true } ) continue;
 			var eye = npc?.EyePosition ?? obj.GetComponent<PlayerController>()?.EyeTransform.Position;
 			if ( eye is not { } position ) continue;
 			bool Obstructed( Vector3 end ) => Scene.Trace.Ray( position, end ).IgnoreGameObjectHierarchy( obj )
@@ -74,6 +73,7 @@ public sealed partial class MountedPawn
 			heard = true;
 			var listener = npc as MountedPawn;
 			if ( listener is { HuntsSpeaker: true } ) listener.HearZombieSpeaker( GameObject );
+			else if ( listener is { Animal: true } ) listener.HearAnimalSpeech( GameObject, getDown: true );
 			else listener?.HearGetDown( this, line.Duration );
 		}
 		if ( !heard ) return null;

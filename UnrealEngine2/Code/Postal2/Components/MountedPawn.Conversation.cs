@@ -21,6 +21,22 @@ public sealed partial class MountedPawn
 	internal bool HearDonationRequest( GameObject speaker )
 	{
 		if ( Health <= 0 || ActiveSchedule is GreetingSchedule ) return false;
+		if ( HuntsSpeaker )
+		{
+			HearZombieSpeaker( speaker );
+			return false;
+		}
+		if ( Animal )
+		{
+			HearAnimalSpeech( speaker, getDown: false );
+			return false;
+		}
+		return CanConverse && Animation.IsGrounded
+			&& FindBodyFire( GameObject ) is not { Active: true } && FindBodyFire( speaker ) is not { Active: true };
+	}
+
+	void HearAnimalSpeech( GameObject speaker, bool getDown )
+	{
 		if ( Rearing is { Weekend: true } )
 		{
 			if ( !PanickingOnFire && !IsCharging && ActiveSchedule is not RearUpSchedule && observation is null )
@@ -28,21 +44,21 @@ public sealed partial class MountedPawn
 				EndCurrentSchedule();
 				observation = PrepareRearUp( null, Game.Random.Float() <= 0.5f ? Rearing.Gesture : "idle" );
 			}
-			return false;
-		}
-		if ( HuntsSpeaker )
-		{
-			HearZombieSpeaker( speaker );
-			return false;
+			return;
 		}
 		if ( Cat.IsValid() )
 		{
+			if ( getDown )
+			{
+				if ( ActiveSchedule is WanderSchedule or StandingCatSchedule or InvestigateCatSchedule or RestNearPersonSchedule ) HissOrRunFrom( speaker );
+				return;
+			}
 			if ( ActiveSchedule is RestNearPersonSchedule { Seated: true } )
 			{
 				Meow();
-				return false;
+				return;
 			}
-			if ( ActiveSchedule is not (WanderSchedule or StandingCatSchedule or InvestigateCatSchedule or RestNearPersonSchedule) || Cat.SitTime <= 0 ) return false;
+			if ( ActiveSchedule is not (WanderSchedule or StandingCatSchedule or InvestigateCatSchedule or RestNearPersonSchedule) || Cat.SitTime <= 0 ) return;
 			EndCurrentSchedule();
 			var rest = GetSchedule<RestNearPersonSchedule>();
 			rest.Speaker = speaker;
@@ -55,8 +71,6 @@ public sealed partial class MountedPawn
 			EndCurrentSchedule();
 			observation = WatchPerson( speaker, alerted: true );
 		}
-		return CanConverse && Animation.IsGrounded
-			&& FindBodyFire( GameObject ) is not { Active: true } && FindBodyFire( speaker ) is not { Active: true };
 	}
 
 	internal void GestureWhileTalking( float rate = 1 ) => PlayTalkingGesture( Game.Random.Int( 0, 2 ), rate );
