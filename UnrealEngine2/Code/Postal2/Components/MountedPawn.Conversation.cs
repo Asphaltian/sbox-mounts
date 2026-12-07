@@ -23,7 +23,7 @@ public sealed partial class MountedPawn
 		if ( Health <= 0 || ActiveSchedule is GreetingSchedule ) return false;
 		if ( HuntsSpeaker )
 		{
-			HuntIfIdle( speaker );
+			HearZombieSpeaker( speaker );
 			return false;
 		}
 		if ( Cat.IsValid() )
@@ -69,6 +69,15 @@ public sealed partial class MountedPawn
 		var line = Game.Random.FromArray( choices );
 		PlayVoice( line.Path, false, interrupt: answer == PetitionAnswer.TellOff );
 		return answer == PetitionAnswer.TellOff ? 1 : line.Duration;
+	}
+
+	internal void RespondToThreateningRequest( BystanderRequest request )
+	{
+		if ( !Police ) { Confront( request.Holder.GameObject ); return; }
+		EndCurrentSchedule();
+		var warning = GetSchedule<PoliceWarningSchedule>();
+		warning.Suspect = request.Holder as Component;
+		observation = warning;
 	}
 
 	internal void Confront( GameObject source )

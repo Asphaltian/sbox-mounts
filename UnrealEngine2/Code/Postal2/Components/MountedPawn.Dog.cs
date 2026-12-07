@@ -28,6 +28,7 @@ public sealed partial class MountedPawn
 	[Property] public bool CannotTrain { get; set; }
 	[Property] public GameObject Hero { get; set; }
 	GameObject quarry, pounceTarget;
+	GameObject DogTarget => ActiveSchedule is DogAttackSchedule attack ? attack.Target : quarry;
 	bool pouncing;
 
 	[Property] public float TrotSpeed { get; set; }
@@ -45,33 +46,29 @@ public sealed partial class MountedPawn
 		if ( !Application.IsDedicatedServer && Mouth.IsValid() ) FoodCrumbs?.Clone( global::Transform.Zero, Mouth );
 	}
 
-	static void CallDogs( BaseInventoryItem item, GameObject thrower )
+	static void CallDogs( Weapons.Weapon item, GameObject thrower )
 	{
 		MountedPawn closest = null;
-		var food = item as FoodPickup;
-		float range = food?.NoticeRadius ?? 2048 * Units.InchesPerUnit;
+		const float range = 2048 * Units.InchesPerUnit;
 		float rangeSquared = range * range;
 		foreach ( var dog in item.Scene.GetAllComponents<MountedPawn>() )
 		{
 			if ( !dog.Mouth.IsValid() || dog.Health <= 0 ) continue;
-			if ( item is Weapons.Weapon weapon && !string.Equals( dog.AnimalClass, weapon.FetchAnimalClass, System.StringComparison.OrdinalIgnoreCase ) ) continue;
+			if ( !string.Equals( dog.AnimalClass, item.FetchAnimalClass, System.StringComparison.OrdinalIgnoreCase ) ) continue;
 			var distance = dog.WorldPosition.DistanceSquared( item.WorldPosition );
 			if ( distance >= rangeSquared ) continue;
-			if ( food is not null ) dog.ConsiderPickup( item, thrower );
-			else
-			{
-				closest = dog;
-				rangeSquared = distance;
-			}
+			closest = dog;
+			rangeSquared = distance;
 		}
 		closest?.ConsiderPickup( item, thrower );
 	}
 
-	void ConsiderPickup( BaseInventoryItem item, GameObject thrower )
+	internal void ConsiderPickup( BaseInventoryItem item, GameObject thrower )
 	{
+		if ( fetchTarget == item || ActiveSchedule is FetchSchedule fetch && fetch.IsFetching( item ) ) return;
 		if ( affection <= 0 && ActiveSchedule is AskForAttentionSchedule ) EndCurrentSchedule();
 		if ( Hero.IsValid() && Hero != thrower || ActiveSchedule is FetchSchedule { StartedPickup: true } || danger.IsValid() ) return;
-		var attacker = ActiveSchedule is DogAttackSchedule attack ? attack.Target : quarry;
+		var attacker = DogTarget;
 		if ( attacker.IsValid() )
 		{
 			if ( item is not FoodPickup || attacker != thrower ) return;
@@ -88,14 +85,17 @@ public sealed partial class MountedPawn
 
 	sealed class FetchSchedule : BaseSchedule
 	{
+		const float PickupRadius = 70 * Units.InchesPerUnit;
 		BaseInventoryItem target;
 		GameObject partner, mouth;
+		bool grabbing;
 		public bool StartedPickup { get; private set; }
+		public bool IsFetching( BaseInventoryItem item ) => target == item;
 		public bool Carrying => target.IsValid() && mouth.IsValid() && target.GameObject.Parent == mouth;
 		public bool IsFetchingFoodFrom( GameObject attacker ) => partner == attacker && target is FoodPickup;
 		public override int Priority => SchedulePriorities.Ambient;
 		protected override bool ShouldCancel() => !partner.IsValid() || !mouth.IsValid()
-			|| (target is not null && (!target.IsValid() || target.Inventory.IsValid()));
+			|| (!grabbing && target is not null && (!target.IsValid() || target.Inventory.IsValid()));
 
 		protected override void OnStart()
 		{
@@ -107,7 +107,7 @@ public sealed partial class MountedPawn
 			dog.fetchTarget = null;
 			dog.fetchPartner = null;
 			if ( ShouldCancel() ) return;
-			AddTask( new MoveToTask( target.GameObject, dog.GetComponent<NavMeshAgent>().Radius ) { Speed = dog.Movement.RunSpeed } );
+			AddTask( new MoveToTask( target.GameObject, PickupRadius ) { Speed = dog.Movement.RunSpeed } );
 			AddTask( new CollectTask( this ) );
 		}
 
@@ -144,9 +144,15 @@ public sealed partial class MountedPawn
 		sealed class CollectTask( FetchSchedule fetch ) : BaseTask
 		{
 			TimeUntil grab;
+
+			static bool CanGrab( BaseInventoryItem item ) => item.IsValid() && !item.GameObject.IsDestroyed
+				&& !item.Inventory.IsValid() && item is not BaseCombatWeapon { IsHeld: true }
+				&& !item.GetComponentInParent<MountedPawn>().IsValid();
+
 			protected override void OnStart()
 			{
 				fetch.StartedPickup = true;
+				fetch.grabbing = true;
 				((MountedPawn)Npc).PlayGesture( "fetch_pickup" );
 				grab = 0.2f;
 			}
@@ -157,28 +163,26 @@ public sealed partial class MountedPawn
 				var item = fetch.target;
 				var bone = fetch.mouth;
 				var partner = fetch.partner;
-				if ( !bone.IsValid() || !item.IsValid() || item.Inventory.IsValid() || item is BaseCombatWeapon { IsHeld: true } ) return TaskResult.Failed;
 				var dog = (MountedPawn)Npc;
 				var agent = dog.GetComponent<NavMeshAgent>();
 				var center = dog.WorldPosition + Vector3.Up * (agent.Height * 0.5f);
-				float reach = agent.Radius + 70 * Units.InchesPerUnit;
-				if ( item.GameObject.GetBounds().ClosestPoint( center ).DistanceSquared( center ) > reach * reach )
+				float reach = agent.Radius + PickupRadius;
+				if ( !CanGrab( item )
+					|| item.GameObject.GetBounds().ClosestPoint( center ).DistanceSquared( center ) > reach * reach )
 				{
-					// The throw can roll away during the grab. Take the nearest loose pickup still within reach.
+					// Recheck what's within reach when the dog's jaws close.
 					item = null;
 					float nearest = float.MaxValue;
 					foreach ( var obj in dog.Scene.FindInPhysics( new Sphere( center, reach ) ) )
 					{
 						var pickup = obj.GetComponentInParent<BaseInventoryItem>();
-						if ( pickup is not (Weapons.Weapon or FoodPickup) || pickup.Inventory.IsValid()
-							|| pickup.GetComponentInParent<MountedPawn>().IsValid() ) continue;
+						if ( pickup is not (Weapons.Weapon or FoodPickup) || !CanGrab( pickup ) ) continue;
 						float distance = pickup.WorldPosition.DistanceSquared( center );
 						if ( distance >= nearest ) continue;
 						nearest = distance;
 						item = pickup;
 					}
 					if ( item is null ) return TaskResult.Failed;
-					fetch.target = item;
 				}
 				if ( item is FoodPickup )
 				{
@@ -189,12 +193,13 @@ public sealed partial class MountedPawn
 					if ( !dog.quarry.IsValid() ) dog.readyForThrow = (partner, false);
 					dog.PlayGesture( "fetch_pickup" );
 					dog.Vocalize( dog.Barks );
-					fetch.target = null; // Finish eating after the pickup has been consumed.
+					fetch.target = null;
 					item.GameObject.Destroy();
 					fetch.AddTask( new WaitTask( 0.3f ) );
 					return TaskResult.Success;
 				}
 				var scale = item.WorldScale;
+				fetch.target = item;
 				item.GameObject.SetParent( bone, false );
 				item.LocalPosition = Vector3.Zero;
 				item.LocalRotation = Rotation.FromPitch( -16000 * (360f / 65536) );
@@ -203,6 +208,8 @@ public sealed partial class MountedPawn
 				fetch.AddTask( new ReturnPickupTask( partner, 140 * Units.InchesPerUnit ) { Speed = dog.TrotSpeed } );
 				return TaskResult.Success;
 			}
+
+			protected override void OnEnd() => fetch.grabbing = false;
 		}
 	}
 
@@ -397,15 +404,15 @@ public sealed partial class MountedPawn
 		return IsLiveTarget( attacker ) && !HasViolentWeapon;
 	}
 
-	internal void ReactToKickedBody( GameObject kicker )
+	internal void ReactToKickedBody( DeadBodyMarker body )
 	{
-		if ( Health <= 0 || Hero.IsValid() || danger.IsValid() || quarry.IsValid() || observation is not null
-			|| ActiveSchedule is not (WanderSchedule or IdleDogSchedule) ) return;
-		if ( !IsLiveTarget( kicker ) ) kicker = null;
-		bool growl = kicker?.GetComponent<MountedPawn>() is { Animal: true } || Game.Random.Float() < 0.6f;
+		if ( Health <= 0 || (Hero.IsValid() && !body.GetComponent<ZombieHead>().IsValid()) || danger.IsValid() || quarry.IsValid() || observation is not null
+			|| ActiveSchedule is not (WanderSchedule or IdleDogSchedule or CompanionSchedule) ) return;
+		var kicker = IsLiveTarget( body.Kicker ) ? body.Kicker : null;
+		bool growl = (kicker == Hero && affection > 0) || kicker?.GetComponent<MountedPawn>() is { Animal: true } || Game.Random.Float() < 0.6f;
 		if ( !growl && kicker is null ) return;
 		EndCurrentSchedule();
-		if ( growl ) observation = WatchPerson( kicker );
+		if ( growl ) observation = WatchPerson( kicker, growl: true );
 		else quarry = kicker;
 	}
 
@@ -418,18 +425,19 @@ public sealed partial class MountedPawn
 		quarry = source == Hero ? null : source;
 	}
 
-	WatchPersonSchedule WatchPerson( GameObject target, bool alerted = false )
+	WatchPersonSchedule WatchPerson( GameObject target, bool alerted = false, bool growl = false )
 	{
 		var watch = GetSchedule<WatchPersonSchedule>();
 		watch.Person = target;
 		watch.Alerted = alerted;
+		watch.Growl = growl;
 		return watch;
 	}
 
 	sealed class WatchPersonSchedule : BaseSchedule
 	{
 		public GameObject Person;
-		public bool Alerted;
+		public bool Alerted, Growl;
 		public bool Staring { get; private set; }
 		public override int Priority => Alerted ? SchedulePriorities.Alert : SchedulePriorities.Ambient;
 		protected override bool ShouldCancel() => (Person is not null && !IsLiveTarget( Person )) || ((MountedPawn)Npc).observation == this;
@@ -440,7 +448,7 @@ public sealed partial class MountedPawn
 			dog.watchTarget = null;
 			Staring = false;
 			if ( Person.IsValid() ) AddTask( new LookAtTask( Person ) );
-			if ( !Alerted && (Person is null || Person != dog.Hero) )
+			if ( Growl )
 			{
 				AddTask( new WaitTask( Game.Random.Float( 0, 2 ) ) );
 				AddTask( new GrowlTask( dog ) );

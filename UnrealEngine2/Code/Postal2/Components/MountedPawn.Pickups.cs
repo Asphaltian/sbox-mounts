@@ -5,7 +5,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn
 {
-	internal static void OnPickupCollision( BaseInventoryItem item, Collision collision, ref GameObject thrower )
+	internal static void OnPickupCollision( Weapons.Weapon item, Collision collision, ref GameObject thrower )
 	{
 		if ( !Networking.IsHost || thrower is null || collision.Other.IsTrigger ) return;
 		if ( collision.Contact.Point.z >= item.WorldPosition.z || System.MathF.Abs( collision.Contact.Normal.z ) < 0.7f ) return;
@@ -14,7 +14,7 @@ public sealed partial class MountedPawn
 
 		var owner = thrower;
 		thrower = null;
-		if ( item is Weapons.Weapon { ZombieGrab: { } grab } weapon && Game.Random.Float() < grab.Chance ) NoticeZombiePickup( weapon, grab );
-		if ( owner.IsValid() && (item is FoodPickup || owner.GetComponent<PlayerController>().IsValid()) ) CallDogs( item, owner );
+		if ( item.ZombieGrab is { } grab && Game.Random.Float() < grab.Chance ) NoticeZombiePickup( item, grab );
+		if ( owner.IsValid() && owner.GetComponent<PlayerController>().IsValid() ) CallDogs( item, owner );
 	}
 }

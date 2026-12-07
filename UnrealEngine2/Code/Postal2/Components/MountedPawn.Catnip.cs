@@ -20,13 +20,13 @@ public sealed partial class MountedPawn
 	{
 		public CatnipTin Tin;
 		Vector3 destination;
-		bool opened;
+		bool covered;
 		public override int Priority => SchedulePriorities.Ambient;
 		public override bool Interruptible => false;
 
 		protected override void OnStart()
 		{
-			opened = false;
+			covered = false;
 			if ( !Tin.IsValid() ) return;
 			destination = Tin.WorldPosition;
 			AddTask( new ApproachTinTask( this, destination, Game.Random.Float( 50, 150 ) * Units.InchesPerUnit ) { Speed = ((MountedPawn)Npc).TrotSpeed } );
@@ -43,7 +43,7 @@ public sealed partial class MountedPawn
 			AddTask( new CatnipPoseTask( cat, false ) );
 		}
 
-		protected override bool ShouldCancel() => !opened && (!Tin.IsValid() || Tin.WorldPosition.DistanceSquared( destination ) > 1);
+		protected override bool ShouldCancel() => !covered && (!Tin.IsValid() || !Tin.Active || Tin.WorldPosition.DistanceSquared( destination ) > 1);
 
 		protected override void OnEnd()
 		{
@@ -51,11 +51,11 @@ public sealed partial class MountedPawn
 			cat.Cat.CatnipSleeping = false;
 			cat.PlayGesture( "gesture_end" );
 			Npc.Animation.ClearLookTarget();
-			if ( !opened && Tin.IsValid() && Tin.WorldPosition.DistanceSquared( destination ) > 1 && !cat.danger.IsValid() )
+			if ( cat.Health > 0 && ShouldCancel() && !cat.danger.IsValid() )
 			{
 				var escape = cat.GetSchedule<EscapeSchedule>();
-				escape.NoisePosition = destination;
-				escape.Distance = Npc.WorldPosition.Distance( destination ) + 512 * Units.InchesPerUnit;
+				escape.NoisePosition = cat.WorldPosition;
+				escape.Distance = 512 * Units.InchesPerUnit;
 				cat.observation = escape;
 			}
 			Tin = null;
@@ -75,9 +75,10 @@ public sealed partial class MountedPawn
 			protected override void OnStart()
 			{
 				base.OnStart();
-				if ( !visit.Tin.IsValid() || !visit.Tin.TryOpen() ) return;
+				if ( !visit.Tin.IsValid() ) return;
+				visit.Tin.Open();
 				((MountedPawn)Npc).PlayGesture( "cover" );
-				visit.opened = true;
+				visit.covered = true;
 				((MountedPawn)Npc).Cat.HasUsedCatnip = true;
 			}
 		}

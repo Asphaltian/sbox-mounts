@@ -132,6 +132,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				hull.Scale = new( radius * 2, radius * 2, height );
 			}
 			var body = root.AddComponent<Rigidbody>();
+			if ( data.Mass > 0 ) body.MassOverride = data.Mass;
 			// A charging cow applies its authored damage through CowContact.
 			if ( data.PickTargetFreq > 0 && data.ChargeSpeed > 0 ) body.EnableImpactDamage = false;
 			body.AngularDamping = 2;
@@ -214,8 +215,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				float range = data.SafeRange * (2 - data.PainThreshold.Clamp( 0, 1 ));
 				npc.WitnessSafeDistance = System.MathF.Max( 150, range ) * Units.InchesPerUnit;
 				if ( data.BystanderResponse ) npc.Carnage = data.Carnage;
-				npc.Reactivity = data.Reactivity;
 			}
+			npc.Reactivity = data.Reactivity;
 			npc.Police = data.PoliceResponse;
 			if ( npc.Police )
 			{
@@ -227,7 +228,6 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 					npc.Handcuffs = $"mount://{Host.Ident}/entities/weapons/{cuffs}.prefab".ToLowerInvariant();
 				npc.Anger = data.Anger;
 				npc.Temper = data.Temper;
-				npc.Reactivity = data.Reactivity;
 			}
 			if ( data.PersonController && data.Walk is not null && !data.Immune ) root.AddComponent<BystanderContact>();
 			if ( data.UsesZombieController && data.Walk is not null ) root.AddComponent<ZombieContact>();
@@ -452,7 +452,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				}
 			}
 			npc.DisplayName = title;
-			if ( (data.BiteDamage > 0 || data.ShakesOffFire) && Clip.Load( $"{path}/attack.anim" ) is { } bite )
+			if ( (data.BiteDamage > 0 || data.ShakesOffFire || data.SpeciesTag == "postal2_headdog") && Clip.Load( $"{path}/attack.anim" ) is { } bite )
 			{
 				npc.BiteDuration = bite.Duration / 1.5f;
 				npc.BiteSound = data.MeanBark;
@@ -460,12 +460,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			}
 			if ( data.BiteDamage > 0 && npc.BiteDuration > 0 )
 			{
-				visual.CreateBoneObjects = true;
-				root.Tags.Add( "postal2_dog" );
 				root.AddComponent<DogContact>();
-				if ( Clip.Load( $"{path}/lay_in.anim" ) is { } down && Clip.Load( $"{path}/lay_on.anim" ) is { } lying
-					&& Clip.Load( $"{path}/lay_out.anim" ) is { } up ) npc.RestDurations = new( down.Duration, lying.Duration, up.Duration );
-				npc.CannotTrain = data.CannotTrain;
+				npc.CatchChance = data.CatchChance;
 				npc.SparesDogFriends = data.WeekendDogController;
 				npc.FleesAttackingCats = data.WeekendDogController && !data.SuperChamp;
 				npc.HateGangTag = data.HateGangTag;
@@ -474,6 +470,14 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.AlwaysLoyal = data.SuperChamp;
 				npc.HurtIdleDuration = Host.HasSequence( path, "limp" ) ? Clip.Load( $"{path}/limp.anim" )?.Duration ?? 0
 					: data.Whimper is null ? 0 : Host.ReadSoundDuration( data.Whimper );
+			}
+			if ( data.MouthBone is not null && data.PounceRate > 0 )
+			{
+				visual.CreateBoneObjects = true;
+				root.Tags.Add( "postal2_dog" );
+				if ( Clip.Load( $"{path}/lay_in.anim" ) is { } down && Clip.Load( $"{path}/lay_on.anim" ) is { } lying
+					&& Clip.Load( $"{path}/lay_out.anim" ) is { } up ) npc.RestDurations = new( down.Duration, lying.Duration, up.Duration );
+				npc.CannotTrain = data.CannotTrain;
 				npc.AnimalClass = pawnClass;
 				npc.Mouth = visual.GetBoneObject( data.MouthBone );
 				if ( data.DroppingModel is not null ) npc.DroppingModel = Model.Load( $"mount://{Host.Ident}/{data.DroppingModel}" );
@@ -488,13 +492,22 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.JumpDuration = pounceDuration / 2;
 				npc.PounceDuration = pounceDuration / data.PounceRate;
 				npc.CatchDuration = pounceDuration / 3;
-				npc.CatchChance = data.CatchChance;
 				npc.StandDuration = Clip.Load( $"{path}/{data.Idle}.anim" ).Duration;
 				npc.BarkDuration = Clip.Load( $"{path}/bark.anim" ).Duration;
 			}
 			npc.Whimper = data.Whimper;
 			npc.Gang = data.Gang;
 			npc.Zombie = data.Zombie;
+			npc.SurvivesMacheteHits = data.SurvivesMacheteHits;
+			if ( data.Zombie && data.CanLoseHead && data.MacheteScale >= 1 && face is not null && data.HeadMass > 0 && data.HeadRadius > 0 )
+			{
+				npc.ZombieFace = face;
+				npc.ZombieNeck = visual.GetBoneObject( "MALE01 neck" );
+				npc.HeadRadius = data.HeadRadius;
+				npc.HeadMass = data.HeadMass;
+				npc.HeadDissolve = data.HeadDissolve with { Effect = data.HeadDissolve.Effect is { } effectPath ? $"mount://{Host.Ident}/{effectPath}" : null };
+				npc.HeadLaunchSpeed = data.HeadMomentum * Units.InchesPerUnit / data.HeadMass;
+			}
 			npc.SwipeRange = data.SwipeRange * Units.InchesPerUnit;
 			npc.ZombieMoans = data.ZombieMoans;
 			if ( data.Zombie )
@@ -504,11 +517,12 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.Hmm = data.Hmm;
 				npc.Pursuit = new( data.ChargeFreq, data.WalkAttackTimeHalf, data.ChargeAttackTimeHalf, data.PathCheckTimeActor );
 				npc.AttackYells = data.ZombieYells;
+				npc.SpitSounds = data.SpitSounds;
 				if ( data.SpitClass is { } projectile )
 				{
 					npc.Spit = new( GameObject.GetPrefab( $"mount://{Host.Ident}/entities/projectiles/{projectile}.prefab" ), visual.GetBoneObject( data.HeadBone ),
 						data.SpitRange * Units.InchesPerUnit, data.SpitChance, new Vector2( data.SpitMinSpeed, data.SpitMaxSpeed ) * Units.InchesPerUnit,
-						data.SpitDamage, data.LeadSpit, data.SpitSounds );
+						data.SpitDamage, data.LeadSpit );
 				}
 				npc.SwipeDamage = data.SwipeDamage;
 				npc.SmashDamage = data.SmashDamage;

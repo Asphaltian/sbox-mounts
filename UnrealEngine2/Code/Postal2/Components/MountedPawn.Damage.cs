@@ -51,6 +51,12 @@ public sealed partial class MountedPawn
 			return;
 		}
 
+		if ( Zombie && hit.AcceptedDamage > 0 && IsMacheteHit( info ) && (TrySeverZombieHead( info ) || SurvivesMacheteHits) )
+		{
+			hit.AcceptedDamage = 0;
+			return;
+		}
+
 		if ( RegionDamage is not null )
 		{
 			foreach ( var (tag, scale) in RegionDamage )

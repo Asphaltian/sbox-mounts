@@ -73,7 +73,7 @@ public sealed partial class MountedPawn
 			if ( Obstructed( center ) || Obstructed( origin ) ) continue;
 			heard = true;
 			var listener = npc as MountedPawn;
-			if ( listener is { HuntsSpeaker: true } ) listener.HuntIfIdle( GameObject );
+			if ( listener is { HuntsSpeaker: true } ) listener.HearZombieSpeaker( GameObject );
 			else listener?.HearGetDown( this, line.Duration );
 		}
 		if ( !heard ) return null;

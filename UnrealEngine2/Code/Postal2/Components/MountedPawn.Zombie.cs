@@ -10,6 +10,7 @@ public sealed partial class MountedPawn
 {
 	[Property] public bool Zombie { get; set; }
 	[Property] public float SwipeRange { get; set; }
+	[Property] public string[] SpitSounds { get; set; }
 	[Property] public string[] ZombieMoans { get; set; }
 
 	[Property] public float WalkMoanChance { get; set; }
@@ -68,9 +69,9 @@ public sealed partial class MountedPawn
 	{
 		if ( nextWalkMoan > 0 || WalkCheckInterval <= 0 ) return;
 		nextWalkMoan = WalkCheckInterval;
-		if ( Movement.Status == Sandbox.Npcs.Layers.MovementLayer.MovementStatus.Moving
-			&& Hmm is { Length: > 0 } lines && Game.Random.Float() < WalkMoanChance )
-			PlayVoice( Game.Random.FromArray( lines ).Path, idle: true );
+		if ( Movement.Status != Sandbox.Npcs.Layers.MovementLayer.MovementStatus.Moving || Game.Random.Float() >= WalkMoanChance ) return;
+		if ( HeadSevered ) Vocalize( SpitSounds, idle: true );
+		else if ( Hmm is { Length: > 0 } lines ) PlayVoice( Game.Random.FromArray( lines ).Path, idle: true );
 	}
 
 	internal const float GestureFade = 0.1f;
@@ -157,6 +158,11 @@ public sealed partial class MountedPawn
 		}
 	}
 
+	void HearZombieSpeaker( GameObject speaker )
+	{
+		if ( !zombiePickup.IsValid() ) HuntIfIdle( speaker );
+	}
+
 	void HuntIfIdle( GameObject actor )
 	{
 		if ( Health > 0 && !Stationary && !IsLiveTarget( opponent ) && IsLiveTarget( actor ) && Hunt( actor ) )
@@ -169,7 +175,7 @@ public sealed partial class MountedPawn
 		opponent = target;
 		yieldUntil = 0;
 		GetComponent<CarriedAccessories>()?.Drop();
-		Vocalize( ZombieMoans );
+		Vocalize( HeadSevered ? SpitSounds : ZombieMoans );
 		return true;
 	}
 
@@ -203,6 +209,7 @@ public sealed partial class MountedPawn
 			if ( Scene.Trace.Ray( origin, point ).IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( obj ).IgnoreDynamic().WithoutTags( "trigger" ).Run().Hit ) continue;
 			var damage = new DamageInfo( smash ? SmashDamage : SwipeDamage, GameObject, GameObject ) { Origin = origin, Position = point, Impulse = impulse };
 			damage.Tags.Add( "melee" );
+			if ( smash ) damage.Tags.Add( "crush" );
 			victim.OnDamage( damage );
 		}
 	}
@@ -221,7 +228,7 @@ public sealed partial class MountedPawn
 			var name = roll < zombie.SmashChance ? (Game.Random.Float() < 0.5f && zombie.Strikes.ContainsKey( "z_smash_alt" ) ? "z_smash_alt" : "z_smash")
 				: roll < 0.5f ? "z_swipeleft" : "z_swiperight";
 			if ( !zombie.Strikes.TryGetValue( name, out var duration ) ) return;
-			zombie.Vocalize( zombie.AttackYells );
+			zombie.Vocalize( zombie.HeadSevered ? zombie.SpitSounds : zombie.AttackYells );
 			zombie.PlayGesture( name );
 			AddTask( new WaitTask( duration + GestureFade ) );
 		}

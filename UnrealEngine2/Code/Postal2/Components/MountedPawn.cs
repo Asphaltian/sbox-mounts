@@ -77,7 +77,8 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 
 	protected override void OnDamaged( IDamageable.DamageEvent hit )
 	{
-		if ( hit.AcceptedDamage <= 0 && !(TakesHitsWithoutDamage && hit.DamageInfo.Damage > 0) ) return;
+		var zombieBladeHit = SurvivesMacheteHits && hit.DamageInfo.Damage > 0 && IsMacheteHit( hit.DamageInfo );
+		if ( hit.AcceptedDamage <= 0 && !zombieBladeHit && !(TakesHitsWithoutDamage && hit.DamageInfo.Damage > 0) ) return;
 		Armor = System.MathF.Max( 0, Armor - ArmorAbsorption( hit.DamageInfo ) );
 		if ( Health <= 0 )
 		{
@@ -120,14 +121,15 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 			EndCurrentSchedule();
 			flashReaction = null;
 		}
-		if ( UsesZombieController && hit.AcceptedDamage > 0 ) ReactToZombieHit( hit );
-		if ( flashReaction is null && !PanickingOnFire ) NoticeAttacker( hit );
+		bool zombieReaction = UsesZombieController && (hit.AcceptedDamage > 0 || zombieBladeHit);
+		if ( zombieReaction ) ReactToZombieHit( hit );
+		if ( flashReaction is null && !PanickingOnFire ) NoticeAttacker( hit, zombieBladeHit );
 		bool ownerHit = LimpsWhenOwnerHits && Hero.IsValid() && hit.Instigator == Hero;
-		bool interruptPain = ownerHit || (UsesZombieController && hit.AcceptedDamage > 0);
+		bool interruptPain = ownerHit || zombieReaction;
 		if ( interruptPain || nextPain <= 0 )
 		{
 			if ( BiteDamage > 0 && danger.IsValid() ) PlayVoice( Whimper, false );
-			else Vocalize( HurtSounds, interrupt: interruptPain );
+			else Vocalize( HeadSevered ? SpitSounds : HurtSounds, interrupt: interruptPain );
 			nextPain = Game.Random.Float( PainInterval.x, PainInterval.y );
 		}
 		if ( hit.DamageInfo.Tags.Has( "burn" ) || (RandomHitPoses == 0 && hit.DamageInfo.Tags.Has( "shock" )) ) return;

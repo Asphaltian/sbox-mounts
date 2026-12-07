@@ -156,6 +156,8 @@ internal sealed partial class WeaponCatalog
 				case "DynamiteFuse" when tag.Type == 5: entry.FuseSound = Reference(); break;
 				case "FlyingSound" when tag.Type == 5: entry.FlightSound = Reference(); break;
 				case "FlySoundTime": entry.FlightSoundInterval = reader.ReadSingle(); break;
+				case "DamageTypeInflicted" when tag.Type == 5: entry.PrimaryDamageType = Reference(); break;
+				case "AltDamageTypeInflicted" when tag.Type == 5: entry.AlternateDamageType = Reference(); break;
 				case "MyDamageType": entry.DamageType = Reference(); break;
 				case "Health" when tag.Type == 4: entry.FireHealth = reader.ReadSingle(); break;
 				case "Quantity" when tag.Type == 4: entry.FluidQuantity = reader.ReadSingle(); break;

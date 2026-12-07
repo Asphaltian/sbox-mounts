@@ -16,6 +16,7 @@ public sealed class GameMount : Base.GameMount
 	internal float StampedeShakeInterval { get; set; }
 	internal float AnimalAttackRange { get; set; }
 	internal float AccessorySpin { get; set; }
+	internal float PlayerViewCone { get; set; }
 	internal float PlayerVisibilityRange { get; set; }
 	internal float GunshotRange { get; set; }
 	internal float CatImpactNoticeRange { get; set; }

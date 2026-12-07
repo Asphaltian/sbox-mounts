@@ -89,7 +89,7 @@ internal sealed partial class WeaponCatalog
 		public int? FlightIntervals;
 		public int? BounceLimit;
 		public float? BounceInterval, RecoveryDamping, JumpSpeed;
-		public string DamageType;
+		public string DamageType, PrimaryDamageType, AlternateDamageType;
 		public int? ProjectileHealth;
 		public string FluidTrail, TrailStarter, TrailFire;
 		public float? FireRadius, FireHeight, ParticleSpacing;
@@ -225,6 +225,14 @@ internal sealed partial class WeaponCatalog
 		}
 	}
 
+	string MeleeDamageTag( string type )
+	{
+		if ( type is null ) return null;
+		if ( type == "BaseFX/SledgeDamage" || DerivesFrom( type, "BaseFX/SledgeDamage" ) ) return "crush";
+		if ( type is "BaseFX/MacheteDamage" or "BaseFX/ScytheDamage" || DerivesFrom( type, "BaseFX/MacheteDamage" ) || DerivesFrom( type, "BaseFX/ScytheDamage" ) ) return "sever";
+		return null;
+	}
+
 	bool DerivesFrom( string key, string ancestor )
 	{
 		while ( classes.TryGetValue( key, out var entry ) )
@@ -320,8 +328,9 @@ internal sealed partial class WeaponCatalog
 			if ( foodClass is null || Inherited( key, e => e.Model ) is not { } mesh ) continue;
 			var marker = Inherited( key, e => e.DesireMarker );
 			var radius = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.ProjectileRadius ) ?? 0;
-			var donutInterval = string.Equals( marker, "Postal2Game/DonutMarker", StringComparison.OrdinalIgnoreCase ) ? Inherited( marker, e => e.NotifyTime ) ?? 0 : 0;
-			var food = new FoodPrefab( Inherited( foodClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( foodClass, e => e.Icon ), radius * Units.InchesPerUnit, donutInterval, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
+			var interval = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.NotifyTime ) ?? 0;
+			bool donut = string.Equals( marker, "Postal2Game/DonutMarker", StringComparison.OrdinalIgnoreCase );
+			var food = new FoodPrefab( Inherited( foodClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( foodClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, donut, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
 			food.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{key}.prefab", food );
 		}
@@ -597,6 +606,8 @@ internal sealed partial class WeaponCatalog
 					baseballBat ? Inherited( ammo, e => e.ImpactSound ) : Inherited( ammo, e => e.StabSound ) )
 					{
 						Fists = punches,
+						PrimaryDamageTag = MeleeDamageTag( Inherited( ammo, e => e.PrimaryDamageType ) ),
+						AlternateDamageTag = MeleeDamageTag( Inherited( ammo, e => e.AlternateDamageType ) ),
 						PrimaryAlert = new( sledge || scythe ? alert : 0, alertsOnSwing ? alert : 0 ),
 						SecondaryAlert = new( sledge || scythe ? throwAlert : axe ? alert : 0, shears || baseballBat ? alert : 0 ),
 						IsBaton = baton, PawnFiringMode = Inherited( Inherited( key, e => e.Attachment ), e => e.FiringMode ),

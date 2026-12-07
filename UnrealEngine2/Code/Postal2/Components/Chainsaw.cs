@@ -152,7 +152,7 @@ public class Chainsaw : BloodMeleeWeapon
 	}
 
 	protected bool IsCutting => cycle.HasValue;
-	protected override void ApplyHit( SceneTraceResult hit ) => ShootBullet( hit, IsCutting ? Damage : Damage * 5, 0, ["melee", "slash"], hitboxTags: false );
+	protected override void ApplyHit( SceneTraceResult hit ) => ShootBullet( hit, IsCutting ? Damage : Damage * 5, 0, ["melee", "slash", "chainsaw"], hitboxTags: false );
 	protected override Vector3 BodyImpactPosition( SceneTraceResult hit ) => hit.HitPosition;
 	protected override SoundFile GetBodySound( bool secondary ) => Game.Random.FromArray( BodySounds );
 

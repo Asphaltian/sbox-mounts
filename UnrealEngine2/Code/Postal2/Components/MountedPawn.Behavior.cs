@@ -58,11 +58,11 @@ public sealed partial class MountedPawn
 		parameters.TrySet( "scared_style", after == BurningRun ? -1f : System.Math.Max( 0, after - 1 ) );
 	}
 
-	void NoticeAttacker( IDamageable.DamageEvent hit )
+	void NoticeAttacker( IDamageable.DamageEvent hit, bool zombieBladeHit )
 	{
 		if ( Zombie )
 		{
-			if ( !Stationary && hit.AcceptedDamage > 0 && opponent != hit.Instigator && Hunt( hit.Instigator ) )
+			if ( !Stationary && (hit.AcceptedDamage > 0 || zombieBladeHit) && opponent != hit.Instigator && Hunt( hit.Instigator ) )
 				EndCurrentSchedule();
 			return;
 		}
@@ -239,7 +239,17 @@ public sealed partial class MountedPawn
 			quarry = enemy;
 			return GetSchedule<DogAttackSchedule>();
 		}
-		if ( IsLiveTarget( watchTarget ) ) return WatchPerson( watchTarget );
+		if ( IsLiveTarget( watchTarget ) ) return WatchPerson( watchTarget, growl: watchTarget != Hero );
+		if ( ActiveSchedule is null && Tags.Has( "postal2_headdog" ) && Mouth.IsValid() && BiteDuration > 0 )
+		{
+			foreach ( var head in Scene.GetAllComponents<ZombieHead>() )
+			{
+				if ( head.Dissolving || head.GameObject.Parent != head.Scene ) continue;
+				var eat = GetSchedule<EatZombieHeadSchedule>();
+				eat.Head = head;
+				return eat;
+			}
+		}
 		if ( readyForThrow.Partner.IsValid() ) return GetSchedule<ReadyForThrowSchedule>();
 		if ( ListeningToRequest ) return GetSchedule<ConversationSchedule>();
 		if ( passerby.IsValid() ) return GetSchedule<GreetingSchedule>();

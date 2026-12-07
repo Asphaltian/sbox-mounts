@@ -3,7 +3,7 @@ using Sandbox.Mounting;
 
 namespace UnrealEngine2.Postal2;
 
-internal sealed class FoodPrefab( string title, string mesh, string icon, float noticeRadius, int donutInterval, float mass, bool allowMovement ) : ResourceLoader<GameMount>
+internal sealed class FoodPrefab( string title, string mesh, string icon, float noticeRadius, int interval, bool donut, float mass, bool allowMovement ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -26,7 +26,8 @@ internal sealed class FoodPrefab( string title, string mesh, string icon, float 
 			item.DisplayName = title;
 			item.NoticeRadius = noticeRadius;
 			item.CanBeKicked = allowMovement;
-			if ( donutInterval > 0 ) root.AddComponent<DonutLure>().Interval = donutInterval;
+			item.NoticeInterval = interval;
+			item.AttractsBystanders = donut;
 			if ( icon is not null ) item.DisplayIcon = Texture.Load( $"{mount}/textures/{icon}.vtex" );
 		}
 		return builder.Create();

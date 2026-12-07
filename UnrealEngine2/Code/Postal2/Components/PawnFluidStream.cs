@@ -56,7 +56,9 @@ public sealed class PawnFluidStream : Component, Component.IAnimationEvent
 
 	void UpdateStream( Transform mouth )
 	{
-		var velocity = (GroundMarking ? -mouth.Rotation.Forward : mouth.Rotation.Right) * Speed + Vector3.Up * Lift;
+		var direction = GroundMarking ? -mouth.Rotation.Forward : mouth.Rotation.Right;
+		var motion = Sandbox.Npcs.BaseNpc.GetVelocity( GameObject.Parent );
+		var velocity = Weapons.FluidPour.Velocity( direction, motion, Speed, Lift, (GroundMarking ? 30 : 20) * Units.InchesPerUnit );
 		var trace = Scene.Trace.IgnoreGameObjectHierarchy( GameObject.Parent ).WithoutTags( "trigger" );
 		var hit = arc.Trace( trace, mouth.Position, velocity, Acceleration, Interval, Time.Delta );
 		if ( Networking.IsHost )

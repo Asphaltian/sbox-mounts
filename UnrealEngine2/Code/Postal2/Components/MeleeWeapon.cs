@@ -33,6 +33,8 @@ public class MeleeWeapon : Weapon
 	[Property] public float SpeedVariation { get; set; }
 	public record struct WallEffects( GameObject Smoke, GameObject Dirt, GameObject Sparks, bool SoundAtContact, float SparkChance = 0.15f, bool StaticOnly = false, bool StaticDirt = false );
 	[Property] public WallEffects WallImpact { get; set; }
+	[Property] public string PrimaryDamageTag { get; set; }
+	[Property] public string AlternateDamageTag { get; set; }
 	[Property] public bool CuttingAlternate { get; set; }
 	[Property] public string ImpactSoundPath { get; set; }
 	[Property] public string BodySoundPath { get; set; }
@@ -167,7 +169,15 @@ public class MeleeWeapon : Weapon
 		else if ( !CuttingAlternate || npc is not null && (!npc.IsValid() || npc.Health <= 0) ) PlayImpact( Impact.Body, BodyImpactPosition( hit ) );
 	}
 
-	protected virtual void ApplyHit( SceneTraceResult hit ) => ShootBullet( hit, Networking.IsActive ? MultiplayerDamage ?? Damage : Damage, 0, Alternate && CuttingAlternate ? ["melee", "slash"] : ["melee", "blunt"], hitboxTags: false );
+	protected virtual void ApplyHit( SceneTraceResult hit ) =>
+		ApplyMeleeHit( hit, Alternate && CuttingAlternate ? "slash" : "blunt" );
+
+	protected void ApplyMeleeHit( SceneTraceResult hit, string type, float? damage = null )
+	{
+		TagSet tags = ["melee", type];
+		if ( (Alternate ? AlternateDamageTag : PrimaryDamageTag) is { } tag ) tags.Add( tag );
+		ShootBullet( hit, damage ?? (Networking.IsActive ? MultiplayerDamage ?? Damage : Damage), 0, tags, hitboxTags: false );
+	}
 
 	enum Impact : byte { Solid, Body, AlternateBody }
 

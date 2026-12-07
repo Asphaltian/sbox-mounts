@@ -149,7 +149,7 @@ public sealed partial class MountedPawn
 		if ( !Application.IsDedicatedServer && sound is not null ) StartVoice( sound, false );
 	}
 
-	sealed class VomitTask : BaseTask
+	sealed class VomitTask( bool fleeAfterEating = false ) : BaseTask
 	{
 		TimeUntil wait;
 		bool started;
@@ -178,7 +178,9 @@ public sealed partial class MountedPawn
 		{
 			var pawn = (MountedPawn)Npc;
 			pawn.vomiting = false;
-			if ( Status == TaskResult.Success && pawn.Police && !pawn.opponent.IsValid() ) pawn.lookForTrouble = true;
+			if ( Status != TaskResult.Success || pawn.opponent.IsValid() ) return;
+			if ( pawn.Police ) pawn.lookForTrouble = true;
+			else if ( fleeAfterEating && !pawn.Stationary && pawn.SafeDistance > 0 ) pawn.observation = pawn.EscapeNoise( pawn.WorldPosition, pawn.SafeDistance );
 		}
 	}
 
@@ -254,7 +256,7 @@ public sealed partial class MountedPawn
 				else if ( suspect.GetComponent<BaseInventoryComponent>()?.ActiveItem is Weapon weapon && (weapon.Violent || weapon is Urethra) )
 				{
 					var warning = pawn.GetSchedule<PoliceWarningSchedule>();
-					warning.Weapon = weapon;
+					warning.Suspect = weapon.Holder as Component;
 					pawn.observation = warning;
 				}
 				return TaskResult.Success;

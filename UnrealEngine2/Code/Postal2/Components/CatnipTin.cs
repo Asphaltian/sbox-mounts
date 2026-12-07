@@ -18,21 +18,22 @@ public sealed class CatnipTin : Component
 
 	protected override void OnUpdate()
 	{
-		if ( !Networking.IsHost || nextNotice > 0 || !GetComponent<Rigidbody>().Sleeping ) return;
+		if ( opened || !Networking.IsHost || nextNotice > 0 || !GetComponent<Rigidbody>().Sleeping ) return;
 		nextNotice = NoticeInterval;
 		foreach ( var pawn in Scene.GetAllComponents<MountedPawn>() )
 			if ( pawn.Cat.IsValid() && pawn.WorldPosition.DistanceSquared( WorldPosition ) <= NoticeRadius * NoticeRadius )
 				pawn.NoticeCatnip( this );
 	}
 
-	internal bool TryOpen()
+	internal void Open()
 	{
-		if ( opened ) return false;
+		if ( opened ) return;
 		opened = true;
-		var dish = new GameObject( true, "Open catnip tin" ) { WorldTransform = WorldTransform };
-		dish.AddComponent<ModelRenderer>().Model = Dish;
-		if ( Puff.IsValid() ) Puff.Clone( WorldTransform, dish );
-		dish.NetworkSpawn();
+		GetComponent<Rigidbody>().Enabled = false;
+		GetComponent<BoxCollider>().Enabled = false;
+		GetComponent<ModelRenderer>().Model = Dish;
+		if ( Puff.IsValid() ) Puff.Clone( WorldTransform, GameObject );
+		GameObject.Network.Refresh();
 
 		var lid = new GameObject( true, "Catnip tin lid" ) { WorldTransform = WorldTransform };
 		lid.AddComponent<ModelRenderer>().Model = Lid;
@@ -44,7 +45,5 @@ public sealed class CatnipTin : Component
 		body.AngularVelocity = new( Game.Random.Float( LidSpin ), Game.Random.Float( LidSpin ), LidSpin );
 		body.Velocity = velocity.WithZ( System.MathF.Abs( velocity.z ) + LidLift );
 		lid.NetworkSpawn();
-		GameObject.Destroy();
-		return true;
 	}
 }

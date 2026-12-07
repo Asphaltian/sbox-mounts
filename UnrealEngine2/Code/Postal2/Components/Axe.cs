@@ -48,7 +48,7 @@ public sealed class Axe : BloodMeleeWeapon
 
 	protected override void ApplyHit( SceneTraceResult hit )
 	{
-		ShootBullet( hit, charged ? ChargedDamage : Damage, 0, ["melee", "slash"], hitboxTags: false );
+		ApplyMeleeHit( hit, "slash", charged ? ChargedDamage : Damage );
 		charged = false;
 	}
 }

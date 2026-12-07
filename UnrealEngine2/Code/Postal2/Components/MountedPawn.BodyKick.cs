@@ -102,12 +102,22 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 		var center = kick.Body.GetBounds().Center;
 		const float reach = 100 * Units.InchesPerUnit;
 		if ( WorldPosition.DistanceSquared( center ) > reach * reach || !HasLineOfSight( kick.Body ) ) return;
+		var momentum = WorldRotation.Forward.WithZ( 0.8f ) * (50000 * Units.InchesPerUnit);
+		if ( kick.Body.GetComponent<ZombieHead>() is { } head )
+		{
+			var damage = new DamageInfo( 8, GameObject, GameObject ) { Position = center };
+			damage.Tags.Add( "blunt" );
+			((IDamageable)head).OnDamage( damage );
+			var body = head.GetComponent<Rigidbody>();
+			body.Velocity = momentum / body.MassOverride;
+			return;
+		}
 		var physics = kick.Body.GetComponent<ModelPhysics>();
 		if ( !physics.IsValid() || physics.Model.Bones.GetBone( "MALE01 pelvis" ) is not { } pelvis ) return;
 
 		if ( kick.Body.GetComponent<DeadBodyMarker>() is { } marker ) marker.Kicker = GameObject;
 		// Blunt impacts move the whole ragdoll and apply the dampened kick at the pelvis.
-		var impulse = WorldRotation.Forward.WithZ( 0.8f ) * (50000 * 0.5f * Units.InchesPerUnit);
+		var impulse = momentum * 0.5f;
 		foreach ( var part in physics.Bodies )
 			if ( part.Component.IsValid() ) part.Component.Velocity = impulse * 0.004f;
 		foreach ( var part in physics.Bodies )

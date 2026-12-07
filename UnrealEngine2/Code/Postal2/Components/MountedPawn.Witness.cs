@@ -130,7 +130,8 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 			{
 				if ( threat.Rank < 3 && weapon is not Weapons.GasCan ) return;
 				var warn = GetSchedule<PoliceWarningSchedule>();
-				warn.Weapon = weapon;
+				warn.Suspect = carrier as Component;
+				warn.WatchingGasCan = weapon is Weapons.GasCan;
 				observation = warn;
 			}
 			EndCurrentSchedule();
@@ -270,7 +271,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					if ( !weapon.Threat.Melee && toOfficer.LengthSquared <= range * range && player.EyeTransform.Rotation.Forward.Dot( toOfficer.Normal ) > ViewConeDot )
 					{
 						var warning = pawn.GetSchedule<PoliceWarningSchedule>();
-						warning.Weapon = weapon;
+						warning.Suspect = weapon.Holder as Component;
 						pawn.observation = warning;
 						return TaskResult.Success;
 					}
@@ -317,7 +318,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				if ( schedule.Head.IsThrowing )
 				{
 					var warn = pawn.GetSchedule<PoliceWarningSchedule>();
-					warn.Weapon = schedule.Head;
+					warn.Suspect = player;
 					pawn.observation = warn;
 					return TaskResult.Success;
 				}
@@ -428,22 +429,21 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 
 	sealed class PoliceWarningSchedule : BaseSchedule
 	{
-		public Weapons.Weapon Weapon;
+		public Component Suspect;
+		public bool WatchingGasCan;
 		MountedPawn leader;
-		Component suspect;
-		bool IsMoving => suspect is PlayerController player ? player.WishVelocity.WithZ( 0 ).LengthSquared > 0 : suspect is BaseNpc npc && npc.Movement.IsMoving;
-		float BodyRadius => suspect is PlayerController player ? player.BodyRadius : suspect.GetComponent<CapsuleCollider>()?.Radius ?? 0;
+		bool IsMoving => Suspect is PlayerController player ? player.WishVelocity.WithZ( 0 ).LengthSquared > 0 : Suspect is BaseNpc npc && npc.Movement.IsMoving;
+		float BodyRadius => Suspect is PlayerController player ? player.BodyRadius : Suspect.GetComponent<CapsuleCollider>()?.Radius ?? 0;
 		TimeSince? orderAge;
 		public override int Priority => SchedulePriorities.Alert;
-		protected override bool ShouldCancel() => !suspect.IsValid() || !Weapon.IsValid() || !Weapon.IsActive || !ReferenceEquals( Weapon.Holder, suspect );
+		protected override bool ShouldCancel() => !Suspect.IsValid() || !IsLiveTarget( Suspect.GameObject );
 		protected override void OnStart()
 		{
-			suspect = Weapon.IsValid() ? Weapon.Holder as Component : null;
 			if ( ShouldCancel() ) return;
 			var pawn = (MountedPawn)Npc;
-			Npc.Animation.SetLookTarget( suspect.GameObject );
+			Npc.Animation.SetLookTarget( Suspect.GameObject );
 			leader = FindLeader( pawn );
-			AddTask( new OrderTask( this, suspect.GameObject ) );
+			AddTask( new OrderTask( this, Suspect.GameObject ) );
 		}
 
 		MountedPawn FindLeader( MountedPawn pawn )
@@ -451,25 +451,25 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 			foreach ( var obj in pawn.Scene.FindInPhysics( new Sphere( pawn.WorldPosition, 2048 * Units.InchesPerUnit ) ) )
 			{
 				var other = obj.GetComponent<MountedPawn>();
-				if ( other == pawn || other?.ActiveSchedule is not PoliceWarningSchedule warning || other.Health <= 0 || warning.leader != other
-					|| warning.Weapon != Weapon || !pawn.HasLineOfSight( other.GameObject ) ) continue;
-				return other;
+				if ( other is null || other == pawn || other.Health <= 0 ) continue;
+				bool leading = (other.observation ?? other.ActiveSchedule) switch
+				{
+					PoliceWarningSchedule warning => warning.leader == other && warning.Suspect == Suspect,
+					PrepareArrestSchedule arrest => arrest.Suspect == Suspect.GameObject,
+					_ => false
+				};
+				if ( leading && !pawn.Scene.Trace.Ray( pawn.EyePosition, other.EyePosition ).IgnoreDynamic()
+					.WithoutTags( "trigger", "npc", "player", "ragdoll" ).Run().Hit )
+					return other;
 			}
 			return pawn;
-		}
-		protected override void OnCancelled()
-		{
-			if ( orderAge is null || !suspect.IsValid() || IsMoving ) return;
-			var pawn = (MountedPawn)Npc;
-			var arrest = pawn.GetSchedule<PrepareArrestSchedule>();
-			arrest.Suspect = suspect.GameObject;
-			if ( arrest.CanApproach( pawn ) ) pawn.observation = arrest;
 		}
 		protected override void OnEnd()
 		{
 			orderAge = null;
 			leader = null;
-			suspect = null;
+			WatchingGasCan = false;
+			Suspect = null;
 			Npc.Animation.ClearLookTarget();
 		}
 
@@ -477,15 +477,15 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 		{
 			TimeUntil nextOrder;
 			bool? askedToFreeze;
-			bool noticedGas;
 			bool checkedTarget;
+			bool backingArrest;
 			bool approaching;
 			Stimulus? initialNoise;
 			Vector3 lastSeen;
 			protected override void OnStart()
 			{
 				initialNoise = Npc.Senses.Disturbance;
-				if ( warning.Weapon is Weapons.GasCan ) nextOrder = 2 - ((MountedPawn)Npc).Reactivity;
+				if ( warning.WatchingGasCan ) nextOrder = 2 - ((MountedPawn)Npc).Reactivity;
 				lastSeen = suspect.WorldPosition;
 			}
 			protected override TaskResult OnUpdate()
@@ -495,10 +495,8 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					StopApproach();
 				var shot = pawn.Senses.Disturbance;
 				var leader = warning.leader;
-				bool leaderEngaged = leader.IsValid() && leader.Health > 0 && leader != pawn && leader.opponent == suspect;
-				if ( leader != pawn && !leaderEngaged && !(leader.IsValid() && leader.Health > 0
-					&& leader.ActiveSchedule is PoliceWarningSchedule other && other.leader == leader && other.Weapon == warning.Weapon) )
-					warning.leader = warning.FindLeader( pawn );
+				bool hasLeader = leader.IsValid() && leader.Health > 0 && leader != pawn;
+				bool leaderEngaged = hasLeader && leader.opponent == suspect;
 				if ( shot is { Kind: StimulusKinds.Gunshot } && shot != initialNoise
 					&& (shot.Value.Source == suspect || (leaderEngaged && shot.Value.Source == warning.leader.GameObject)) )
 				{
@@ -506,7 +504,18 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					pawn.Confront( suspect );
 					return TaskResult.Success;
 				}
-				if ( !checkedTarget && warning.suspect is BaseNpc npc && warning.leader.ActiveSchedule is PoliceWarningSchedule { orderAge: { } age } && age >= 0.1f )
+				if ( hasLeader && (leader.observation ?? leader.ActiveSchedule) is PrepareArrestSchedule arresting && arresting.Suspect == suspect )
+				{
+					warning.WatchingGasCan = false;
+					backingArrest = true;
+					return TaskResult.Running;
+				}
+				if ( backingArrest && hasLeader && !leaderEngaged ) return TaskResult.Success;
+				backingArrest = false;
+				if ( leader != pawn && !leaderEngaged && !(leader.IsValid() && leader.Health > 0
+					&& leader.ActiveSchedule is PoliceWarningSchedule other && other.leader == leader && other.Suspect == warning.Suspect) )
+					warning.leader = warning.FindLeader( pawn );
+				if ( !checkedTarget && warning.Suspect is BaseNpc npc && warning.leader.ActiveSchedule is PoliceWarningSchedule { orderAge: { } age } && age >= 0.1f )
 				{
 					checkedTarget = true;
 					if ( GunfireTarget( npc )?.GetComponent<PlayerController>().IsValid() == true )
@@ -517,8 +526,14 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				}
 				if ( warning.leader != pawn ) return TaskResult.Running;
 				if ( nextOrder > 0 ) return TaskResult.Running;
+				var held = suspect.GetComponent<BaseInventoryComponent>()?.ActiveItem;
+				if ( warning.WatchingGasCan && held is not Weapons.GasCan )
+				{
+					nextOrder = 2 - pawn.Reactivity;
+					return Game.Random.Float() > pawn.Curiosity * 0.5f ? TaskResult.Success : TaskResult.Running;
+				}
 				bool visible = pawn.HasLineOfSight( suspect );
-				if ( warning.Weapon is Weapons.GasCan { IsPouring: false } heldCan && !noticedGas )
+				if ( warning.WatchingGasCan && held is Weapons.GasCan { IsPouring: false } heldCan )
 				{
 					nextOrder = 2 - pawn.Reactivity;
 					float range = heldCan.Threat.RecognitionDistance + warning.BodyRadius;
@@ -539,9 +554,9 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					return TaskResult.Success;
 				}
 				lastSeen = suspect.WorldPosition;
-				if ( warning.Weapon is Weapons.GasCan && !noticedGas )
+				if ( warning.WatchingGasCan )
 				{
-					noticedGas = true;
+					warning.WatchingGasCan = false;
 					if ( pawn.Commands.PouringGas is { Length: > 0 } linesAboutGas )
 					{
 						var warningLine = Game.Random.FromArray( linesAboutGas );
@@ -550,13 +565,20 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					}
 					return TaskResult.Running;
 				}
-				if ( askedToFreeze.HasValue && warning.Weapon is Weapons.GasCan { IsPouring: true } )
+				if ( askedToFreeze.HasValue && held is Weapons.GasCan { IsPouring: true } )
 				{
 					pawn.Confront( suspect );
 					return TaskResult.Success;
 				}
 				bool moving = warning.IsMoving;
-				if ( askedToFreeze.HasValue && warning.suspect is BaseNpc )
+				if ( !moving && (held is not BaseCombatWeapon || held is Weapons.Weapon { Violent: false } and not (Weapons.GasCan or Weapons.Urethra)) )
+				{
+					var arrest = pawn.GetSchedule<PrepareArrestSchedule>();
+					arrest.Suspect = suspect;
+					if ( arrest.CanApproach( pawn ) ) pawn.observation = arrest;
+					return TaskResult.Success;
+				}
+				if ( askedToFreeze.HasValue && warning.Suspect is BaseNpc )
 				{
 					pawn.Confront( suspect );
 					return TaskResult.Success;
@@ -570,7 +592,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				}
 				if ( askedToFreeze == moving ) pawn.Anger = System.MathF.Min( 1, pawn.Anger + pawn.Temper );
 				askedToFreeze = moving;
-				var lines = moving ? pawn.Commands.Freeze : warning.Weapon is Weapons.Urethra ? pawn.Commands.PullUpPants : pawn.Commands.DropWeapon;
+				var lines = moving ? pawn.Commands.Freeze : held is Weapons.Urethra ? pawn.Commands.PullUpPants : pawn.Commands.DropWeapon;
 				if ( lines is not { Length: > 0 } ) return TaskResult.Success;
 				warning.orderAge = 0;
 				suspect.GetComponent<MountedPawn>()?.OrderedToStop( pawn.GameObject );
@@ -584,7 +606,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 					pawn.Movement.MoveTo( lastSeen, stopDistance, pawn.Movement.RunSpeed, suspect );
 					approaching = true;
 				}
-				nextOrder = line.Duration + (moving && warning.suspect is BaseNpc ? 0 : pawn.Patience * (moving ? 2 : 4)) + 0.1f;
+				nextOrder = line.Duration + (moving && warning.Suspect is BaseNpc ? 0 : pawn.Patience * (moving ? 2 : 4)) + 0.1f;
 				return TaskResult.Running;
 			}
 
@@ -687,12 +709,12 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 			if ( ActiveSchedule is FetchSchedule { Carrying: true } || !IsLiveTarget( noise.Source ) ) return null;
 			var shooter = noise.Source.GetComponent<BaseNpc>();
 			var combatTarget = GunfireTarget( shooter );
-			if ( affection > 0 && noise.Source == Hero && IsLiveTarget( combatTarget ) )
+			if ( noise.Source == Hero && CanHelpCompanion( combatTarget, defending: false ) )
 			{
 				quarry = combatTarget;
 				return GetSchedule<DogAttackSchedule>();
 			}
-			bool defending = affection > 0 && Hero.IsValid() && combatTarget == Hero;
+			bool defending = combatTarget == Hero && CanHelpCompanion( noise.Source, defending: true );
 			if ( defending || (GunCrazy && noise.Kind == StimulusKinds.Gunshot) || HatesGang( noise.Source ) )
 			{
 				quarry = noise.Source;
@@ -752,7 +774,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 		{
 			var investigate = GetSchedule<InvestigateOrderSchedule>();
 			investigate.Officer = officer;
-			investigate.Weapon = order.Weapon;
+			investigate.Suspect = order.Suspect;
 			investigate.TargetPosition = noise.Position;
 			investigate.Speed = Movement.RunSpeed;
 			return investigate;
@@ -763,26 +785,26 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 	sealed class InvestigateOrderSchedule : InvestigateSchedule
 	{
 		public MountedPawn Officer;
-		public Weapons.Weapon Weapon;
+		public Component Suspect;
 
 		protected override void OnStart()
 		{
 			base.OnStart();
-			AddTask( new CheckOrderTask( Officer, Weapon ) );
+			AddTask( new CheckOrderTask( Officer, Suspect ) );
 		}
 
-		sealed class CheckOrderTask( MountedPawn officer, Weapons.Weapon weapon ) : BaseTask
+		sealed class CheckOrderTask( MountedPawn officer, Component suspect ) : BaseTask
 		{
 			protected override TaskResult OnUpdate()
 			{
 				var pawn = (MountedPawn)Npc;
-				if ( officer.IsValid() && officer.ActiveSchedule is PoliceWarningSchedule order && order.Weapon == weapon
-					&& weapon.IsValid() && weapon.IsActive && weapon.Holder is { } suspect
+				if ( officer.IsValid() && officer.ActiveSchedule is PoliceWarningSchedule order && order.Suspect == suspect
+					&& suspect.IsValid()
 					&& pawn.CanWitness( suspect.GameObject ) && pawn.HasLineOfSight( officer.GameObject ) )
 				{
 					pawn.DrawFirearm();
 					var warning = pawn.GetSchedule<PoliceWarningSchedule>();
-					warning.Weapon = weapon;
+					warning.Suspect = suspect;
 					pawn.observation = warning;
 				}
 				return TaskResult.Success;
@@ -808,7 +830,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 		if ( source.GetComponent<BaseInventoryComponent>()?.ActiveItem is Weapons.Weapon { Violent: true } weapon )
 		{
 			var warning = GetSchedule<PoliceWarningSchedule>();
-			warning.Weapon = weapon;
+			warning.Suspect = weapon.Holder as Component;
 			return warning;
 		}
 		var arrest = GetSchedule<PrepareArrestSchedule>();

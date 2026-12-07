@@ -26,11 +26,12 @@ public sealed partial class MountedPawn
 	sealed class InvestigateDonutSchedule : BaseSchedule
 	{
 		public FoodPickup Food;
+		bool FoodMissing => !Food.IsValid() || Food.GameObject.IsDestroyed || Food.Inventory.IsValid();
 		public override int Priority => SchedulePriorities.Ambient;
 		protected override bool ShouldCancel()
 		{
 			if ( Food is null ) return false;
-			if ( !Food.IsValid() || Food.Inventory.IsValid() ) return true;
+			if ( FoodMissing ) return true;
 			if ( !((MountedPawn)Npc).Crouching ) return false;
 			var position = Food.WorldPosition;
 			return Npc.GetComponent<Collider>().GetWorldBounds().ClosestPoint( position ).Distance( position ) > 50 * Units.InchesPerUnit;
@@ -38,7 +39,7 @@ public sealed partial class MountedPawn
 
 		protected override void OnStart()
 		{
-			if ( !Food.IsValid() || Food.Inventory.IsValid() )
+			if ( FoodMissing )
 			{
 				ReactToMissingFood();
 				return;
@@ -71,7 +72,7 @@ public sealed partial class MountedPawn
 			{
 				pawn.DonutLove -= 0.05f;
 				if ( pawn.VomitDuration > 0 )
-					AddTask( new VomitTask() );
+					AddTask( new VomitTask( fleeAfterEating: true ) );
 				else if ( pawn.Disgusted is { Length: > 0 } lines )
 					AddTask( new VoiceLineTask( Game.Random.FromArray( lines ) ) );
 				return;
