@@ -9,7 +9,6 @@ public sealed partial class MountedPawn
 	[Property] public GameObject ZombieNeck { get; set; }
 	[Property] public float HeadRadius { get; set; }
 	[Property] public ZombieHead.DissolveSettings HeadDissolve { get; set; }
-	[Property] public string HeadFetchAnimalClass { get; set; }
 	[Property] public float HeadMass { get; set; }
 	[Property] public float HeadLaunchSpeed { get; set; }
 	[Sync( SyncFlags.FromHost ), Change( nameof( UpdateZombieFace ) )] bool HeadSevered { get; set; }
@@ -35,7 +34,6 @@ public sealed partial class MountedPawn
 		var detached = head.AddComponent<ZombieHead>();
 		detached.Zombie = this;
 		detached.Visual = visual;
-		detached.FetchAnimalClass = HeadFetchAnimalClass;
 		detached.Dissolve = HeadDissolve;
 		head.Enabled = true;
 		body.Velocity = (Vector3.Up + Vector3.Random.Normal * 0.05f) * HeadLaunchSpeed;
@@ -47,8 +45,6 @@ public sealed partial class MountedPawn
 
 public sealed class ZombieHead : Component, Component.IDamageable
 {
-	internal string FetchAnimalClass { get; set; }
-	GameObject fetchPartner;
 	internal MountedPawn Zombie { get; set; }
 	[RequireComponent] public DeadBodyMarker BodyMarker { get; set; }
 	public record struct DissolveSettings( float Delay, float Duration, float Rate, float MinScale, string Effect, string Sound );
@@ -67,11 +63,6 @@ public sealed class ZombieHead : Component, Component.IDamageable
 
 	protected override void OnUpdate()
 	{
-		if ( Networking.IsHost && fetchPartner.IsValid() && !Dissolving && GameObject.Parent == Scene && HasSettled() )
-		{
-			MountedPawn.CallDogs( this, FetchAnimalClass, fetchPartner );
-			fetchPartner = null;
-		}
 		if ( !Dissolving )
 		{
 			if ( !Networking.IsHost || Dissolve.Duration <= 0 || undisturbed > 0 || GameObject.Parent != Scene ) return;
@@ -105,21 +96,10 @@ public sealed class ZombieHead : Component, Component.IDamageable
 		if ( puddle.IsValid() ) puddle.Destroy();
 	}
 
-	bool HasSettled()
-	{
-		const float stopSpeed = 50 * Units.InchesPerUnit;
-		if ( GetComponent<Rigidbody>().Velocity.LengthSquared >= stopSpeed * stopSpeed ) return false;
-		var radius = GetComponent<SphereCollider>().Radius * WorldScale.x;
-		var floor = Scene.Trace.Ray( WorldPosition, WorldPosition + Vector3.Down * (radius + 1) )
-			.IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
-		return floor.Hit && floor.Normal.z > 0.7f && !floor.GameObject.GetComponentInParent<MountedPawn>().IsValid();
-	}
-
 	internal void SetCarried( bool carried )
 	{
 		GetComponent<Rigidbody>( true ).Enabled = !carried;
 		GetComponent<SphereCollider>( true ).Enabled = !carried;
-		fetchPartner = null;
 		undisturbed = Dissolve.Delay;
 	}
 
@@ -129,8 +109,6 @@ public sealed class ZombieHead : Component, Component.IDamageable
 		undisturbed = Dissolve.Delay;
 		lastAttacker = hit.Attacker;
 		BodyMarker.Kicker = hit.Attacker;
-		if ( (hit.Tags.Has( "blunt" ) || hit.Tags.Has( "kick" )) && hit.Attacker.IsValid() && hit.Attacker.GetComponent<PlayerController>().IsValid() )
-			fetchPartner = hit.Attacker;
 		if ( hit.Tags.Has( "bullet" ) || hit.Tags.Has( "buckshot" ) || hit.Tags.Has( "blast" ) || hit.Tags.Has( "explosion" )
 			|| hit.Tags.Has( "crush" ) || hit.Tags.Has( "chainsaw" ) || (hit.Tags.Has( "sever" ) && severed > 2) )
 			DestroyHead( hit.Attacker );

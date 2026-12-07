@@ -35,7 +35,7 @@ public sealed partial class MountedPawn
 	[Property] public string AnimalClass { get; set; }
 	[Property] public GameObject Mouth { get; set; }
 	[Property] public GameObject FoodCrumbs { get; set; }
-	Component fetchTarget;
+	BaseInventoryItem fetchTarget;
 	GameObject fetchPartner;
 	GameObject prospectiveHero;
 	(GameObject Partner, bool ReturnedItem) readyForThrow;
@@ -46,7 +46,7 @@ public sealed partial class MountedPawn
 		if ( !Application.IsDedicatedServer && Mouth.IsValid() ) FoodCrumbs?.Clone( global::Transform.Zero, Mouth );
 	}
 
-	internal static void CallDogs( Component item, string animalClass, GameObject thrower )
+	internal static void CallDogs( BaseInventoryItem item, string animalClass, GameObject thrower )
 	{
 		MountedPawn closest = null;
 		const float range = 2048 * Units.InchesPerUnit;
@@ -63,7 +63,7 @@ public sealed partial class MountedPawn
 		closest?.ConsiderPickup( item, thrower );
 	}
 
-	internal void ConsiderPickup( Component item, GameObject thrower )
+	internal void ConsiderPickup( BaseInventoryItem item, GameObject thrower )
 	{
 		if ( fetchTarget == item || ActiveSchedule is FetchSchedule fetch && fetch.IsFetching( item ) ) return;
 		if ( affection <= 0 && ActiveSchedule is AskForAttentionSchedule ) LeaveCompanion();

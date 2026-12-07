@@ -249,7 +249,7 @@ public sealed partial class MountedPawn
 			if ( GiveSpace( player.GameObject, player.EyeTransform.Rotation.Forward, offset, SafeDistance ) is { } shy ) return shy;
 		}
 		if ( hurtByOwner && Hero.IsValid() ) return GetSchedule<CompanionSchedule>();
-		if ( fetchTarget.IsValid() && (fetchTarget is not BaseInventoryItem pickup || !pickup.Inventory.IsValid()) && (!IsLiveTarget( quarry ) || fetchTarget is FoodPickup && fetchPartner == quarry) )
+		if ( fetchTarget.IsValid() && !fetchTarget.Inventory.IsValid() && (!IsLiveTarget( quarry ) || fetchTarget is FoodPickup && fetchPartner == quarry) )
 			return GetSchedule<FetchSchedule>();
 		if ( IsLiveTarget( quarry ) )
 		{
