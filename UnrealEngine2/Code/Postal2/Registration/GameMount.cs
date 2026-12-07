@@ -6,7 +6,7 @@ using System.Linq;
 
 namespace UnrealEngine2.Postal2;
 
-public sealed class GameMount : Base.GameMount
+public sealed partial class GameMount : Base.GameMount
 {
 	public override string Ident => "postal2";
 	public override string Title => "POSTAL 2";
@@ -46,12 +46,18 @@ public sealed class GameMount : Base.GameMount
 		var roots = new[] { "Paradise Lost", "ShareThePain" }.Where( GameFiles.DirectoryExists ).ToArray();
 		foreach ( var (folder, pattern) in new[] { ("Textures", "*.utx"), ("Sounds", "*.uax"), ("Animations", "*.ukx"), ("StaticMeshes", "*.usx"), ("System", "*.u") } )
 			AddPackages( context, folder, pattern, roots );
+		AddPackages( context, "Maps", "*.fuk", roots );
 		AddMusic( context, "Music", roots );
 		AddBitmaps( context, "System", roots );
 		AddBitmaps( context, "System/EditorRes", roots );
 		catalog.Register( context, GameFiles );
 		FirearmPitch = catalog.FirearmPitch;
-		pawns.Register( context, GameFiles, this, catalog );
+		mapPawns = pawns.Register( context, GameFiles, this, catalog );
+		mapPickups = catalog.MapPickups( this );
+		PhysicsActorClasses = catalog.MapPhysicsClasses();
+		dayBlockerMesh = catalog.DayBlockerMesh;
+		catalog.RegisterBreakEffects( context, window.Effect, bottle.Effect, "AWEffects/WoodPieces", "BaseFX/WoodChunksDoor",
+			"FX/SmokeHitPuffGeneric", "FX/WoodChips", "PLFX/RockExplosion", "PLFX/WeedEmitter" );
 		catalog = null;
 		pawns = null;
 		IsMounted = true;
@@ -61,6 +67,7 @@ public sealed class GameMount : Base.GameMount
 	private protected override void RegisterScriptPackage( MountContext context, string name, string path, System.IO.Stream stream, Formats.UnrealPackage package )
 	{
 		catalog.Index( name, path, package, stream );
+		if ( name == "FX" ) ReadWindowDefaults( stream, package );
 		pawns.Index( name, path, package );
 		if ( name is not ("Inventory" or "EDStuff" or "AWPStuff" or "PLInventory") ) return;
 		foreach ( var export in package.Exports )

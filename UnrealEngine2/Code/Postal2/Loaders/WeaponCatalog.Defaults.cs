@@ -13,7 +13,7 @@ internal sealed partial class WeaponCatalog
 		bool NeedsDefaults( KeyValuePair<string, Entry> pair )
 		{
 			if ( pair.Value.Export.Size == 0 ) return false;
-			if ( pair.Key == "Postal2Game/P2PowerupPickup" ) return true;
+			if ( pair.Key is "Postal2Game/P2PowerupPickup" or "Postal2Game/DayBlocker" ) return true;
 			if ( pair.Value.Parent == "Postal2Game/xCatSilencer" ) return true;
 			if ( pair.Key is "AWEffects/VomitSplatMaker" or "AWEffects/VomitSplat" ) return true;
 			if ( pair.Key is "BasePeople/VomitProjectile" or "PLFX/PLVomitProjectile" or "Postal2Holidays/SkeletonProjectileZombie" or "FX/VomitExplosion" or "Postal2Holidays/BoneExplosion" ) return true;
@@ -378,6 +378,8 @@ internal sealed partial class WeaponCatalog
 				case "PickupAmmoCount": entry.PickupAmmoCount = reader.ReadInt32(); break;
 				case "DeadNPCAmmoGiveRange": entry.DeadNpcAmmo = reader.ReadRange( tag ); break;
 				case "MPAmmoGiveCount": entry.MultiplayerAmmoGiveCount = reader.ReadInt32(); break;
+				case "AmmoAmount" when tag.Type == 2: entry.AmmoAmount = reader.ReadInt32(); break;
+				case "MPAmmoAmount": entry.MultiplayerAmmoAmount = reader.ReadInt32(); break;
 				case "AmmoGiveCount": entry.AmmoGiveCount = reader.ReadInt32(); break;
 				case "bReloadableWeaponPickup": entry.ReloadablePickup = tag.BoolValue; break;
 				case "DamageAmount" when tag.Type == 4: entry.Damage = reader.ReadSingle(); break;

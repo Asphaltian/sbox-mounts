@@ -164,6 +164,7 @@ internal sealed partial class WeaponCatalog
 		public int? MaxAmmo;
 		public int? MaxAmmoMP;
 		public Vector2? DeadNpcAmmo;
+		public int? AmmoAmount, MultiplayerAmmoAmount;
 		public int? AmmoGiveCount, MultiplayerAmmoGiveCount, PickupAmmoCount;
 		public bool? ReloadablePickup;
 		public float? Damage, AltDamage, StabDamage, Momentum, DisplayFov;
@@ -184,7 +185,7 @@ internal sealed partial class WeaponCatalog
 	readonly Dictionary<string, Entry> classes = new( StringComparer.OrdinalIgnoreCase );
 	readonly Dictionary<string, UnrealParticleEmitter> emitterDefaults = new( StringComparer.OrdinalIgnoreCase );
 	static readonly HashSet<string> DefaultsRoots = new( StringComparer.OrdinalIgnoreCase )
-		{ "Postal2Game/TimedMarker", "Postal2Game/P2Weapon", "Engine/WeaponPickup", "Postal2Game/OwnedPickup", "Postal2Game/OwnedInv", "Engine/WeaponAttachment", "Engine/Ammunition", "Postal2Game/MuzzleFlashAttachment", "FX/SparkHit", "FX/SmokeHitPuff" };
+		{ "Engine/KActor", "Postal2Game/TimedMarker", "Postal2Game/P2Weapon", "Engine/WeaponPickup", "Postal2Game/P2AmmoPickup", "Postal2Game/OwnedPickup", "Postal2Game/OwnedInv", "Engine/WeaponAttachment", "Engine/Ammunition", "Postal2Game/MuzzleFlashAttachment", "FX/SparkHit", "FX/SmokeHitPuff" };
 	readonly Dictionary<string, (string Id, FirearmData Data)> firearms = new( StringComparer.OrdinalIgnoreCase );
 
 	readonly Dictionary<string, string> npcWeapons = new( StringComparer.OrdinalIgnoreCase );
@@ -298,7 +299,21 @@ internal sealed partial class WeaponCatalog
 
 	WeaponAssets assets;
 
+	internal void RegisterBreakEffects( MountContext context, params string[] effects )
+	{
+		foreach ( var effect in effects )
+			if ( effect is not null && classes.ContainsKey( effect ) ) assets.RegisterParticleEffect( context, effect );
+	}
+
 	internal string RegisterSpriteEffect( MountContext context, string effect ) => assets.RegisterSpriteEffect( context, effect );
+
+	void RegisterItem( MountContext context, string key, string name, ResourceLoader<GameMount> prefab )
+	{
+		string path = $"entities/items/{name}.prefab";
+		prefab.Tags.Add( "item" );
+		context.Add( ResourceType.PrefabFile, path, prefab );
+		itemPaths[key] = path;
+	}
 
 	public void Register( MountContext context, BaseFileSystem files )
 	{
@@ -308,8 +323,7 @@ internal sealed partial class WeaponCatalog
 		if ( classes.TryGetValue( "PLInventory/DualWieldPickup", out var can ) && can.Inventory is { } inventory && classes.TryGetValue( inventory, out var drink ) )
 		{
 			var pickup = new CaffeinergyPrefab( drink.Title, can.Model, drink.Icon, drink.DrinkSound );
-			pickup.Tags.Add( "item" );
-			context.Add( ResourceType.PrefabFile, "entities/items/caffeinergy.prefab", pickup );
+			RegisterItem( context, "PLInventory/DualWieldPickup", "caffeinergy", pickup );
 		}
 		if ( classes.TryGetValue( "Inventory/CatPickup", out var catPickup ) && catPickup.Inventory is not null && classes.TryGetValue( catPickup.Inventory, out var item ) )
 		{
@@ -317,8 +331,7 @@ internal sealed partial class WeaponCatalog
 			const string graph = "animations/items/cat.ag";
 			context.Add( ResourceType.AnimationGraph, graph, new Base.LoopingClipGraph( model, "sit_on" ) );
 			var pickup = new CatPickupPrefab( item.Title, model, item.Icon, graph );
-			pickup.Tags.Add( "item" );
-			context.Add( ResourceType.PrefabFile, "entities/items/cat.prefab", pickup );
+			RegisterItem( context, "Inventory/CatPickup", "cat", pickup );
 		}
 
 		assets = new( this, files );
@@ -334,8 +347,7 @@ internal sealed partial class WeaponCatalog
 			var interval = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.NotifyTime ) ?? 0;
 			bool donut = string.Equals( marker, "Postal2Game/DonutMarker", StringComparison.OrdinalIgnoreCase );
 			var pickup = new PowerupPrefab( Inherited( itemClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( itemClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, money || donut, (money || donut) && Inherited( marker, e => e.RunToDesire ) == true, money ? Inherited( key, e => e.AmountToAdd ) : null, money ? Inherited( key, e => e.FetchAnimalClass ) : null, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
-			pickup.Tags.Add( "item" );
-			context.Add( ResourceType.PrefabFile, $"entities/items/{key}.prefab", pickup );
+			RegisterItem( context, key, key, pickup );
 		}
 
 		// Pickups identify distinct inventory weapons, including variants that inherit their display name.
@@ -374,8 +386,7 @@ internal sealed partial class WeaponCatalog
 				Inherited( tin.DesireMarker, e => e.ProjectileRadius ).Value * Units.InchesPerUnit, Inherited( tin.DesireMarker, e => e.NotifyTime ).Value,
 				(Inherited( lid, e => e.ProjectileSpeed ) ?? 0) * Units.InchesPerUnit, (Inherited( lid, e => e.TossZ ) ?? 0) * Units.InchesPerUnit,
 				classes[lid].YawSpinRate, assets.RegisterSpriteEffect( context, "FX/CatnipPuff", true ) );
-			pickup.Tags.Add( "item" );
-			context.Add( ResourceType.PrefabFile, "entities/items/catnip.prefab", pickup );
+			RegisterItem( context, "Inventory/CatnipPickup", "catnip", pickup );
 		}
 		const string torso = "Postal2Game/FireTorsoEmitter";
 		context.Add( ResourceType.PrefabFile, Npcs.BodyFirePrefab.AssetPath, new Npcs.BodyFirePrefab(
@@ -1067,6 +1078,14 @@ internal sealed partial class WeaponCatalog
 				npcWeapons[key] = key;
 			prefab.Tags.Add( "weapon" );
 			context.Add( ResourceType.PrefabFile, $"entities/weapons/{key}.prefab", prefab );
+		}
+
+		foreach ( var (key, entry) in classes )
+		{
+			if ( !entry.DefaultsLoaded || !DerivesFrom( key, "Postal2Game/P2AmmoPickup" ) ) continue;
+			if ( Inherited( key, e => e.Inventory ) is not { } ammo || !registeredAmmo.Contains( ammo ) ) continue;
+			if ( Inherited( key, e => e.Model ) is not { } mesh || Inherited( key, e => e.AmmoAmount ) is not { } rounds ) continue;
+			RegisterItem( context, key, key, new AmmoPickupPrefab( mesh, ammo, rounds, Inherited( key, e => e.MultiplayerAmmoAmount ) ?? 0 ) );
 		}
 
 		void RegisterSilencer( MountContext context, FirearmData data, string key, string id )

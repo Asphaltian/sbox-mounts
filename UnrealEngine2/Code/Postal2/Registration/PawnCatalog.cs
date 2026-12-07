@@ -177,8 +177,9 @@ internal sealed partial class PawnCatalog
 		}
 	}
 
-	internal void Register( MountContext context, BaseFileSystem files, GameMount mount, Weapons.WeaponCatalog weapons )
+	internal Dictionary<string, (string Path, float Scale)> Register( MountContext context, BaseFileSystem files, GameMount mount, Weapons.WeaponCatalog weapons )
 	{
+		var prefabs = new Dictionary<string, (string, float)>( StringComparer.OrdinalIgnoreCase );
 		var voices = new Dictionary<string, VoiceGroup[]>( StringComparer.OrdinalIgnoreCase );
 		var rigs = new Dictionary<string, Base.KarmaRig>( StringComparer.OrdinalIgnoreCase );
 		foreach ( var directory in new[] { "KarmaData", "Paradise Lost/KarmaData" } )
@@ -364,8 +365,12 @@ internal sealed partial class PawnCatalog
 			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
 				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, startingWeapons, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
 			prefab.Tags.Add( "npc" );
-			context.Add( ResourceType.PrefabFile, $"entities/npcs/{id}.prefab", prefab );
+			var path = $"entities/npcs/{id}.prefab";
+			context.Add( ResourceType.PrefabFile, path, prefab );
+			prefabs[key] = ($"mount://{mount.Ident}/{path}", data.Scale);
 		}
+
+		return prefabs;
 
 		string Family( string key )
 		{
