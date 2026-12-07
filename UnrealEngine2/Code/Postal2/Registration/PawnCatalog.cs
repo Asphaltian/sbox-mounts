@@ -44,13 +44,17 @@ internal sealed partial class PawnCatalog
 		public MountedPawn.FormationSettings Formation;
 		public string[] SpotSounds;
 		public bool CanCarryFirearms => BystanderResponse && Walk is not null && Idle == "s_base1";
-		public byte DrawType, CharacterType;
+		public byte DrawType, CharacterType, RequestedGender, OnlyGender;
+		public PopulationBalance Balance;
+		public MeshVariant[] Variants;
+		public bool ExtendedBoltons, NoChamelBoltons;
+		public char Race = 'W';
 		public bool ForbidRagdoll;
 		public string KarmaRig;
 		public string StaticModel, BoltModel;
 		public Vector3 PrePivot;
 		public Rotation? RelativeRotation;
-		public PawnPrefab.Attachment[] Boltons, CollisionBoltons;
+		public PawnSetup.Attachment[] Boltons, CollisionBoltons;
 		public string CollisionClass, CollisionModel;
 		public Accessory[] Accessories = [];
 		public float DamageScale = 1, SameImpactScale = 1;
@@ -177,9 +181,9 @@ internal sealed partial class PawnCatalog
 		}
 	}
 
-	internal Dictionary<string, (string Path, float Scale)> Register( MountContext context, BaseFileSystem files, GameMount mount, Weapons.WeaponCatalog weapons )
+	internal Dictionary<string, MapPawn> Register( MountContext context, BaseFileSystem files, GameMount mount, Weapons.WeaponCatalog weapons )
 	{
-		var prefabs = new Dictionary<string, (string, float)>( StringComparer.OrdinalIgnoreCase );
+		var prefabs = new Dictionary<string, MapPawn>( StringComparer.OrdinalIgnoreCase );
 		var voices = new Dictionary<string, VoiceGroup[]>( StringComparer.OrdinalIgnoreCase );
 		var rigs = new Dictionary<string, Base.KarmaRig>( StringComparer.OrdinalIgnoreCase );
 		foreach ( var directory in new[] { "KarmaData", "Paradise Lost/KarmaData" } )
@@ -190,7 +194,7 @@ internal sealed partial class PawnCatalog
 				foreach ( var rig in Base.KarmaRig.Read( stream, Units.GameplayMassPerKarmaMass ) ) rigs[rig.Name] = rig;
 			}
 		}
-		var appearances = new Chameleon( mount );
+		var appearances = mount.Appearances = new Chameleon( mount );
 		var resolved = new Dictionary<string, Defaults>( StringComparer.OrdinalIgnoreCase );
 		if ( entries.ContainsKey( "BasePeople/Dude" ) )
 		{
@@ -209,13 +213,15 @@ internal sealed partial class PawnCatalog
 		var bodyMarker = Resolve( "Postal2Game/DeadBodyMarker" );
 		mount.DeadBodyMarker = (bodyMarker.Radius, bodyMarker.NotifyTime);
 		mount.AccessorySpin = Resolve( "Postal2Game/BoltonPart" ).AccessorySpin;
+		if ( entries.ContainsKey( "GameTypes/ChameleonPlus" ) && Resolve( "GameTypes/ChameleonPlus" ) is { ExtendedBoltons: true, Variants: { } variants } )
+			mount.BodyVariants = variants;
+		mount.CrowdBalance = Resolve( "Postal2Game/Chameleon" ).Balance;
+		mount.TunerBalance = Resolve( "FPSGame/ChameleonTuner" ).Balance;
+		var graphs = new HashSet<string>( StringComparer.OrdinalIgnoreCase );
 		var witnessRange = Resolve( "Postal2Game/PawnShotMarker" ).Radius;
-		foreach ( var key in entries.Keys )
+		foreach ( var (key, person, appearanceSet, selection, first) in Variants() )
 		{
-			var family = Family( key );
-			if ( family is null ) continue;
-			bool person = family == "BasePeople/PersonPawn";
-			var data = Resolve( key );
+			var data = selection;
 			if ( data.Animal && data.ImpactDamage is { } impact )
 			{
 				var types = new List<string>();
@@ -237,8 +243,7 @@ internal sealed partial class PawnCatalog
 			}
 			if ( person && !staticHead && !data.IntegratedHead && (data.Head is null || data.HeadSkin is null) )
 			{
-				if ( appearances.Resolve( data ) is { } appearance ) data = appearance;
-				else if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) && Resolve( data.HeadClass ) is { Model: not null, Skins.Length: > 0 } head )
+				if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) && Resolve( data.HeadClass ) is { Model: not null, Skins.Length: > 0 } head )
 				{
 					data = data with { Head = head.Model };
 					headSkins = head.Skins;
@@ -251,10 +256,19 @@ internal sealed partial class PawnCatalog
 			{
 				1 => "Avg_Big_Skel", 2 => "Avg_Fat_Skel", 3 => "Avg_Fem_Skel", 4 => "Avg_Mini_Skel", _ => "Avg_Dude_Skel"
 			} : null);
-			if ( rigName is not null && !data.ForbidRagdoll && rigs.TryGetValue( rigName, out var rig ) ) mount.SetRagdoll( data.Model, rig );
+			if ( rigName is not null && !data.ForbidRagdoll && rigs.TryGetValue( rigName, out var rig ) )
+			{
+				mount.SetRagdoll( data.Model, rig );
+				if ( appearanceSet is not null && !data.NoChamelBoltons )
+					foreach ( var variant in mount.BodyVariants )
+						if ( variant.Original.Equals( data.Model, StringComparison.OrdinalIgnoreCase ) )
+							foreach ( var model in variant.Alternatives ) mount.SetRagdoll( model, rig );
+			}
 			var title = name.EndsWith( "Pawn" ) ? name[..^4] : name;
 			var id = person ? key : name;
-			var graph = $"animations/npcs/{id}.ag";
+			var graphId = first || appearanceSet?.Bodies[0].Model == data.Model ? id : $"{id}/{System.IO.Path.ChangeExtension( data.Model, null )}";
+			var graph = $"animations/npcs/{graphId}.ag";
+			var newGraph = graphs.Add( graph );
 			var farGun = person ? weapons.PreferredWeapon( data.Equipment, data.WeaponChangeDistance > 0 ? data.FarWeaponIndex : -1 ) : null;
 			string[] startingWeapons = farGun is null ? [] : [.. weapons.StartingWeapons( data.Equipment )];
 			if ( data.StartsWithPistol )
@@ -281,12 +295,12 @@ internal sealed partial class PawnCatalog
 			string death = null, alternateDeath = null;
 			if ( data.Death is not null )
 			{
-				death = $"animations/npcs/{id}_death.ag";
-				context.Add( ResourceType.AnimationGraph, death, new DeathGraph( data.Model, data.Death, data.CoreAnimation, data.DeathRate ) );
+				death = $"animations/npcs/{graphId}_death.ag";
+				if ( newGraph ) context.Add( ResourceType.AnimationGraph, death, new DeathGraph( data.Model, data.Death, data.CoreAnimation, data.DeathRate ) );
 				if ( data.AlternateDeath is { } alternate )
 				{
-					alternateDeath = $"animations/npcs/{id}_death_alt.ag";
-					context.Add( ResourceType.AnimationGraph, alternateDeath, new DeathGraph( data.Model, alternate, data.CoreAnimation, data.DeathRate ) );
+					alternateDeath = $"animations/npcs/{graphId}_death_alt.ag";
+					if ( newGraph ) context.Add( ResourceType.AnimationGraph, alternateDeath, new DeathGraph( data.Model, alternate, data.CoreAnimation, data.DeathRate ) );
 				}
 			}
 			if ( data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) )
@@ -299,6 +313,7 @@ internal sealed partial class PawnCatalog
 					headSkins = new string[Math.Max( head.HeadSkinIndex + 1, head.Skins?.Length ?? 0 )];
 					head.Skins?.CopyTo( headSkins, 0 );
 					headSkins[head.HeadSkinIndex] = data.HeadSkin;
+					data = data with { HeadSkinIndex = head.HeadSkinIndex };
 				}
 			}
 			if ( (person || data.CowBoss) && (!data.Immune || data.Complains) )
@@ -359,18 +374,56 @@ internal sealed partial class PawnCatalog
 			var run = humanEscape && data.Run == "s_run1a" ? (data.Feminine ? "sf_run2" : "s_run2") : data.Run;
 			string[] scaredRuns = humanEscape ? (data.Feminine ? ["sf_run1", "sf_run1a", "sf_run2"] : ["s_run1t1", "s_run1t2"])
 				: data.ScaredRunRate > 0 ? ["run_scared"] : null;
-			context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
+			if ( newGraph ) context.Add( ResourceType.AnimationGraph, graph, new LocomotionGraph( data.Model, walk, data.Speed * data.TrottingPct, data.TrotRate, data.Speed,
 				data.Idle, data.Walk, alternateWalk, data.Turn, run, data.Falling, data.WalkRate, data.RunRate, humanEscape ? data.RunRate : data.ScaredRunRate, scaredRuns, data.CoreAnimation, person && data.Idle == "s_base1" && !data.Immune, data.HitPoses, data.MouthBone is not null || data.ShakesOffFire ? data.PounceRate : 0, (person && farGun is not null) || data.CanCarryFirearms, data.ArmedRunRate, data.Trained, data.Fat ? "fat_fist" : data.CharacterType == 4 ? "mini_fist" : "fist", data.ExtraAnimation, data.LinkedAnimations, gestures, data.CanCall, data.Feline, data.BystanderResponse && !data.NoExtendedAnims, data.CanPlayPersonStuns, data.RunsScaredWhenHit, data.FastSwipe, data.UsesZombieController ) );
 			if ( data.JumpLandingEffect is not null ) data = data with { JumpLandingEffect = weapons.RegisterSpriteEffect( context, data.JumpLandingEffect ) };
-			var prefab = new PawnPrefab( title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
+			var setup = new PawnSetup( mount, title, key.Replace( '/', '.' ), data, graph, death, alternateDeath, headSkins ?? [data.HeadSkin],
 				new Transform( data.HeadOffset, headRotation, data.HeadScale * data.HeadDrawScale ), staticHead, closeGun, farGun, startingWeapons, witnessRange, weapons.VomitStream, weapons.UrineStream, weapons.BodyUrine );
-			prefab.Tags.Add( "npc" );
-			var path = $"entities/npcs/{id}.prefab";
-			context.Add( ResourceType.PrefabFile, path, prefab );
-			prefabs[key] = ($"mount://{mount.Ident}/{path}", data.Scale);
+			if ( appearanceSet is not null )
+			{
+				var head = new AppearancePart( data.HeadSkin, data.Head );
+				appearanceSet.Profiles[(data.Model.ToLowerInvariant(), head.Gender, head.Race)] = setup;
+			}
+			if ( first )
+			{
+				var prefab = new PawnPrefab( title, data.Model, data.Idle, setup );
+				prefab.Tags.Add( "npc" );
+				var path = $"entities/npcs/{id}.prefab";
+				context.Add( ResourceType.PrefabFile, path, prefab );
+				prefabs[key] = new( $"mount://{mount.Ident}/{path}", setup, data.Scale, data.Model, data.Head, appearanceSet, Resolve( key ) );
+			}
 		}
 
 		return prefabs;
+
+		IEnumerable<(string Key, bool Person, AppearanceSet Set, Defaults Data, bool First)> Variants()
+		{
+			foreach ( var key in entries.Keys )
+			{
+				var family = Family( key );
+				if ( family is null ) continue;
+				var person = family == "BasePeople/PersonPawn";
+				var data = Resolve( key );
+				var rigidHead = data.HeadClass is not null && entries.ContainsKey( data.HeadClass ) && Resolve( data.HeadClass ).DrawType == 8;
+				var set = person && !rigidHead && (data.Head is null || data.HeadSkin is null) ? appearances.Choices( data ) : null;
+				if ( set is null )
+				{
+					yield return (key, person, null, data, true);
+					continue;
+				}
+
+				// Skins sharing a mesh and dialogue group use the same pawn configuration.
+				var profiles = new HashSet<(string, char, char)>();
+				foreach ( var body in set.Bodies )
+				foreach ( var head in set.Heads )
+				{
+					if ( !set.FixedHead && !body.MatchesHead( head ) ) continue;
+					if ( !profiles.Add( (body.Model, head.Gender, head.Race) ) ) continue;
+					yield return (key, person, set, data with { Model = body.Model, Skins = [body.Skin], Head = head.Model,
+						HeadSkin = head.Skin, CharacterType = body.CharacterType( data.CharacterType ), Fat = body.Size == 'F' || data.Fat }, profiles.Count == 1);
+				}
+			}
+		}
 
 		string Family( string key )
 		{
@@ -593,6 +646,31 @@ internal sealed partial class PawnCatalog
 					case "bAuthorityFigure": data.Authority = tag.BoolValue; break;
 					case "bFriendWithAuthority": data.FriendOfAuthority = tag.BoolValue; break;
 					case "CoreMeshAnim": data.CoreAnimation = ReadObject(); break;
+					case "bUseExtendedBoltons": data.ExtendedBoltons = tag.BoolValue; break;
+					case "bNoChamelBoltons": data.NoChamelBoltons = tag.BoolValue; break;
+					case "VariantMesh" when key == "GameTypes/ChameleonPlus":
+						data.Variants = reader.ReadArray( 1, () =>
+						{
+							string model = null;
+							string[] alternatives = [];
+							float chance = 0;
+							while ( reader.ReadTag( out var field ) )
+							{
+								switch ( field.Name )
+								{
+									case "OldMesh": model = ReadModel(); break;
+									case "NewMesh": alternatives = reader.ReadArray( 1, ReadModel ); break;
+									case "SwapRate": chance = reader.ReadSingle(); break;
+								}
+								stream.Position = field.End;
+							}
+							return new MeshVariant( model, alternatives, chance );
+						} );
+						// Tagged structs end with a None name. The serialized array size can exclude its final bytes.
+						continue;
+					case "DesiredBalance" when key == "Postal2Game/Chameleon": case "Balance" when key == "FPSGame/ChameleonTuner": data.Balance.Read( reader, tag ); break;
+					case "ChameleonGender": data.RequestedGender = reader.ReadByte(); break;
+					case "ChameleonOnlyHasGender": data.OnlyGender = reader.ReadByte(); break;
 					case "ChameleonSkins": data.BodyChoices = reader.ReadArray( 1, reader.ReadObjectName ); break;
 					case "ChamelHeadSkins": data.HeadChoices = reader.ReadArray( 1, reader.ReadObjectName ); break;
 					case "ChameleonMeshPkgs": data.BodyPackages = reader.ReadArray( 1, reader.ReadObjectName ); break;
@@ -650,6 +728,11 @@ internal sealed partial class PawnCatalog
 					case "ControllerClass": data.Controller = ReadObject(); break;
 					case "DialogClass": data.Dialog = ReadObject(); break;
 					case "bIsGay": data.Gay = tag.BoolValue; break;
+					case "bIsBlack" when tag.BoolValue: data.Race = 'B'; break;
+					case "bIsMexican" when tag.BoolValue: data.Race = 'M'; break;
+					case "bIsAsian" when tag.BoolValue: data.Race = 'A'; break;
+					case "bIsHindu" when tag.BoolValue: data.Race = 'H'; break;
+					case "bIsFanatic" when tag.BoolValue: data.Race = 'F'; break;
 					case "bIsFemale": data.Female = tag.BoolValue; break;
 					case "CowMilkMax": data.CowMilk = reader.ReadSingle(); break;
 					case "bDiesAfterMilked": data.DiesAfterMilked = tag.BoolValue; break;
@@ -739,7 +822,7 @@ internal sealed partial class PawnCatalog
 							}
 							stream.Position = field.End;
 						}
-						return new PawnPrefab.Attachment( bone, transform, damage );
+						return new PawnSetup.Attachment( bone, transform, damage );
 					} );
 					if ( tag.Name == "CollisionBoltons" ) data.CollisionBoltons = boltons;
 					else data.Boltons = boltons;

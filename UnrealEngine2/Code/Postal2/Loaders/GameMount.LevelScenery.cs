@@ -21,10 +21,11 @@ public sealed partial class GameMount
 			if ( tag.Name == "bDestroyOnDayNeeded" ) destroyWhenNeeded = tag.BoolValue;
 		} );
 
-		// Standalone scenes use the ordinary opening-day layout.
-		bool needed = !group.Contains( "Seasonal", StringComparison.OrdinalIgnoreCase )
-			&& (group.Contains( "DAY_A", StringComparison.OrdinalIgnoreCase )
-				|| (!group.Contains( "DAY_", StringComparison.OrdinalIgnoreCase ) && !group.Contains( "DEMO", StringComparison.OrdinalIgnoreCase )));
-		return needed != destroyWhenNeeded ? placed : null;
+		return OpeningDayGroup( group ) != destroyWhenNeeded ? placed : null;
 	}
+
+	// Standalone scenes use the ordinary opening-day layout.
+	static bool OpeningDayGroup( string group ) => !group.Contains( "Seasonal", StringComparison.OrdinalIgnoreCase )
+		&& (group.Contains( "DAY_A", StringComparison.OrdinalIgnoreCase )
+			|| (!group.Contains( "DAY_", StringComparison.OrdinalIgnoreCase ) && !group.Contains( "DEMO", StringComparison.OrdinalIgnoreCase )));
 }

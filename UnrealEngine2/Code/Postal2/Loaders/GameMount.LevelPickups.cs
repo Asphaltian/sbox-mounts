@@ -7,10 +7,13 @@ namespace UnrealEngine2.Postal2;
 
 public sealed partial class GameMount
 {
-	Dictionary<string, (string Path, float Scale)> mapPickups, mapPawns;
+	Dictionary<string, (string Path, float Scale)> mapPickups;
+	Dictionary<string, Npcs.MapPawn> mapPawns;
+	internal Npcs.PopulationBalance CrowdBalance, TunerBalance;
 
 	private protected override void AddLevelGameplay( Stream stream, UnrealPackage package, UnrealLevel level, string owner )
 	{
+		var population = new Npcs.MapPopulation( ReadBalance( stream, package, level ) );
 		var classPaths = new Dictionary<int, string>();
 		foreach ( int id in level.Actors )
 		{
@@ -29,7 +32,7 @@ public sealed partial class GameMount
 				classPaths.Add( actor.Class, key = package.ObjectPath( actor.Class, owner ) );
 			if ( mapPawns.TryGetValue( key, out var pawn ) )
 			{
-				AddPawn( stream, package, actor, pawn );
+				AddPawn( stream, package, actor, owner, pawn, population );
 				continue;
 			}
 			if ( !mapPickups.TryGetValue( key, out var pickup ) ) continue;
