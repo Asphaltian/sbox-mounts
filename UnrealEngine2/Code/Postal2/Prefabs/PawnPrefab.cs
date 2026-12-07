@@ -513,6 +513,8 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.ZombieNeck = visual.GetBoneObject( "MALE01 neck" );
 				npc.HeadRadius = data.HeadRadius;
 				npc.HeadMass = data.HeadMass;
+				npc.HeadNoticeRadius = Host.DeadHeadMarker.Range;
+				npc.HeadNoticeInterval = Host.DeadHeadMarker.Interval;
 				npc.HeadDissolve = data.HeadDissolve with { Effect = data.HeadDissolve.Effect is { } effectPath ? $"mount://{Host.Ident}/{effectPath}" : null };
 				npc.HeadLaunchSpeed = data.HeadMomentum * Units.InchesPerUnit / data.HeadMass;
 			}

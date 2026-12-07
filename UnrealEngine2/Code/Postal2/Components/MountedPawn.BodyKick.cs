@@ -1,4 +1,5 @@
 using Sandbox;
+using System.Linq;
 using Sandbox.Animation;
 using Sandbox.Npcs.Schedules;
 using Sandbox.Npcs.Tasks;
@@ -47,10 +48,9 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 			}
 			Body = pawn.kickBody;
 			pawn.kickBody = null;
-			var center = Body.GetBounds().Center;
 			const float stopDistance = 70 * Units.InchesPerUnit;
-			AddTask( new MoveToTask( center, stopDistance ) { Speed = pawn.Movement.WalkSpeed } );
-			AddTask( new LookAtTask( center ) );
+			AddTask( new ApproachMovingTargetTask( Body, stopDistance ) { Speed = pawn.Movement.WalkSpeed } );
+			AddTask( new LookAtTask( Body ) );
 			AddTask( new KickTask( pawn.BodyKickDuration ) );
 			AddTask( new ConsiderBodyKickTask( Body, pawn.Curiosity ) );
 		}
@@ -84,22 +84,18 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 			Strike( notify.Name == "NotifySmash" );
 		if ( notify.Name == "Notify_BackKick" && ActiveSchedule is BackKickSchedule ) StrikeBehind();
 		if ( notify.Name != "Notify_DoKickingDamage" ) return;
+		var forward = WorldRotation.Forward.WithZ( 0 );
 		if ( ActiveSchedule is InvestigatePickupSchedule { Pickup: null } && rejectedPickup.IsValid() && rejectedPickup.CanBeKicked && !rejectedPickup.Inventory.IsValid() )
 		{
 			var food = rejectedPickup.GameObject;
-			const float radius = 100 * Units.InchesPerUnit;
-			var forward = WorldRotation.Forward.WithZ( 0 );
-			var contact = WorldPosition + forward * (0.8f * radius);
-			if ( food.GetBounds().ClosestPoint( contact ).DistanceSquared( contact ) <= radius * radius
-				&& HasLineOfSight( food ) && food.GetComponent<Rigidbody>() is { } body )
+			if ( InKickingRange( food ) && food.GetComponent<Rigidbody>() is { } body )
 				body.Velocity = forward.WithZ( 0.8f ) * (50000 * Units.InchesPerUnit / body.MassOverride );
 			return;
 		}
 		if ( ActiveSchedule is not KickBodySchedule kick || !kick.Body.IsValid() ) return;
 		var center = kick.Body.GetBounds().Center;
-		const float reach = 100 * Units.InchesPerUnit;
-		if ( WorldPosition.DistanceSquared( center ) > reach * reach || !HasLineOfSight( kick.Body ) ) return;
-		var momentum = WorldRotation.Forward.WithZ( 0.8f ) * (50000 * Units.InchesPerUnit);
+		if ( !InKickingRange( kick.Body ) ) return;
+		var momentum = forward.WithZ( 0.8f ) * (50000 * Units.InchesPerUnit);
 		if ( kick.Body.GetComponent<ZombieHead>() is { } head )
 		{
 			var damage = new DamageInfo( 8, GameObject, GameObject ) { Position = center };
@@ -122,6 +118,14 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 			if ( part.Bone != pelvis.Index || !part.Component.IsValid() ) continue;
 			part.Component.ApplyImpulseAt( center + Vector3.Random.Normal * (10 * Units.InchesPerUnit), impulse );
 			break;
+		}
+
+		bool InKickingRange( GameObject target )
+		{
+			const float radius = 100 * Units.InchesPerUnit;
+			var contact = WorldPosition + forward * (0.8f * radius);
+			return Scene.FindInPhysics( new Sphere( contact, radius ) ).Any( obj => obj == target || target.IsDescendant( obj ) )
+				&& HasLineOfSight( target );
 		}
 	}
 }

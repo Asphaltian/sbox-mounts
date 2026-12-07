@@ -203,6 +203,8 @@ internal sealed partial class PawnCatalog
 		if ( entries.ContainsKey( "MoreGame/AuthorityOrderMarker" ) ) mount.PoliceOrderRange = Resolve( "MoreGame/AuthorityOrderMarker" ).Radius;
 		if ( entries.ContainsKey( "MoreGame/AnimalAttackMarker" ) ) mount.AnimalAttackRange = Resolve( "MoreGame/AnimalAttackMarker" ).Radius;
 		if ( entries.ContainsKey( "AWPawns/AWElephantShake" ) ) mount.StampedeShakeInterval = Resolve( "AWPawns/AWElephantShake" ).ShakeInterval;
+		var headMarker = Resolve( "Postal2Game/DeadHeadMarker" );
+		mount.DeadHeadMarker = (headMarker.Radius, headMarker.NotifyTime);
 		var bodyMarker = Resolve( "Postal2Game/DeadBodyMarker" );
 		mount.DeadBodyMarker = (bodyMarker.Radius, bodyMarker.NotifyTime);
 		mount.AccessorySpin = Resolve( "Postal2Game/BoltonPart" ).AccessorySpin;

@@ -9,6 +9,8 @@ public sealed partial class MountedPawn
 	[Property] public GameObject ZombieNeck { get; set; }
 	[Property] public float HeadRadius { get; set; }
 	[Property] public ZombieHead.DissolveSettings HeadDissolve { get; set; }
+	[Property] public float HeadNoticeRadius { get; set; }
+	[Property] public float HeadNoticeInterval { get; set; }
 	[Property] public float HeadMass { get; set; }
 	[Property] public float HeadLaunchSpeed { get; set; }
 	[Sync( SyncFlags.FromHost ), Change( nameof( UpdateZombieFace ) )] bool HeadSevered { get; set; }
@@ -33,6 +35,7 @@ public sealed partial class MountedPawn
 		body.MassOverride = HeadMass;
 		var detached = head.AddComponent<ZombieHead>();
 		detached.Zombie = this;
+		detached.Notice = (HeadNoticeRadius, HeadNoticeInterval);
 		detached.Visual = visual;
 		detached.Dissolve = HeadDissolve;
 		head.Enabled = true;
@@ -46,6 +49,7 @@ public sealed partial class MountedPawn
 public sealed class ZombieHead : Component, Component.IDamageable
 {
 	internal MountedPawn Zombie { get; set; }
+	internal (float Range, float Interval) Notice { get; set; }
 	[RequireComponent] public DeadBodyMarker BodyMarker { get; set; }
 	public record struct DissolveSettings( float Delay, float Duration, float Rate, float MinScale, string Effect, string Sound );
 	[Property] public DissolveSettings Dissolve { get; set; }
@@ -77,10 +81,15 @@ public sealed class ZombieHead : Component, Component.IDamageable
 			if ( !Networking.IsHost || Dissolve.Duration <= 0 || GameObject.Parent != Scene ) return;
 			if ( undisturbed is null )
 			{
-				if ( HasLanded() ) undisturbed = Dissolve.Delay;
+				if ( HasLanded() )
+				{
+					undisturbed = Dissolve.Delay;
+					(BodyMarker.Range, BodyMarker.Interval) = Notice;
+				}
 				return;
 			}
 			if ( undisturbed > 0 ) return;
+			BodyMarker.Interval = 0;
 			expires = Dissolve.Duration;
 			Dissolving = true;
 		}
@@ -113,6 +122,7 @@ public sealed class ZombieHead : Component, Component.IDamageable
 
 	internal void SetCarried( bool carried )
 	{
+		BodyMarker.Interval = 0;
 		GetComponent<Rigidbody>( true ).Enabled = !carried;
 		GetComponent<SphereCollider>( true ).Enabled = !carried;
 		undisturbed = null;

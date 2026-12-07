@@ -82,7 +82,8 @@ public sealed partial class MountedPawn
 	{
 		if ( body == lastBody || Health <= 0 || WitnessSafeDistance <= 0 || (!Police && SafeDistance <= 0)
 			|| ActiveSchedule is not WanderSchedule || observation is not null || danger.IsValid() || opponent.IsValid() ) return;
-		if ( Vector3.Dot( WorldRotation.Forward, (center - EyePosition).Normal ) < 0.1f || !HasLineOfSight( body ) ) return;
+		float viewCone = body.GetComponent<ZombieHead>().IsValid() ? 0.3f : 0.1f;
+		if ( Vector3.Dot( WorldRotation.Forward, (center - EyePosition).Normal ) < viewCone || !HasLineOfSight( body ) ) return;
 		var investigate = GetSchedule<InspectBodySchedule>();
 		investigate.Body = body;
 		lastBody = body;

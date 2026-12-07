@@ -12,6 +12,7 @@ public sealed class GameMount : Base.GameMount
 	public override string Title => "POSTAL 2";
 	public override long? SteamAppId => 223470;
 	protected override float UnitsToInches => Units.InchesPerUnit;
+	internal (float Range, int Interval) DeadHeadMarker { get; set; }
 	internal (float Range, int Interval) DeadBodyMarker { get; set; }
 	internal float StampedeShakeInterval { get; set; }
 	internal float AnimalAttackRange { get; set; }
