@@ -51,7 +51,7 @@ public sealed partial class MountedPawn
 		foreach ( var obj in victim.Scene.FindInPhysics( new Sphere( position, range ) ) )
 		{
 			if ( obj == victim || obj == shooter || obj.GetComponent<MountedPawn>() is not { NoticesCatImpacts: true, Health: > 0 } witness
-				|| witness.ActiveSchedule is not (WanderSchedule or WatchNoiseSchedule) || witness.opponent.IsValid() || !witness.CanWitness( victim ) ) continue;
+				|| witness.ActiveSchedule is not (WanderSchedule or WatchNoiseSchedule or EscapeSchedule) || witness.opponent.IsValid() || !witness.CanWitness( victim ) ) continue;
 			witness.ReactToSpectacle( shooter.WorldPosition, shooter );
 		}
 	}
