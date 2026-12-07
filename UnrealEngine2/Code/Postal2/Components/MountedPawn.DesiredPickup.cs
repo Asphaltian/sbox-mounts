@@ -157,7 +157,7 @@ public sealed partial class MountedPawn
 			if ( Status != TaskResult.Success || !money.IsValid() || money.Inventory?.GameObject != Npc.GameObject ) return;
 			money.Inventory.Drop( money );
 			if ( money.Inventory.IsValid() ) return;
-			var radius = Npc.GetComponent<NavMeshAgent>().Radius;
+			var radius = Npc.GetComponent<NavMeshAgent>( true ).Radius;
 			var facing = Rotation.FromYaw( Game.Random.Float( 360 ) );
 			money.WorldTransform = new( Npc.GetComponent<Collider>().GetWorldBounds().Center + radius * (Vector3.Up + 0.3f * facing.Forward), facing, money.WorldScale );
 			if ( money.GetComponent<Rigidbody>() is { } body )

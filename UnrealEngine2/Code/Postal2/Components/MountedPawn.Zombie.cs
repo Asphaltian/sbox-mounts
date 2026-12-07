@@ -200,7 +200,7 @@ public sealed partial class MountedPawn
 	void Strike( bool smash )
 	{
 		var forward = WorldRotation.Forward.WithZ( 0 );
-		var origin = CollisionCenter + forward * (0.8f * GetComponent<NavMeshAgent>().Radius);
+		var origin = CollisionCenter + forward * (0.8f * GetComponent<NavMeshAgent>( true ).Radius);
 		var impulse = -forward * ((smash ? 110 : 100) * Units.InchesPerUnit);
 		foreach ( var obj in Scene.FindInPhysics( new Sphere( origin, (smash ? 140 : 130) * Units.InchesPerUnit ) ) )
 		{

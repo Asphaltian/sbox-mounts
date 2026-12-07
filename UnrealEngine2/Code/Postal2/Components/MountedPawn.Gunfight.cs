@@ -80,7 +80,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 			var active = items.ActiveItem;
 			var velocity = GetVelocity( GameObject );
 			var center = CollisionCenter;
-			var radius = GetComponent<NavMeshAgent>().Radius;
+			var radius = GetComponent<NavMeshAgent>( true ).Radius;
 			foreach ( var item in items.Items )
 			{
 				if ( item is not (BaseCombatWeapon or PowerupPickup) ) continue;
@@ -117,7 +117,7 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 		items.Drop( weapon );
 		if ( !weapon.IsValid() || weapon.Inventory.IsValid() ) return;
 
-		var agent = GetComponent<NavMeshAgent>();
+		var agent = GetComponent<NavMeshAgent>( true );
 		weapon.WorldRotation = WorldRotation;
 		weapon.WorldPosition = WorldPosition + Vector3.Up * (agent.Height * 0.5f + agent.Radius) + WorldRotation.Forward * (0.3f * agent.Radius);
 		if ( weapon.GetComponent<Rigidbody>() is { } body )

@@ -157,7 +157,7 @@ public sealed partial class MountedPawn
 				var bone = fetch.mouth;
 				var partner = fetch.partner;
 				var dog = (MountedPawn)Npc;
-				var agent = dog.GetComponent<NavMeshAgent>();
+				var agent = dog.GetComponent<NavMeshAgent>( true );
 				var center = dog.WorldPosition + Vector3.Up * (agent.Height * 0.5f);
 				float reach = agent.Radius + PickupRadius;
 				if ( !CanGrab( item )
@@ -210,7 +210,7 @@ public sealed partial class MountedPawn
 
 	Vector3? DogWalkPoint( Vector3 goal, float range )
 	{
-		var agent = GetComponent<NavMeshAgent>();
+		var agent = GetComponent<NavMeshAgent>( true );
 		var height = Vector3.Up * (agent.Height * 0.5f);
 		var start = WorldPosition + height;
 		Vector3 Check( Vector3 from, Vector3 to, out Vector3 normal )
@@ -379,7 +379,7 @@ public sealed partial class MountedPawn
 	}
 
 	internal float ContactHeight => (CrawlPose >= (int)CrawlStage.Prone ? CrawlHull.Scale.z
-		: Crouching ? CrouchHeight : GetComponent<NavMeshAgent>().Height) * WorldScale.z;
+		: Crouching ? CrouchHeight : GetComponent<NavMeshAgent>( true ).Height) * WorldScale.z;
 
 	internal void DogBumped( GameObject other, float height )
 	{
@@ -549,7 +549,7 @@ public sealed partial class MountedPawn
 		bool chasing;
 		protected override void OnStart()
 		{
-			radius = Npc.GetComponent<NavMeshAgent>().Radius;
+			radius = Npc.GetComponent<NavMeshAgent>( true ).Radius;
 			pounceRange = Game.Random.Float( 200, 600 ) * Units.InchesPerUnit;
 		}
 		protected override TaskResult OnUpdate()

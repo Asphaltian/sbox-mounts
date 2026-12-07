@@ -192,7 +192,7 @@ public sealed partial class MountedPawn
 	void StrikeBehind()
 	{
 		var back = -WorldRotation.Forward.WithZ( 0 );
-		var origin = CollisionCenter + back * (0.8f * GetComponent<NavMeshAgent>().Radius);
+		var origin = CollisionCenter + back * (0.8f * GetComponent<NavMeshAgent>( true ).Radius);
 		var impulse = back.WithZ( 0.5f ) * (1000 * Units.InchesPerUnit);
 		foreach ( var obj in Scene.FindInPhysics( new Sphere( origin, 180 * Units.InchesPerUnit ) ) )
 		{

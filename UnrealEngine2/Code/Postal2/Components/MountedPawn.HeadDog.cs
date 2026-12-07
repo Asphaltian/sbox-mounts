@@ -27,7 +27,7 @@ public sealed partial class MountedPawn
 			protected override void OnStart()
 			{
 				if ( !head.IsValid() || head.Dissolving || head.GameObject.Parent != head.Scene || !dog.Mouth.IsValid() ) return;
-				if ( head.GameObject.GetBounds().ClosestPoint( dog.Mouth.WorldPosition ).Distance( dog.Mouth.WorldPosition ) > Reach + dog.GetComponent<NavMeshAgent>().Radius ) return;
+				if ( head.GameObject.GetBounds().ClosestPoint( dog.Mouth.WorldPosition ).Distance( dog.Mouth.WorldPosition ) > Reach + dog.GetComponent<NavMeshAgent>( true ).Radius ) return;
 
 				var scale = head.WorldScale;
 				head.SetCarried( true );

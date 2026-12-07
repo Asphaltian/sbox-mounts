@@ -231,7 +231,7 @@ public sealed partial class MountedPawn
 				return;
 			}
 			waitingPosition = partner.WorldPosition;
-			radius = partner.GetComponent<NavMeshAgent>().Radius;
+			radius = partner.GetComponent<NavMeshAgent>( true ).Radius;
 			AddTask( new MoveToTask( waitingPosition - partner.WorldRotation.Forward * (2 * radius), radius ) { Speed = cat.Movement.WalkSpeed } );
 			AddTask( new LookAtTask( partner.GameObject ) );
 			AddTask( new SniffTask( cat ) );
