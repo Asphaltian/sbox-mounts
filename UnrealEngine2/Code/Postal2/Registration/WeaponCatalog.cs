@@ -65,7 +65,8 @@ internal sealed partial class WeaponCatalog
 		public int? BloodSlot, WorldBloodSlot, HandBloodSlot;
 		public string[] CatSkins;
 		public string CatSilencerClass, CatRocketClass, CatGrenadeClass, ThrownSound;
-		public float? GroundSpeed, AccelRate;
+		public float? GroundSpeed, AccelRate, Bob, BobDamping, ShakeRotTime, ShakeOffsetTime;
+		public Vector3? ShakeRotMag, ShakeRotRate, ShakeOffsetMag, ShakeOffsetRate;
 		public int? MaxBounces;
 		public string[] BloodSprites;
 		public float SplatSizeStart, SplatSizeRange;
@@ -460,8 +461,13 @@ internal sealed partial class WeaponCatalog
 			catIntro, catFlight, catBounce, catTrail, catExplosion, catSplat );
 
 		var reticle = ReadReticle( files );
+		float bob = (Inherited( "Postal2Game/P2Pawn", e => e.Bob ) ?? 0).Clamp( -0.01f, 0.01f );
+		float groundSpeed = (Inherited( "Postal2Game/P2Pawn", e => e.GroundSpeed ) ?? 0) * Units.InchesPerUnit;
 		foreach ( string key in weapons )
 		{
+			var motion = new Weapon.ViewMotion( bob, groundSpeed, Inherited( key, e => e.BobDamping ) ?? 0,
+				new( Inherited( key, e => e.ShakeRotMag ) ?? default, Inherited( key, e => e.ShakeRotRate ) ?? default, Inherited( key, e => e.ShakeRotTime ) ?? 0 ),
+				new( Inherited( key, e => e.ShakeOffsetMag ) ?? default, Inherited( key, e => e.ShakeOffsetRate ) ?? default, Inherited( key, e => e.ShakeOffsetTime ) ?? 0 ) );
 			var crosshair = Inherited( key, e => e.NoHudReticle ) == true ? default : reticle with { HideOnReload = Inherited( key, e => e.NoHudReticleReload ) == true };
 			if ( firearms.TryGetValue( key, out var firearm ) )
 			{
@@ -469,6 +475,7 @@ internal sealed partial class WeaponCatalog
 				var data = firearm.Data;
 				data.CanBlockMelee = CanBlockMelee( key );
 				data.Threat = WeaponThreat( key );
+				data.Motion = motion;
 				data.Crosshair = crosshair;
 				data.BumpStartsFight = Inherited( key, e => e.BumpStartsFight ) ?? false;
 				data.UsesDualFireClip = key == "Inventory/ShotGunWeapon";
@@ -1062,6 +1069,7 @@ internal sealed partial class WeaponCatalog
 			var pickupClass = Inherited( key, e => e.Pickup );
 			var prefab = new InventoryPrefab( title, model, Inherited( visuals, e => e.Skins ), view, ViewOffset( key ), world )
 			{
+				Motion = motion,
 				Crosshair = crosshair,
 				Icon = WeaponIcon( key, Inherited( key, e => e.Ammo ) ),
 				EquipSounds = kick ? default : EquipSounds( key ),

@@ -33,7 +33,7 @@ internal sealed partial class WeaponCatalog
 			if ( pair.Key is "PLGame/PLHud" or "Inventory/MrDKNadeExplosion" or "PLInventory/FGrenadeExplosion" or "FX/GrenadeExplosion" or "BaseFX/Explosion" or "Postal2Game/P2Explosion" ) return true;
 			if ( pair.Key is "AWInventory/ProjectileAlert" or "AWInventory/MacheteProjectile" or "Inventory/GrenadeProjectile" or "AWInventory/AWGrenadeProjectile" or "AWInventory/AWGrenadeAltProjectile" or "Inventory/GrenadeAltProjectile" or "Inventory/MrDKNadeProjectile" or "Inventory/MrDKNadeAltProjectile" or "PLInventory/FGrenadeProjectile" or "PLInventory/FGrenadeAltProjectile" ) return true;
 			if ( pair.Key is "Inventory/CowHeadProjectile" or "Inventory/ScissorsProjectile" or "Inventory/ScissorsAltProjectile" or "Engine/Projectile" or "Engine/InventoryAttachment" or "Engine/KActor" or "Postal2Game/P2Pawn" or "Engine/Actor" ) return true;
-			if ( pair.Key is "Engine/Weapon" or "Postal2Game/P2Weapon" or "AWInventory/ScytheProjectile" or "AWInventory/SledgeProjectile" or "Inventory/RifleProjectile" or "PLInventory/BeanBagGunProjectile" or "Inventory/LauncherProjectile" or "Postal2Game/P2Projectile" ) return true;
+			if ( pair.Key is "Engine/Pawn" or "Engine/Inventory" or "Engine/Weapon" or "Postal2Game/P2Weapon" or "AWInventory/ScytheProjectile" or "AWInventory/SledgeProjectile" or "Inventory/RifleProjectile" or "PLInventory/BeanBagGunProjectile" or "Inventory/LauncherProjectile" or "Postal2Game/P2Projectile" ) return true;
 			var entry = pair.Value;
 			do
 			{
@@ -58,6 +58,14 @@ internal sealed partial class WeaponCatalog
 		{
 			switch ( tag.Name )
 			{
+				case "Bob" when tag.Type == 4: entry.Bob = reader.ReadSingle(); break;
+				case "BobDamping" when tag.Type == 4: entry.BobDamping = reader.ReadSingle(); break;
+				case "ShakeRotMag" when tag.Type == 10: entry.ShakeRotMag = reader.ReadVector(); break;
+				case "ShakeRotRate" when tag.Type == 10: entry.ShakeRotRate = reader.ReadVector(); break;
+				case "ShakeRotTime" when tag.Type == 4: entry.ShakeRotTime = reader.ReadSingle(); break;
+				case "ShakeOffsetMag" when tag.Type == 10: entry.ShakeOffsetMag = reader.ReadVector(); break;
+				case "ShakeOffsetRate" when tag.Type == 10: entry.ShakeOffsetRate = reader.ReadVector(); break;
+				case "ShakeOffsetTime" when tag.Type == 4: entry.ShakeOffsetTime = reader.ReadSingle(); break;
 				case "ItemName": entry.Title = reader.ReadName(); break;
 				case "RotationRate" when tag.Type == 10 && tag.End - stream.Position == 12:
 					reader.ReadInt32();

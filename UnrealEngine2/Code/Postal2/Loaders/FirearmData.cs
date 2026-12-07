@@ -33,6 +33,7 @@ internal sealed class FirearmData
 	public Color ExecutionBarColor;
 	public int MaximumExecutionLevel, ExecutionKillGain, ExecutionCost;
 	public float ExecutionAimTime, ExecutionDamageMultiplier;
+	public Weapon.ViewMotion Motion;
 	public WeaponCatalog.Reticle Crosshair;
 	public string ExecutionReticle;
 	public int ShotCount = 1, ShotAmmoUse = 1;

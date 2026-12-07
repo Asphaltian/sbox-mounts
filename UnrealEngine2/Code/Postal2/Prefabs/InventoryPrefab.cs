@@ -16,6 +16,7 @@ internal abstract record WeaponSetup
 
 internal sealed class InventoryPrefab( string title, string mesh, string[] skins, string viewPath, Vector3 offset, string worldPath ) : ResourceLoader<GameMount>
 {
+	public Weapon.ViewMotion Motion { get; init; }
 	public WeaponCatalog.Reticle Crosshair { get; init; }
 	public EquipSounds EquipSounds { get; init; }
 	public string Icon { get; init; }
@@ -45,6 +46,7 @@ internal sealed class InventoryPrefab( string title, string mesh, string[] skins
 			if ( weapon is CatWeapon catWeapon ) Silencer?.Apply( catWeapon, Host.Ident );
 			if ( weapon is BystanderRequest request ) request.PlayerViewCone = Host.PlayerViewCone;
 			if ( weapon is Firearm firearm ) firearm.GunshotRange = Host.GunshotRange;
+			weapon.Motion = Motion;
 			Crosshair.Apply( weapon, Host.Ident );
 			weapon.Threat = Threat;
 			weapon.CanBlockMelee = CanBlockMelee;

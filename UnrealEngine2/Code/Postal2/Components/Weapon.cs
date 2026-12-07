@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace UnrealEngine2.Postal2.Weapons;
 
-public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
+public abstract partial class Weapon : BaseCombatWeapon, Component.ICollisionListener
 {
 	[Property] public Texture CrosshairTexture { get; set; }
 	[Property] public Color CrosshairTint { get; set; }
@@ -159,7 +159,10 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 		float stretch = tangent / System.MathF.Tan( (fov * 0.5f).DegreeToRadian() );
 		var scale = new Vector3( 1, stretch, stretch );
 		ViewModel.WorldScale = scale;
-		ViewModel.WorldPosition += view.Rotation * (ViewOffset * (90f / fov) * scale);
+		ViewModel.WorldRotation = view.Rotation * cameraKick.Inverse;
+		ViewModel.WorldPosition += ViewModel.WorldRotation * (ViewOffset * (90f / fov) * scale);
+		// The camera already carries the full walking bob.
+		if ( Motion is not null ) ViewModel.WorldPosition += walkBob.WithZ( walkBob.z * 0.55f ) * (Motion.Damping - 1);
 	}
 
 	protected BaseWeaponModel LeftView { get; private set; }
@@ -223,6 +226,7 @@ public abstract class Weapon : BaseCombatWeapon, Component.ICollisionListener
 
 	protected override void OnHolstered()
 	{
+		ResetViewMotion();
 		PlayHolderSound( HolsterSoundPath );
 		base.OnHolstered();
 	}

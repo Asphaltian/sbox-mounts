@@ -95,6 +95,7 @@ internal sealed class FirearmPrefab( string id, FirearmData data, string hold, i
 			weapon.FireOffset = data.FireOffset.WithY( -data.FireOffset.y ) * Units.InchesPerUnit;
 			weapon.ViewOffset = data.ViewOffset;
 			weapon.GunshotRange = Host.GunshotRange;
+			weapon.Motion = data.Motion;
 			data.Crosshair.Apply( weapon, Host.Ident );
 			weapon.Threat = data.Threat;
 			weapon.CanBlockMelee = data.CanBlockMelee;
