@@ -80,7 +80,12 @@ public sealed partial class MountedPawn
 		fetchTarget = item;
 		fetchPartner = thrower;
 		if ( !Hero.IsValid() && (!prospectiveHero.IsValid() || thrower.GetComponent<PlayerController>().IsValid()) ) prospectiveHero = thrower;
-		Vocalize( Barks, interrupt: true );
+		Bark();
+	}
+
+	void Bark()
+	{
+		if ( Barks is { Length: > 0 } ) PlayVoice( Game.Random.FromArray( Barks ), false, interrupt: true, pitch: Game.Random.Float( 0.9f, 1.3f ) );
 	}
 
 	sealed class FetchSchedule : BaseSchedule
@@ -180,7 +185,7 @@ public sealed partial class MountedPawn
 					dog.RewardCompanion( partner, 15 );
 					if ( !dog.quarry.IsValid() ) dog.readyForThrow = (partner, false);
 					dog.PlayGesture( "fetch_pickup" );
-					dog.Vocalize( dog.Barks, interrupt: true );
+					dog.Bark();
 					fetch.target = null;
 					item.GameObject.Destroy();
 					fetch.AddTask( new WaitTask( 0.3f ) );
@@ -278,7 +283,7 @@ public sealed partial class MountedPawn
 			base.OnStart();
 			var dog = (MountedPawn)Npc;
 			if ( gesture is not null ) dog.PlayGesture( gesture );
-			if ( gesture == "bark" ) dog.Vocalize( dog.Barks, interrupt: true );
+			if ( gesture == "bark" ) dog.Bark();
 			if ( gesture is null ) dog.Vocalize( dog.IdleSounds, idle: true, interrupt: true );
 		}
 		protected override TaskResult OnUpdate()

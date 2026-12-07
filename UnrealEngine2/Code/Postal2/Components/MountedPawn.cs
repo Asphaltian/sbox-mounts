@@ -180,18 +180,19 @@ public sealed partial class MountedPawn : BaseNpc, Component.IDamageable
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	void PlayVoice( string path, bool idle, bool interrupt = false )
+	void PlayVoice( string path, bool idle, bool interrupt = false, float pitch = 1 )
 	{
 		if ( Application.IsDedicatedServer || path is null || (!interrupt && voice.IsValid() && voice.IsPlaying && (idle || !idleVoice)) ) return;
-		StartVoice( path, idle );
+		StartVoice( path, idle, pitch );
 	}
 
-	void StartVoice( string path, bool idle )
+	void StartVoice( string path, bool idle, float pitch = 1 )
 	{
 		if ( !Renderer.IsValid() || SoundFile.Load( path ) is not { } sound ) return;
 		voice?.Stop();
 		idleVoice = idle;
 		voice = PawnVoice.Speak( this, sound, Mouth );
+		if ( voice.IsValid() ) voice.Pitch = pitch;
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
