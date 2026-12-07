@@ -8,7 +8,7 @@ namespace UnrealEngine2.Postal2.Npcs;
 
 public sealed partial class MountedPawn
 {
-	public sealed record RearUpReaction( string Gesture, float Duration, string Trumpet, float AlarmRange, float IdleDuration, float StompDuration, float GoreDuration );
+	public sealed record RearUpReaction( string Gesture, float Duration, string Trumpet, float AlarmRange, float IdleDuration, float StompDuration, float GoreDuration, bool Weekend );
 	[Property] public bool ResistsCharge { get; set; }
 	[Property] public RearUpReaction Rearing { get; set; }
 

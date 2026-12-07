@@ -97,7 +97,7 @@ internal sealed partial class PawnCatalog
 		public bool PlayerHater, RiotMode, FriendlyCatCalls;
 		public MountedPawn.VoiceLine[] RecognizesEnemy;
 		public bool CatchesProjectiles;
-		public bool IgnoresTalker, RecognizesTaintedFood, TellsOffPetitioners, RefusesDonations, PlayerIsEnemy, PlayerIsFriend, BystanderResponse, GunCrazy, PersonController, DogFriend, WeekendDogController;
+		public bool IgnoresDesiredPickups, IgnoresTalker, RecognizesTaintedFood, TellsOffPetitioners, RefusesDonations, PlayerIsEnemy, PlayerIsFriend, BystanderResponse, GunCrazy, PersonController, DogFriend, WeekendDogController;
 		public MountedPawn.GreetingDialogue Greeting, SmallTalk;
 		public MountedPawn.HotGreetingDialogue HotGreeting;
 		public MountedPawn.InsultDialogue InsultReplies;
@@ -110,9 +110,9 @@ internal sealed partial class PawnCatalog
 		public string[] FartSounds;
 		public float IdleFartChance, IdleSneezeChance, Talkative, Confidence, TalkBeforeFighting;
 		public byte ViolenceTolerance;
-		public float WarnPeople, Compassion, BlockMeleeFreq, BlockMeleeTime, DonutLove, Conscience, Courage, Rebel, Curiosity, Patience, Anger, Temper, Reactivity;
+		public float WarnPeople, Compassion, BlockMeleeFreq, BlockMeleeTime, DonutLove, Greed, Conscience, Courage, Rebel, Curiosity, Patience, Anger, Temper, Reactivity;
 		public MountedPawn.VoiceLine[] Carnage, Sneezes, PleasureResponses;
-		public MountedPawn.VoiceLine[] Hmm, AfterEating, Disgusted;
+		public MountedPawn.VoiceLine[] Hmm, AfterEating, FoundItem, Disgusted, BumpedLines;
 		public MountedPawn.VoiceLine[] OutOfBreath, ShockLines;
 		public string[] KickDead, AngryAtKicker;
 		public string[] Screams, FireScreams, CallCat, HateCat, AttackAnimal;
@@ -126,7 +126,7 @@ internal sealed partial class PawnCatalog
 		public bool RetaliatesWhenSplashed, Trained, Authority, FriendOfAuthority, Animal, PoliceResponse, KeepsBaton;
 		public string ExtraAnimation, SinglePlayerAnimation, ParadiseLostAnimation, FatParadiseLostAnimation, MiniParadiseLostAnimation;
 		public string[] LinkedAnimations;
-		public bool WeekendCow, IgnoresMilkBucket, RunsScaredWhenHit, RearsWhenHit, NoRearUp, FrontChargeOnly, Persistent, AuthorityClass;
+		public bool WeekendCow, IgnoresMilkBucket, RunsScaredWhenHit, RearsWhenHit, NoRearUp, WeekendElephant, Persistent, AuthorityClass;
 		public ZombieHead.DissolveSettings HeadDissolve;
 		public float Mass, HeadMomentum, HeadMass, HeadRadius, MacheteScale;
 		public bool CanLoseHead, SurvivesMacheteHits;
@@ -290,7 +290,7 @@ internal sealed partial class PawnCatalog
 					PetitionReplies = new( Agreement: lines[4].Lines, Apology: lines[5].Lines, Refusal: lines[6].Lines, Bothered: lines[7].Lines ), WetReaction = lines[8].Lines, NauseaSounds = lines[9].Paths, VomitSounds = lines[10].Paths,
 					InsultReplies = new( lines[20].Lines, lines[21].Lines, lines[22].Paths ), AttackAnimal = lines[19].Paths, CallCat = lines[15].Paths, HateCat = lines[16].Paths, TellOffLines = lines[14].Lines, Greeting = new( Questions: lines[11].Lines, Replies: lines[12].Lines, FollowUps: lines[13].Lines ),
 					Female = female, HotGreeting = new( lines[35].Lines, lines[36].Lines, lines[37].Lines ), SmallTalk = new( Questions: lines[17].Lines, Replies: lines[14].Lines, FollowUps: lines[18].Lines ),
-					RecognizesEnemy = lines[data.PlayerHater ? 34 : 33].Lines, Hmm = lines[31].Lines, AfterEating = lines[32].Lines, Disgusted = lines[28].Lines, KickDead = lines[30].Paths, AngryAtKicker = lines[62].Paths, OutOfBreath = lines[63].Lines, ShockLines = lines[64].Lines, CowerSounds = lines[65].Paths, SpitSounds = data.Zombie ? lines[68].Paths : null, ZombieYells = data.Zombie ? lines[67].Paths : null, ZombieMoans = data.Zombie ? lines[66].Paths : null, Carnage = lines[29].Lines, PoliceCommands = new( Freeze: lines[24].Lines, DropWeapon: lines[25].Lines, Disobeyed: lines[26].Lines, PouringGas: lines[27].Lines, UnderArrest: lines[38].Lines, HoldStill: lines[39].Lines, Miranda: lines[40].Lines, Investigate: lines[50].Lines, Thanks: lines[52].Lines, PullUpPants: lines[53].Lines ) };
+					RecognizesEnemy = lines[data.PlayerHater ? 34 : 33].Lines, Hmm = lines[31].Lines, AfterEating = lines[32].Lines, FoundItem = lines[70].Lines, BumpedLines = lines[71].Lines, Disgusted = lines[28].Lines, KickDead = lines[30].Paths, AngryAtKicker = lines[62].Paths, OutOfBreath = lines[63].Lines, ShockLines = lines[64].Lines, CowerSounds = lines[65].Paths, SpitSounds = data.Zombie ? lines[68].Paths : null, ZombieYells = data.Zombie ? lines[67].Paths : null, ZombieMoans = data.Zombie ? lines[66].Paths : null, Carnage = lines[29].Lines, PoliceCommands = new( Freeze: lines[24].Lines, DropWeapon: lines[25].Lines, Disobeyed: lines[26].Lines, PouringGas: lines[27].Lines, UnderArrest: lines[38].Lines, HoldStill: lines[39].Lines, Miranda: lines[40].Lines, Investigate: lines[50].Lines, Thanks: lines[52].Lines, PullUpPants: lines[53].Lines ) };
 			}
 			if ( data.Controller is not null && entries.ContainsKey( data.Controller ) )
 			{
@@ -298,7 +298,7 @@ internal sealed partial class PawnCatalog
 				if ( data.Controller == "PLPawns/RaptorController" ) data = data with { RaptorPounceDamage = controller.BiteDamage, RaptorBiteDamage = controller.RaptorBiteDamage };
 				if ( data.PounceRate > 0 )
 					data = data with { BiteDamage = data.Immune ? 0 : controller.BiteDamage, MouthBone = controller.MouthBone, DroppingModel = controller.DroppingModel, CatchChance = controller.CatchesProjectiles ? data.CatchChance : 0 };
-				data = data with { SpotSounds = controller.SpotSounds, SpotSoundChance = controller.SpotSoundChance, EnemyAbandonRadius = controller.EnemyAbandonRadius, RunDamage = controller.RunDamage, ChargeDamage = controller.ChargeDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, FrontChargeOnly = controller.FrontChargeOnly, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
+				data = data with { SpotSounds = controller.SpotSounds, SpotSoundChance = controller.SpotSoundChance, EnemyAbandonRadius = controller.EnemyAbandonRadius, RunDamage = controller.RunDamage, ChargeDamage = controller.ChargeDamage, SmashChance = controller.SmashChance, IgnoresMilkBucket = controller.IgnoresMilkBucket, WeekendElephant = controller.WeekendElephant, RearsWhenHit = controller.RearsWhenHit, RunsScaredWhenHit = controller.RunsScaredWhenHit, ClappingSound = controller.ClappingSound, FartSounds = controller.FartSounds, RetaliatesWhenSplashed = controller.RetaliatesWhenSplashed, IgnoresDesiredPickups = controller.IgnoresDesiredPickups, IgnoresTalker = controller.IgnoresTalker, RecognizesTaintedFood = controller.RecognizesTaintedFood, IgnoresIgnition = controller.IgnoresIgnition, WeekendDogController = controller.WeekendDogController, TellsOffPetitioners = controller.TellsOffPetitioners, RefusesDonations = controller.RefusesDonations, PersonController = controller.PersonController, BystanderResponse = controller.BystanderResponse, PoliceResponse = controller.PoliceResponse, KeepsBaton = controller.KeepsBaton, CollisionBoltons = controller.CollisionBoltons ?? data.CollisionBoltons, CollisionClass = controller.CollisionClass ?? data.CollisionClass,
 					GunCrazy = data.GunCrazy || controller.GunCrazy, DrawWeaponWhenIdle = controller.DrawWeaponWhenIdle, HolsterFrequency = controller.BystanderResponse && !controller.DrawWeaponWhenIdle ? controller.HolsterFrequency : 0, SwitchWeaponFrequency = controller.SwitchWeaponFrequency, RunsFromFire = controller.RunsFromFire, ShakesOffFire = controller.ShakesOffFire, SuperChamp = controller.SuperChamp, HurtSounds = controller.HurtSounds.Length > 0 ? controller.HurtSounds : data.HurtSounds, IdleSounds = controller.IdleSounds ?? data.IdleSounds,
 					DervishEffects = weapons.CatEffects, DervishDamage = controller.DervishDamage, DervishLimit = controller.DervishLimit, FriendlyCatCalls = controller.FriendlyCatCalls, CatPickupSound = controller.CatPickupSound, IdleInterval = controller.IdleInterval == default ? data.IdleInterval : controller.IdleInterval,
 					UsesZombieController = controller.UsesZombieController, PainInterval = controller.PainInterval == default ? data.PainInterval : controller.PainInterval, DeathSounds = controller.DeathSounds ?? data.DeathSounds };
@@ -357,7 +357,7 @@ internal sealed partial class PawnCatalog
 			switch ( key )
 			{
 				case "Postal2Game/PersonController": data.PersonController = true; break;
-				case "AWPawns/AWElephantController": data.FrontChargeOnly = true; break;
+				case "AWPawns/AWElephantController": data.WeekendElephant = true; break;
 				case "BasePeople/AuthorityFigure": data.AuthorityClass = true; break;
 				case "AIPack/ElephantController": data.RearsWhenHit = true; break;
 				case "PLPawns/PLCowController": data.IgnoresMilkBucket = true; break;
@@ -374,7 +374,8 @@ internal sealed partial class PawnCatalog
 				case "People/AWCatController": data.FriendlyCatCalls = true; break;
 				case "People/AWDogController": data.WeekendDogController = true; data.CatchesProjectiles = true; break;
 				case "AIPack/RWSController": case "AWPawns/AWRWSController": data.RecognizesTaintedFood = true; break;
-				case "AIPack/RobberController": data.IgnoresTalker = data.DrawWeaponWhenIdle = data.GunCrazy = true; break;
+				case "AIPack/CashierController": data.IgnoresDesiredPickups = true; break;
+				case "AIPack/RobberController": data.IgnoresDesiredPickups = data.IgnoresTalker = data.DrawWeaponWhenIdle = data.GunCrazy = true; break;
 				case "AIPack/BystanderController": data.BystanderResponse = true; break;
 				case "AIPack/PoliceController": data.PoliceResponse = data.KeepsBaton = true; break;
 				case "PLPawns/SurvivalistController": data.RetaliatesWhenSplashed = true; break;
@@ -390,9 +391,9 @@ internal sealed partial class PawnCatalog
 				case "BasePeople/Bystanders": data.BystanderPawn = true; break;
 				case "BasePeople/Police": data.Cop = true; break;
 				case "PLPawns/LawmenBase": data.Cop = false; data.Dialog = "PLPawns/DialogMaleLawmen"; break;
-				case "People/DogPawn": data.Falling = "run"; data.KarmaRig = "P2Dog"; data.HitPoses = ["stand"]; data.IdleChance = 0.5f; data.TrotRate = 4; data.ScaredRunRate = 2.5f; data.PounceRate = 2; break;
+				case "People/DogPawn": data.Falling = "run"; data.KarmaRig = "P2Dog"; data.HitPoses = ["stand"]; data.TrotRate = 4; data.ScaredRunRate = 2.5f; data.PounceRate = 2; break;
 				case "People/AWCatPawn": data.WeekendCat = true; data.Sniff = null; break; // PlayInvestigate only plays the animation.
-				case "People/CatPawn": data.Falling = "fall"; data.Feline = true; data.KarmaRig = "P2Cat"; data.IdleChance = 1; data.Death = "death"; data.TrotRate = 4; break;
+				case "People/CatPawn": data.Falling = "fall"; data.Feline = true; data.KarmaRig = "P2Cat"; data.Death = "death"; data.TrotRate = 4; break;
 				case "PLPawns/MutantDogPawn": data.WalkRate = 0.7f; data.TrotRate = 1.4f; data.RunRate = 1.5f; data.ScaredRunRate = 1.75f; data.PounceRate = 1.5f; break;
 				case "PLPawns/LabMonkey": data.Run = "run_noweapon"; data.Death = "death1"; data.AlternateDeath = "death2"; break;
 				case "Postal2Game/P2MoCapPawn":
@@ -517,6 +518,7 @@ internal sealed partial class PawnCatalog
 					case "Reactivity": data.Reactivity = reader.ReadSingle(); break;
 					case "Temper": data.Temper = reader.ReadSingle(); break;
 					case "Patience": data.Patience = reader.ReadSingle(); break;
+					case "Greed": data.Greed = reader.ReadSingle(); break;
 					case "DonutLove": data.DonutLove = reader.ReadSingle(); break;
 					case "BlockMeleeFreq": data.BlockMeleeFreq = reader.ReadSingle(); break;
 					case "BlockMeleeTime": data.BlockMeleeTime = reader.ReadSingle(); break;
@@ -590,25 +592,10 @@ internal sealed partial class PawnCatalog
 					case "bVomitLeadsTarget": data.LeadSpit = tag.BoolValue; break;
 					case "PainSoundInterval": data.PainInterval = reader.ReadRange( tag ); break;
 					case "IdleDialogInterval" or "IdleDialogIntervals": data.IdleInterval = reader.ReadRange( tag ); break;
-					case "Purr" or "Meow1" or "Meow2" or "Meow3" when key == "People/CatPawn":
-						var idleSounds = new List<string>( data.IdleSounds ?? [] );
-						var cue = ReadSound();
-						if ( cue is not null )
-						{
-							idleSounds.Add( cue );
-							if ( tag.Name == "Purr" )
-							{
-								data.Purr = cue;
-								idleSounds.Add( cue );
-								idleSounds.Add( cue );
-							}
-							else
-							{
-								data.Meows ??= new string[3];
-								data.Meows[tag.Name[^1] - '1'] = cue;
-							}
-						}
-						data.IdleSounds = idleSounds.ToArray();
+					case "Purr" when key == "People/CatPawn": data.Purr = ReadSound(); break;
+					case "Meow1" or "Meow2" or "Meow3" when key == "People/CatPawn":
+						data.Meows ??= new string[3];
+						data.Meows[tag.Name[^1] - '1'] = ReadSound();
 						break;
 					case "PantSound" when key == "People/DogPawn": data.IdleSounds = [ReadSound()]; break;
 					case "CowNormalMoo" when tag.Type == 9: data.IdleSounds = reader.ReadArray( 1, ReadSound ); break;

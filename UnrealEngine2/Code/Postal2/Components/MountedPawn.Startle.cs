@@ -109,7 +109,7 @@ public sealed partial class MountedPawn
 	float? Startle( GameObject source, VoiceLine[] lines, bool photo = false, bool wet = false )
 	{
 		bool confront = wet && (Police || RetaliatesWhenSplashed);
-		if ( !Networking.IsHost || Health <= 0 || Stationary || (!confront && SafeDistance <= 0) || !IsLiveTarget( source )
+		if ( !Networking.IsHost || Health <= 0 || Stationary || (!confront && (photo ? EscapeDistance : SafeDistance) <= 0) || !IsLiveTarget( source )
 			|| opponent.IsValid() || danger.IsValid() || startledBy.IsValid() || ActiveSchedule is EscapeSchedule ) return null;
 		startledBy = source;
 		reactingToPhoto = photo;

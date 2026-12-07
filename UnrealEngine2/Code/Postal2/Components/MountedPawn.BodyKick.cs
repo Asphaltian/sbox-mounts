@@ -41,12 +41,8 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 				Body = ReturnBody;
 				ReturnBody = null;
 				AddTask( new LookAtTask( Body.GetBounds().Center ) );
-				AddTask( new KickTask( pawn.BodyKickDuration, false ) );
-				if ( IsLiveTarget( Kicker ) )
-				{
-					pawn.Vocalize( pawn.AngryAtKicker );
-					AddTask( new WatchPersonTask( Kicker ) );
-				}
+				AddTask( new KickTask( pawn.BodyKickDuration, taunt: false, kicker: Kicker ) );
+				if ( IsLiveTarget( Kicker ) ) AddTask( new WatchPersonTask( Kicker ) );
 				return;
 			}
 			Body = pawn.kickBody;
@@ -65,7 +61,7 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 		}
 	}
 
-	sealed class KickTask( float duration, bool taunt = true ) : WaitTask( duration )
+	sealed class KickTask( float duration, bool taunt = true, GameObject kicker = null ) : WaitTask( duration )
 	{
 		protected override void OnStart()
 		{
@@ -73,7 +69,8 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 			var pawn = (MountedPawn)Npc;
 			pawn.kicking = true;
 			pawn.PlayGesture( "body_kick" );
-			if ( taunt && Game.Random.Float() < 0.3f ) pawn.Vocalize( pawn.KickDead );
+			if ( IsLiveTarget( kicker ) ) pawn.Vocalize( pawn.AngryAtKicker );
+			else if ( taunt && Game.Random.Float() < 0.3f ) pawn.Vocalize( pawn.KickDead );
 		}
 
 		protected override void OnEnd() => ((MountedPawn)Npc).kicking = false;
@@ -87,9 +84,9 @@ public sealed partial class MountedPawn : Component.IAnimationEvent
 			Strike( notify.Name == "NotifySmash" );
 		if ( notify.Name == "Notify_BackKick" && ActiveSchedule is BackKickSchedule ) StrikeBehind();
 		if ( notify.Name != "Notify_DoKickingDamage" ) return;
-		if ( ActiveSchedule is InvestigateDonutSchedule { Food: null } && rejectedFood.IsValid() && rejectedFood.CanBeKicked && !rejectedFood.Inventory.IsValid() )
+		if ( ActiveSchedule is InvestigatePickupSchedule { Pickup: null } && rejectedPickup.IsValid() && rejectedPickup.CanBeKicked && !rejectedPickup.Inventory.IsValid() )
 		{
-			var food = rejectedFood.GameObject;
+			var food = rejectedPickup.GameObject;
 			const float radius = 100 * Units.InchesPerUnit;
 			var forward = WorldRotation.Forward.WithZ( 0 );
 			var contact = WorldPosition + forward * (0.8f * radius);

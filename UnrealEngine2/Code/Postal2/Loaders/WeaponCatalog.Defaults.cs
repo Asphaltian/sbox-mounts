@@ -13,6 +13,7 @@ internal sealed partial class WeaponCatalog
 		bool NeedsDefaults( KeyValuePair<string, Entry> pair )
 		{
 			if ( pair.Value.Export.Size == 0 ) return false;
+			if ( pair.Key == "Postal2Game/P2PowerupPickup" ) return true;
 			if ( pair.Value.Parent == "Postal2Game/xCatSilencer" ) return true;
 			if ( pair.Key is "AWEffects/VomitSplatMaker" or "AWEffects/VomitSplat" ) return true;
 			if ( pair.Key is "BasePeople/VomitProjectile" or "PLFX/PLVomitProjectile" or "Postal2Holidays/SkeletonProjectileZombie" or "FX/VomitExplosion" or "Postal2Holidays/BoneExplosion" ) return true;
@@ -67,6 +68,7 @@ internal sealed partial class WeaponCatalog
 				case "DesireMarkerClass": entry.DesireMarker = Reference(); break;
 				case "projalertclass": entry.ProjectileAlert = Reference(); break;
 				case "NoHitMarkerMade": entry.NoHitMarker = Reference(); break;
+				case "AmountToAdd" when tag.Type == 4: entry.AmountToAdd = reader.ReadSingle(); break;
 				case "NotifyTime": entry.NotifyTime = reader.ReadInt32(); break;
 				case "bAllowMovement": entry.AllowMovement = tag.BoolValue; break;
 				case "bEdible": entry.Edible = tag.BoolValue; break;

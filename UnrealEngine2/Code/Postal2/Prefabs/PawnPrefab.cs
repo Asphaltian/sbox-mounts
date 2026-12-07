@@ -13,11 +13,12 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 {
 	internal readonly record struct Attachment( string Bone, Transform Transform, float DamageScale );
 
-	void AddStream( SkinnedModelRenderer visual, SkinnedModelRenderer nozzle, PawnFluidStream.Settings settings, bool marking )
+	void AddStream( SkinnedModelRenderer visual, SkinnedModelRenderer nozzle, PawnFluidStream.Settings settings, bool marking, Vector3 direction )
 	{
 		var stream = visual.GameObject.AddComponent<PawnFluidStream>();
 		stream.Renderer = nozzle;
 		stream.GroundMarking = marking;
+		stream.LocalDirection = direction;
 		stream.Pools = settings.Puddle?.Create( visual.GameObject, Host.Ident );
 		stream.Prefab = GameObject.GetPrefab( $"mount://{Host.Ident}/{settings.Effect}" );
 		stream.SplashPrefab = GameObject.GetPrefab( $"mount://{Host.Ident}/{settings.Splash}" );
@@ -160,6 +161,11 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.SameImpactScale = data.SameImpactScale;
 			npc.TakesDervishDamage = data.TakesDervishDamage;
 			npc.CatScareSpeed = data.Feline ? 0 : System.MathF.Max( data.Speed, data.GroundSpeedMax );
+			if ( (data.Feline || data.PounceRate > 0) && Host.HasSequence( path, "piss" ) && Clip.Load( $"{path}/piss.anim" ) is { } mark )
+			{
+				npc.MarkTime = mark.Duration;
+				AddStream( visual, visual, urine, true, data.Feline ? Vector3.Backward : Vector3.Left );
+			}
 			if ( data.Feline )
 			{
 				npc.Cat = root.AddComponent<CatchableCat>();
@@ -170,8 +176,6 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.Cat.FriendlyCalls = data.FriendlyCatCalls;
 				npc.Cat.SniffSound = data.Sniff;
 				npc.StandDuration = Clip.Load( $"{path}/{data.Idle}.anim" )?.Duration ?? 0;
-				npc.Cat.MarkTime = Clip.Load( $"{path}/piss.anim" )?.Duration ?? 0;
-				if ( npc.Cat.MarkTime > 0 ) AddStream( visual, visual, urine, true );
 				npc.Cat.SniffDuration = Clip.Load( $"{path}/sniff.anim" )?.Duration ?? 0;
 				npc.Cat.Purr = data.Purr;
 				if ( data.DervishDamage > 0 && data.DervishModel is not null )
@@ -258,12 +262,14 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.WarnPeople = data.WarnPeople;
 			npc.GetDownLines = data.GetDownLines;
 			npc.Compassion = data.Compassion.Clamp( 0, 1 );
-			if ( witness && !data.IgnoresSenses && data.DonutLove > 0 )
+			if ( witness && !data.IgnoresSenses && !data.IgnoresDesiredPickups && (data.DonutLove > 0 || data.Greed > 0) )
 			{
 				npc.DonutLove = data.DonutLove;
+				npc.Greed = data.Greed;
 				npc.RecognizesTaintedFood = data.RecognizesTaintedFood;
 				npc.Hmm = data.Hmm;
 				npc.AfterEating = data.AfterEating;
+				npc.FoundItem = data.FoundItem;
 			}
 			npc.HuntsSpeaker = data.UsesZombieController && !data.TellsOffPetitioners;
 			if ( data.TellsOffPetitioners && hearsDanger ) npc.TellOffLines = data.TellOffLines;
@@ -330,6 +336,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				npc.Cowardice = 1 - data.PainThreshold.Clamp( 0, 1 );
 				npc.Confidence = data.Confidence;
 				npc.Greeting = data.Greeting;
+			npc.DialogueClass = data.Dialog;
 				npc.SmallTalk = data.SmallTalk;
 				if ( !data.NoExtendedAnims && LocomotionGraph.FindClipPath( Host, path, "kiss2", data.CoreAnimation, data.ExtraAnimation, data.LinkedAnimations ) is not null )
 					npc.HotGreeting = data.HotGreeting;
@@ -370,6 +377,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 			npc.WatchingCrazy = data.WatchingCrazy;
 			if ( witness ) npc.FireRemarks = data.FireRemarks;
 			npc.Disgusted = data.Disgusted;
+			npc.BumpedLines = data.BumpedLines;
 			npc.PhotoReaction = data.PhotoReaction;
 			npc.RetaliatesWhenSplashed = data.RetaliatesWhenSplashed;
 			if ( data.RetaliatesWhenSplashed || witness ) npc.WetReaction = data.WetReaction;
@@ -381,7 +389,7 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 					npc.VomitSequence = sequence;
 					if ( face is SkinnedModelRenderer head && head.Model.Bones.GetBone( "lower_lip" ) is not null )
 					{
-						AddStream( visual, head, vomit, false );
+						AddStream( visual, head, vomit, false, Vector3.Right );
 					}
 					npc.Stomach = data.Stomach;
 					npc.NauseaSounds = data.NauseaSounds;
@@ -397,11 +405,11 @@ internal sealed class PawnPrefab( string title, string pawnClass, PawnCatalog.De
 				if ( Clip.Load( $"{path}/{gesture}.anim" ) is { } pose )
 				{
 					npc.Rearing = new( gesture, pose.Duration, data.Trumpet, Host.AnimalAttackRange, Clip.Load( $"{path}/idle.anim" )?.Duration ?? 0,
-						Clip.Load( $"{path}/buck.anim" )?.Duration ?? 0, Clip.Load( $"{path}/gore.anim" )?.Duration ?? 0 );
+						Clip.Load( $"{path}/buck.anim" )?.Duration ?? 0, Clip.Load( $"{path}/gore.anim" )?.Duration ?? 0, data.WeekendElephant );
 					if ( data.ShakesGround ) npc.StampedeShakeInterval = Host.StampedeShakeInterval;
 					var charge = root.AddComponent<ElephantContact>();
 					charge.Mass = data.Mass;
-					charge.FrontOnly = data.FrontChargeOnly;
+					charge.FrontOnly = data.WeekendElephant;
 				}
 			}
 			if ( (data.RunsScaredWhenHit || data.RearsWhenHit) && data.ChargingSound is not null )

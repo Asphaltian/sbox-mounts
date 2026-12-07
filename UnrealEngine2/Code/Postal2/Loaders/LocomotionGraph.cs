@@ -54,7 +54,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var fall = personStuns && shockClip is not null ? FindClip( "pl_s_fall_fore_inplace" ) ?? FindClip( "s_fall_fore_inplace" ) : null;
 		var cower = fall is null ? null : FindClip( "p_cower" );
 		var cowerRate = cower is null ? default : builder.FloatParameter( "shock_cower_rate", -1, 10 );
-		var markClip = canRest ? FindClip( "piss" ) : null;
+		var markClip = canRest || dogBite ? FindClip( "piss" ) : null;
 		var markRate = markClip is null ? default : builder.FloatParameter( "mark_rate", 0, 1 );
 		var recoilNames = zombieHits ? new[] { "z_hitleft", "z_hitright", "z_hitback" } : [];
 		var recoilClips = System.Array.ConvertAll( recoilNames, name => (clip: FindClip( name ), trigger: builder.BoolParameter( name )) );
@@ -218,7 +218,7 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 			var weaponMotion = builder.Layers( gait ).AddLayer( upper, new() { BoneMask = builder.BoneMask( "MALE01 spine1" ) } );
 			movement = builder.Blend( motion, weaponMotion, holdWeight );
 		}
-		if ( gestures.Length > 0 || canTalk || personStuns )
+		if ( gestures.Length > 0 || canTalk || personStuns || markClip is not null )
 		{
 			var states = builder.StateMachine();
 			if ( kneeling is not null )
@@ -251,16 +251,19 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 				movement = call.Build();
 			}
 			var normal = states.AddState( movement );
-			if ( markClip is not null && FindClip( "cover" ) is { } cover )
+			if ( markClip is not null )
 			{
 				var finished = builder.Compare( markRate, GraphBuilder.FloatComparison.NearEqual, 0, 0.01f );
 				var mark = states.AddState( builder.SpeedScale( builder.Clip( markClip, new() { Looping = false, SampleRootMotion = false } ), markRate ) );
-				var bury = states.AddState( builder.Clip( cover, new() { Looping = false, SampleRootMotion = false } ) );
 				var blend = new GraphBuilder.TransitionSettings { Duration = 0.2f };
 				states.AddTransition( normal, mark, builder.Not( finished ), blend );
 				states.AddTransition( mark, normal, finished, blend );
-				states.AddTransition( mark, bury, states.Completed( mark ), blend );
-				states.AddTransition( bury, normal, finished, blend );
+				if ( canRest && FindClip( "cover" ) is { } cover )
+				{
+					var bury = states.AddState( builder.Clip( cover, new() { Looping = false, SampleRootMotion = false } ) );
+					states.AddTransition( mark, bury, states.Completed( mark ), blend );
+					states.AddTransition( bury, normal, finished, blend );
+				}
 			}
 			List<(GraphBuilder.StateMachineBuilder.State Pose, GraphBuilder.Node Trigger)> raptorActions = null;
 			foreach ( var (gesture, trigger) in gestureTriggers )

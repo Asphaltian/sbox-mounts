@@ -29,7 +29,7 @@ public sealed partial class MountedPawn
 		}
 		var damage = new DamageInfo( amount, GameObject, GameObject ) { Origin = origin, Position = point, Impulse = impulse };
 		damage.Tags.Add( "blunt" );
-		target.OnDamage( damage );
+		target?.OnDamage( damage );
 		if ( victim.IsValid() && (npc is null || npc.IsValid() && npc.Health > 0) && victim.GetComponent<Rigidbody>() is { IsProxy: false } body )
 			body.ApplyImpulse( impulse );
 	}

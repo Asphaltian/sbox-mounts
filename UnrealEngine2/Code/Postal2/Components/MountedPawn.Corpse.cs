@@ -47,7 +47,7 @@ public sealed partial class MountedPawn
 
 		marker.Kicker = null;
 		EndCurrentSchedule();
-		if ( !visible ) observation = Watch( point, interest, victim: body );
+		if ( !visible ) observation = BumpedLines is { Length: > 0 } ? ComplainAboutBump( interest ) : Watch( point, interest, victim: body );
 		else if ( Police && armed )
 		{
 			if ( kicker is null ) searchBody = body;
@@ -68,11 +68,8 @@ public sealed partial class MountedPawn
 		}
 		else
 		{
-			var escape = GetSchedule<EscapeSchedule>();
-			escape.Attacker = kicker;
-			escape.NoisePosition = center;
-			escape.Distance = SafeDistance * (1 + Cowardice);
-			observation = escape;
+			var distance = SafeDistance * (1 + Cowardice);
+			observation = kicker.IsValid() ? EscapeFrom( kicker, distance ) : EscapeNoise( center, distance );
 			Vocalize( Screams );
 		}
 	}

@@ -43,6 +43,7 @@ internal sealed partial class WeaponCatalog
 		public bool DefaultsLoaded;
 		public bool? Edible, AllowMovement, BumpStartsFight;
 		public int? NotifyTime;
+		public float? AmountToAdd;
 		public string DesireMarker, FetchAnimalClass, NipLid, NipDish;
 		public float YawSpinRate;
 		public string NoHitMarker, ExplosionMarker, ProjectileAlert;
@@ -323,16 +324,18 @@ internal sealed partial class WeaponCatalog
 		assets = new( this, files );
 		foreach ( var (key, entry) in classes )
 		{
-			if ( !entry.DefaultsLoaded || !DerivesFrom( key, "Postal2Game/P2PowerupPickup" ) || Inherited( key, e => e.Edible ) != true ) continue;
-			var foodClass = Inherited( key, e => e.Inventory );
-			if ( foodClass is null || Inherited( key, e => e.Model ) is not { } mesh ) continue;
+			if ( !entry.DefaultsLoaded || !DerivesFrom( key, "Postal2Game/P2PowerupPickup" ) ) continue;
 			var marker = Inherited( key, e => e.DesireMarker );
+			bool money = marker == "Postal2Game/MoneyMarker";
+			if ( !money && Inherited( key, e => e.Edible ) != true ) continue;
+			var itemClass = Inherited( key, e => e.Inventory );
+			if ( itemClass is null || Inherited( key, e => e.Model ) is not { } mesh ) continue;
 			var radius = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.ProjectileRadius ) ?? 0;
 			var interval = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.NotifyTime ) ?? 0;
 			bool donut = string.Equals( marker, "Postal2Game/DonutMarker", StringComparison.OrdinalIgnoreCase );
-			var food = new FoodPrefab( Inherited( foodClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( foodClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, donut, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
-			food.Tags.Add( "item" );
-			context.Add( ResourceType.PrefabFile, $"entities/items/{key}.prefab", food );
+			var pickup = new PowerupPrefab( Inherited( itemClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( itemClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, money || donut, money ? Inherited( key, e => e.AmountToAdd ) : null, money ? Inherited( key, e => e.FetchAnimalClass ) : null, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
+			pickup.Tags.Add( "item" );
+			context.Add( ResourceType.PrefabFile, $"entities/items/{key}.prefab", pickup );
 		}
 
 		// Pickups identify distinct inventory weapons, including variants that inherit their display name.

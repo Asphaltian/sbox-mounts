@@ -21,6 +21,15 @@ public sealed partial class MountedPawn
 	internal bool HearDonationRequest( GameObject speaker )
 	{
 		if ( Health <= 0 || ActiveSchedule is GreetingSchedule ) return false;
+		if ( Rearing is { Weekend: true } )
+		{
+			if ( !PanickingOnFire && !IsCharging && ActiveSchedule is not RearUpSchedule && observation is null )
+			{
+				EndCurrentSchedule();
+				observation = PrepareRearUp( null, Game.Random.Float() <= 0.5f ? Rearing.Gesture : "idle" );
+			}
+			return false;
+		}
 		if ( HuntsSpeaker )
 		{
 			HearZombieSpeaker( speaker );

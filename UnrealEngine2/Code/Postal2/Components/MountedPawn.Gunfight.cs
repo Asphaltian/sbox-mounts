@@ -73,33 +73,36 @@ public sealed partial class MountedPawn : BaseCombatWeapon.IEvents
 
 	protected override void OnDeath( IDamageable.DeathEvent death )
 	{
+		// Release the fetched item before the mouth attachment is destroyed with the dog.
+		if ( ActiveSchedule is FetchSchedule ) EndCurrentSchedule();
 		if ( GetComponent<BaseNpcInventory>() is { } items )
 		{
 			var active = items.ActiveItem;
 			var velocity = GetVelocity( GameObject );
 			var center = CollisionCenter;
 			var radius = GetComponent<NavMeshAgent>().Radius;
-			foreach ( var weapon in items.Items.OfType<BaseCombatWeapon>() )
+			foreach ( var item in items.Items )
 			{
-				if ( weapon.UsesAmmo && weapon.Clip1 <= 0 && weapon.Ammo1 <= 0 && weapon.Clip2 <= 0 && weapon.Ammo2 <= 0 ) continue;
-				items.Drop( weapon );
-				if ( !weapon.IsValid() || weapon.Inventory.IsValid() ) continue;
-				if ( weapon is Weapons.Firearm firearm ) firearm.RollDeathPickupAmmo();
-				bool equipped = weapon == active;
+				if ( item is not (BaseCombatWeapon or PowerupPickup) ) continue;
+				if ( item is BaseCombatWeapon weapon && weapon.UsesAmmo && weapon.Clip1 <= 0 && weapon.Ammo1 <= 0 && weapon.Clip2 <= 0 && weapon.Ammo2 <= 0 ) continue;
+				items.Drop( item );
+				if ( !item.IsValid() || item.Inventory.IsValid() ) continue;
+				if ( item is Weapons.Firearm firearm ) firearm.RollDeathPickupAmmo();
+				bool equipped = item is BaseCombatWeapon && item == active;
 				var rotation = equipped ? WorldRotation : Rotation.FromYaw( Game.Random.Float( 360 ) );
-				weapon.WorldRotation = rotation;
-				weapon.WorldPosition = equipped && DeathWeaponDropSpeed > 0 ? center : center + (Vector3.Up + rotation.Forward * 0.3f) * radius;
-				if ( weapon.GetComponent<Rigidbody>() is { } body )
-					body.Velocity = DeathToss( velocity, equipped );
+				item.WorldRotation = rotation;
+				item.WorldPosition = equipped && DeathWeaponDropSpeed > 0 ? center : center + (Vector3.Up + rotation.Forward * 0.3f) * radius;
+				if ( item.GetComponent<Rigidbody>() is { } body )
+					body.Velocity = DeathToss( velocity, equipped, item is PowerupPickup );
 			}
 		}
 		base.OnDeath( death );
 	}
 
-	Vector3 DeathToss( Vector3 velocity, bool equipped )
+	Vector3 DeathToss( Vector3 velocity, bool equipped, bool powerup )
 	{
 		if ( !equipped )
-			return Vector3.Random.Normal.WithZ( 0.5f ) * (100 * Units.InchesPerUnit + Game.Random.Float() * (velocity.Length + 300 * Units.InchesPerUnit));
+			return Vector3.Random.Normal.WithZ( powerup ? 0.4f : 0.5f ) * (100 * Units.InchesPerUnit + Game.Random.Float() * (velocity.Length + 300 * Units.InchesPerUnit));
 		if ( DeathWeaponDropSpeed > 0 )
 			return new Vector3( Game.Random.Float() - Game.Random.Float(), Game.Random.Float() - Game.Random.Float(), Game.Random.Float() ) * DeathWeaponDropSpeed;
 		if ( velocity.LengthSquared > 0 )

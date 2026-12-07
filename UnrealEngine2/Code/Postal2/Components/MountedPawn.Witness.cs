@@ -38,18 +38,58 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 
 	Component bodyFire;
 
-	internal void ReactToBump( GameObject carrier )
-	{
-		if ( Health <= 0 || ActiveSchedule is not WanderSchedule || opponent.IsValid() || danger.IsValid() || !IsLiveTarget( carrier ) ) return;
-		if ( carrier.GetComponent<PlayerController>().IsValid() )
-		{
-			if ( PlayerIsFriend && !PlayerIsEnemy ) return;
-		}
-		else if ( carrier.GetComponent<BaseNpc>() is not { } npc || npc is MountedPawn other
-			&& (other.Authority || SameGang( other )) ) return;
+	[Property] public VoiceLine[] BumpedLines { get; set; }
 
-		if ( HasUsableWeapon ) Confront( carrier );
-		else FleeFromThreat( carrier );
+	internal void ReactToBump( GameObject carrier, float runSpeed )
+	{
+		if ( Health <= 0 || ActiveSchedule is not WanderSchedule || observation is not null || opponent.IsValid() || danger.IsValid() || !IsLiveTarget( carrier ) ) return;
+		var other = carrier.GetComponent<MountedPawn>();
+		bool armed = carrier.GetComponent<BaseInventoryComponent>()?.ActiveItem is Weapons.Weapon { BumpStartsFight: true };
+		bool hostile = carrier.GetComponent<PlayerController>().IsValid()
+			? PlayerIsEnemy || (armed && !PlayerIsFriend)
+			: armed && (other is null || (!other.Authority && !SameGang( other )));
+		if ( hostile )
+		{
+			if ( HasUsableWeapon ) Confront( carrier );
+			else FleeFromThreat( carrier );
+			return;
+		}
+
+		if ( other is { Animal: true } || runSpeed <= 0 || GetVelocity( carrier ).Length <= 0.9f * runSpeed || BumpedLines is not { Length: > 0 } ) return;
+		EndCurrentSchedule();
+		observation = ComplainAboutBump( carrier );
+	}
+
+	BumpComplaintSchedule ComplainAboutBump( GameObject source )
+	{
+		var complaint = GetSchedule<BumpComplaintSchedule>();
+		complaint.Source = source;
+		return complaint;
+	}
+
+	sealed class BumpComplaintSchedule : BaseSchedule
+	{
+		public GameObject Source;
+		public override int Priority => SchedulePriorities.Ambient;
+		protected override void OnStart()
+		{
+			var pawn = (MountedPawn)Npc;
+			Npc.Animation.SetLookTarget( Source );
+			var line = pawn.Scene.GetSystem<DialogueVoices>().Next( pawn.DialogueClass, "lGetBumped", pawn.BumpedLines );
+			AddTask( new ComplaintTask( line ) );
+		}
+
+		sealed class ComplaintTask( VoiceLine line ) : VoiceLineTask( line, line.Duration + Game.Random.Float() )
+		{
+			protected override void OnEnd()
+			{
+				if ( Status != TaskResult.Success ) return;
+				var pawn = (MountedPawn)Npc;
+				pawn.remainingPatience = System.MathF.Max( 0, pawn.CurrentPatience - 0.05f );
+			}
+		}
+
+		protected override void OnEnd() => Npc.Animation.ClearLookTarget();
 	}
 
 	bool ConcernedAboutWeapon( Weapons.Weapon weapon ) => weapon is not null
@@ -224,7 +264,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 			Npc.Animation.SetLookTarget( Player );
 			AddTask( new WaitTask( 2 - pawn.Reactivity ) );
 			if ( pawn.Disgusted is { Length: > 0 } lines )
-				AddTask( new SurprisedLineTask( Player, Game.Random.FromArray( lines ) ) );
+				AddTask( new SurprisedLineTask( Player, pawn.Scene.GetSystem<DialogueVoices>().Next( pawn.DialogueClass, "lSomethingIsGross", lines ) ) );
 		}
 		protected override void OnEnd() => Npc.Animation.ClearLookTarget();
 	}
@@ -326,7 +366,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				bool pointed = offset.Length < 200 * Units.InchesPerUnit && player.EyeTransform.Rotation.Forward.Dot( offset.Normal ) > 0.995f;
 				if ( pointed && !aimed && pawn.Disgusted is { Length: > 0 } lines )
 				{
-					var line = Game.Random.FromArray( lines );
+					var line = pawn.Scene.GetSystem<DialogueVoices>().Next( pawn.DialogueClass, "lSomethingIsGross", lines );
 					pawn.PlayVoice( line.Path, false, interrupt: true );
 					nextCheck += line.Duration;
 				}
@@ -930,7 +970,7 @@ public sealed partial class MountedPawn : Component.IDamageable.IEvents
 				AddTask( new WaitTask( Game.Random.Float() ) );
 				var lines = ((MountedPawn)Npc).Surprised;
 				AddTask( new SurprisedLineTask( Interest, lines is { Length: > 0 } ? Game.Random.FromArray( lines ) : default, gesture: true ) );
-				// WatchPlayer waits 5ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã¢â‚¬Å“13 counts, then exits on the check after the count is exceeded.
+				// WatchPlayer waits 5ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ13 counts, then exits on the check after the count is exceeded.
 				AddTask( new WatchPlayerTask( Interest, Game.Random.Float( 1, 2 ) * (Game.Random.Int( 5, 13 ) + 2) ) );
 			}
 			else

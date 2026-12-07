@@ -13,8 +13,8 @@ public sealed class DogContact : Component, Component.ICollisionListener
 		if ( collision.Other.GameObject.GetComponentInParent<DeadBodyMarker>() is { } body )
 			dog.ReactToKickedBody( body );
 		else if ( collision.Other.GameObject.GetComponentInParent<PlayerController>() is { } player )
-			dog.DogBumped( player.GameObject, player.BodyHeight );
-		else if ( collision.Other.GameObject.GetComponentInParent<MountedPawn>() is { Animal: false, Health: > 0 } person && person.GetComponent<Collider>() is { } hull )
-			dog.DogBumped( person.GameObject, hull.GetWorldBounds().Size.z );
+			dog.DogBumped( player.GameObject, player.BodyHeight * player.WorldScale.z );
+		else if ( collision.Other.GameObject.GetComponentInParent<MountedPawn>() is { Health: > 0 } pawn )
+			dog.DogBumped( pawn.GameObject, pawn.ContactHeight );
 	}
 }

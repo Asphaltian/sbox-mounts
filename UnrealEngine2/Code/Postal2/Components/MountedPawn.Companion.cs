@@ -169,9 +169,9 @@ public sealed partial class MountedPawn
 		protected override void OnStart()
 		{
 			var dog = (MountedPawn)Npc;
-			if ( dog.WorldPosition.DistanceSquared( dog.Hero.WorldPosition ) < NearHero * NearHero )
+			resting = dog.WorldPosition.DistanceSquared( dog.Hero.WorldPosition ) < NearHero * NearHero;
+			if ( resting || dog.hurtByOwner )
 			{
-				resting = true;
 				RespondsToSpeech = true;
 				restingHurt = dog.hurtByOwner || (dog.Health < dog.MaxHealth && dog.HurtIdleDuration > 0 && Game.Random.Float() < 0.4f);
 				if ( restingHurt )
@@ -181,7 +181,9 @@ public sealed partial class MountedPawn
 					if ( dog.Whimper is not null ) dog.PlayVoice( dog.Whimper, false );
 				}
 				else if ( Game.Random.Float() < 0.5f ) dog.Vocalize( dog.IdleSounds, idle: true );
-				AddTask( new WaitTask( restingHurt ? dog.HurtIdleDuration : dog.StandDuration ) );
+				float duration = restingHurt ? dog.HurtIdleDuration : dog.StandDuration;
+				// When hit from afar, Champ limps briefly before catching up to his owner.
+				AddTask( new WaitTask( resting ? duration : Game.Random.Float( 0.1f, 0.6f ) ) );
 				return;
 			}
 

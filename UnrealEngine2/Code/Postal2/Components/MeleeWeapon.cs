@@ -144,7 +144,7 @@ public class MeleeWeapon : Weapon
 			if ( !obj.IsValid() || ImpactTarget( obj ) is not { } target || struck.Contains( target ) || target.GameObject == Attacker ) continue;
 			if ( target is Prop { IsStatic: true } || target is BaseNpc npc && npc.GetDisposition( Attacker ) == Disposition.Friendly ) continue;
 			// Unreal tests the actor's center, even when its collision extends into the swing.
-			var point = target.GameObject.GetComponent<Collider>()?.GetWorldBounds().Center ?? target.WorldPosition;
+			var point = target is ModelPhysics model ? model.MassCenter : target.GameObject.GetComponent<Collider>()?.GetWorldBounds().Center ?? target.WorldPosition;
 			if ( point.DistanceSquared( sweep.Center ) >= sweep.Radius * sweep.Radius ) continue;
 			var offset = point - ray.Position;
 			var side = BulletTrace( new Ray( ray.Position, offset.Normal ), offset.Length + 1, 0 ).Run();
@@ -157,7 +157,8 @@ public class MeleeWeapon : Weapon
 
 	protected virtual void OnMiss() { }
 
-	static Component ImpactTarget( GameObject obj ) => obj?.GetComponentInParent<IDamageable>() as Component ?? obj?.GetComponentInParent<Rigidbody>();
+	static Component ImpactTarget( GameObject obj ) => obj?.GetComponentInParent<IDamageable>() as Component
+		?? obj?.GetComponentInParent<ModelPhysics>() as Component ?? obj?.GetComponentInParent<Rigidbody>();
 
 	protected virtual void Hit( SceneTraceResult hit )
 	{

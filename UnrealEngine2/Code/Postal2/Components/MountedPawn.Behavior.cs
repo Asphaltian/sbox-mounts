@@ -45,6 +45,7 @@ public sealed partial class MountedPawn
 
 	[Property] public string Gang { get; set; }
 	[Property] public float SafeDistance { get; set; }
+	float EscapeDistance => Police ? WitnessSafeDistance : SafeDistance;
 	[Property] public float FriendlyDamageRemaining { get; set; }
 	GameObject danger;
 	const int BurningRun = -1;
@@ -84,16 +85,27 @@ public sealed partial class MountedPawn
 		if ( Rearing is not null )
 		{
 			if ( hit.AcceptedDamage <= 0 ) return;
+			var tags = hit.DamageInfo.Tags;
+			bool rearUp = Rearing.Weekend && tags.Has( "melee" ) && (tags.Has( "crush" ) || tags.Has( "sever" ));
+			if ( !rearUp && pawn is MountedPawn { Animal: true } ) return;
 			if ( (ActiveSchedule as RearUpSchedule ?? observation as RearUpSchedule) is { } reacting )
 			{
 				if ( !IsLiveTarget( reacting.Attacker ) ) reacting.Attacker = attacker;
 				return;
 			}
-			if ( ActiveSchedule is ChargeSchedule charge )
+			if ( ActiveSchedule is ChargeSchedule charge && !rearUp )
 			{
-				if ( charge.Target == attacker ) return;
-				EndCurrentSchedule();
-				ChargeAt( attacker );
+				float chance = Game.Random.Float();
+				if ( chance < 0.15f )
+				{
+					EndCurrentSchedule();
+					observation = PrepareRearUp( attacker, chance < 0.075f ? "gore" : "buck" );
+				}
+				else if ( charge.Target != attacker )
+				{
+					EndCurrentSchedule();
+					ChargeAt( attacker );
+				}
 			}
 			else
 			{
@@ -172,6 +184,8 @@ public sealed partial class MountedPawn
 
 	protected override BaseSchedule SelectSchedule()
 	{
+		var body = defeatedBody;
+		defeatedBody = null;
 		if ( shockSource.IsValid() ) return GetSchedule<ShockedSchedule>();
 		if ( PanickingOnFire ) return GetSchedule<RunOnFireSchedule>();
 		if ( flashReaction is not null ) return flashReaction;
@@ -200,8 +214,7 @@ public sealed partial class MountedPawn
 		}
 		if ( danger.IsValid() )
 		{
-			float distance = BiteDamage > 0 ? (WorldPosition - danger.WorldPosition).WithZ( 0 ).Length + Game.Random.Float( 300, 600 ) * Units.InchesPerUnit : SafeDistance;
-			if ( Police ) distance = WitnessSafeDistance;
+			float distance = BiteDamage > 0 ? (WorldPosition - danger.WorldPosition).WithZ( 0 ).Length + Game.Random.Float( 300, 600 ) * Units.InchesPerUnit : EscapeDistance;
 			var escape = EscapeFrom( danger, distance );
 			if ( Cat.IsValid() )
 			{
@@ -238,6 +251,13 @@ public sealed partial class MountedPawn
 		{
 			quarry = enemy;
 			return GetSchedule<DogAttackSchedule>();
+		}
+		// On giving up the attack (25%), the dog sometimes marks the body (35%).
+		if ( body.IsValid() && Game.Random.Float() < 0.25f * 0.35f )
+		{
+			var mark = GetSchedule<MarkBodySchedule>();
+			mark.Body = body;
+			return mark;
 		}
 		if ( IsLiveTarget( watchTarget ) ) return WatchPerson( watchTarget, growl: watchTarget != Hero );
 		if ( ActiveSchedule is null && Tags.Has( "postal2_headdog" ) && Mouth.IsValid() && BiteDuration > 0 )
@@ -306,16 +326,17 @@ public sealed partial class MountedPawn
 				PlaySoundAt( Game.Random.FromArray( sounds ), pawn.WorldPosition, distance: 128 * Units.InchesPerUnit, pitch: Game.Random.Float( 0.96f, 1.04f ) );
 				AddTask( new WaitTask( 1 ) );
 				if ( pawn.PleasureResponses is { Length: > 0 } responses )
-					AddTask( new VoiceLineTask( Game.Random.FromArray( responses ) ) );
-				AddTask( new WaitTask( Game.Random.Float() ) );
+					AddTask( new DialogueTask( pawn, "lPleasureResponse", responses, 0 ) );
+				else AddTask( new WaitTask( Game.Random.Float() ) );
 				return;
 			}
 			if ( pawn.IdleSneezeChance > 0 && Game.Random.Float() < pawn.IdleSneezeChance )
 			{
 				bool walking = Game.Random.Float() < 0.5f;
+				if ( !walking ) pawn.Movement.Stop();
 				pawn.PlayGesture( walking ? "pl_walk_sneeze" : "pl_s_sneeze" );
-				var line = pawn.Sneezes is { Length: > 0 } lines ? Game.Random.FromArray( lines ) : default;
-				if ( line.Path is not null ) pawn.PlayVoice( line.Path, false );
+				var line = pawn.Sneezes is { Length: > 0 } lines ? pawn.Scene.GetSystem<DialogueVoices>().Next( pawn.DialogueClass, "lSneezing", lines ) : default;
+				if ( line.Path is not null ) pawn.PlayVoice( line.Path, false, interrupt: true );
 				if ( !walking )
 				{
 					AddTask( new WaitTask( line.Duration + Game.Random.Float() ) );

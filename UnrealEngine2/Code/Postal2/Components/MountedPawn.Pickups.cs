@@ -15,6 +15,6 @@ public sealed partial class MountedPawn
 		var owner = thrower;
 		thrower = null;
 		if ( item.ZombieGrab is { } grab && Game.Random.Float() < grab.Chance ) NoticeZombiePickup( item, grab );
-		if ( owner.IsValid() && owner.GetComponent<PlayerController>().IsValid() ) CallDogs( item, owner );
+		if ( owner.IsValid() && owner.GetComponent<PlayerController>().IsValid() ) CallDogs( item, item.FetchAnimalClass, owner );
 	}
 }

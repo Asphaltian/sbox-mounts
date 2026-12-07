@@ -28,6 +28,8 @@ public sealed partial class MountedPawn
 	{
 		if ( !Networking.IsHost || Health <= 0 ) return;
 		if ( !Zombie && Hero is not null && Hero == death.Victim ) LoseCompanion();
+		if ( ActiveSchedule is DogAttackSchedule attack && attack.Target == death.Victim && MarkTime > 0 )
+			defeatedBody = death.Ragdoll;
 		if ( Police || Animal || ActiveSchedule is not WatchNoiseSchedule watch
 			|| watch.Victim != death.Victim || !death.Victim.IsValid() || !CanWitness( death.Victim ) ) return;
 		ReactToSpectacle( death.Victim.WorldPosition );
