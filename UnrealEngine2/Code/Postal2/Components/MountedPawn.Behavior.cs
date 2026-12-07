@@ -427,7 +427,7 @@ public sealed partial class MountedPawn
 					cat.hissBeforeEscape = false;
 					AddTask( new HissTask( this, cat.Cat.HissDuration ) );
 				}
-				else cat.Vocalize( cat.HurtSounds );
+				else cat.Vocalize( cat.HurtSounds, interrupt: true );
 			}
 			var origin = NoisePosition ?? Attacker.WorldPosition;
 			var offset = (GameObject.WorldPosition - origin).WithZ( 0 );
