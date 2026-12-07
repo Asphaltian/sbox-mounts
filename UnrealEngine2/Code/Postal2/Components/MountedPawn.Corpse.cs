@@ -116,7 +116,7 @@ public sealed partial class MountedPawn
 			if ( armed ) distance = System.MathF.Max( 150 * Units.InchesPerUnit, distance * 0.5f );
 			if ( armedBystander ) distance *= 0.5f;
 			if ( pawn.WorldPosition.Distance( center ) > distance )
-				AddTask( new MoveToTask( center, distance ) { Speed = pawn.Police ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
+				AddTask( new ApproachMovingTargetTask( Body, distance ) { Speed = pawn.Police ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
 			if ( pawn.Police )
 			{
 				AddTask( new ContinueSearchTask( Body ) );
