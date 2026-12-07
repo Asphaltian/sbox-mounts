@@ -494,7 +494,7 @@ internal sealed partial class PawnCatalog
 				case "People/Krotchy": case "PLPawns/PLKrotchy": data.HeadDrawScale = 0.1f; break;
 				case "Postal2Holidays/GaryGhost":
 					data.HeadDrawScale = 0.1f; data.Immune = true;
-					data.Run = "s_run2"; data.Death = null; // The ghost disappears without leaving a body.
+					data.Run = "s_run2"; data.Death = null; data.ForbidRagdoll = true; // The ghost disappears without leaving a body.
 					break;
 				case "PLPawns/ObeseBitch":
 					data.KarmaRig = "BitchDress"; data.Idle = "fatbitch_idle"; data.Walk = "fatbitch_walk"; data.Run = "fatbitch_run";
