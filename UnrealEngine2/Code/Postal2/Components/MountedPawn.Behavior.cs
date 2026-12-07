@@ -20,6 +20,16 @@ public sealed partial class MountedPawn
 	[Property] public string[] CallCat { get; set; }
 	[Property] public string[] HateCat { get; set; }
 
+	internal static bool IsRunningOnContact( BaseNpc npc, PlayerController player )
+	{
+		static bool Running( Vector3 velocity, float walk, float run ) =>
+			run > walk && velocity.WithZ( 0 ).Length > (walk + run) * 0.5f;
+
+		// Wish velocity survives the collision that stops the player.
+		return player.IsValid() ? Running( player.WishVelocity, player.WalkSpeed, player.RunSpeed )
+			: npc?.Movement is { } move && Running( GetVelocity( npc.GameObject ), move.WalkSpeed, move.RunSpeed );
+	}
+
 	internal void BumpedBy( BaseNpc npc )
 	{
 		var running = ActiveSchedule is EscapeSchedule;

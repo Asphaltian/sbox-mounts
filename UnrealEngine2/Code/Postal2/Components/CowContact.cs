@@ -34,12 +34,6 @@ public sealed class CowContact : Component, Component.ICollisionListener
 			return;
 		}
 
-		// The controller keeps the requested velocity even when the collision stops the player.
-		bool running = player.IsValid() ? Running( player.WishVelocity, player.WalkSpeed, player.RunSpeed )
-			: npc?.Movement is { } move && Running( BaseNpc.GetVelocity( actor ), move.WalkSpeed, move.RunSpeed );
-		if ( running ) cow.StartleWhileWalking();
+		if ( MountedPawn.IsRunningOnContact( npc, player ) ) cow.StartleWhileWalking();
 	}
-
-	static bool Running( Vector3 velocity, float walk, float run ) =>
-		run > walk && velocity.WithZ( 0 ).Length > (walk + run) * 0.5f;
 }

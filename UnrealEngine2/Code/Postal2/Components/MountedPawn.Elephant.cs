@@ -40,6 +40,13 @@ public sealed partial class MountedPawn
 		observation = PrepareRearUp( null, chance < 0.05f ? "gore" : "buck" );
 	}
 
+	internal void StartRampageWhileWalking()
+	{
+		if ( ActiveSchedule is not WanderSchedule || Movement.Status != Sandbox.Npcs.Layers.MovementLayer.MovementStatus.Moving || observation is not null ) return;
+		ChargeAt( null );
+		if ( observation is not null ) EndCurrentSchedule();
+	}
+
 	internal void FinishCharge( bool stomp )
 	{
 		EndCurrentSchedule();
