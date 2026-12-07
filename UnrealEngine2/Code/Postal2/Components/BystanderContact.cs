@@ -10,6 +10,8 @@ public sealed class BystanderContact : Component, Component.ICollisionListener
 		if ( !Networking.IsHost || collision.Other.IsTrigger ) return;
 		var other = collision.Other.GameObject;
 		var pawn = GetComponent<MountedPawn>();
+		if ( !pawn.IsValid() || pawn.Health <= 0 || !other.IsValid() ) return;
+
 		if ( other.GetComponentInParent<DeadBodyMarker>() is { } body )
 			pawn.ReactToBodyContact( body );
 		else if ( other.GetComponentInParent<PlayerController>() is { } player )
