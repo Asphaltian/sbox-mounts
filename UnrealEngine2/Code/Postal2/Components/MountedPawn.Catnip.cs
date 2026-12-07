@@ -12,23 +12,28 @@ public sealed partial class MountedPawn
 			|| ActiveSchedule?.Priority >= SchedulePriorities.Survival ) return;
 		EndCurrentSchedule();
 		var visit = GetSchedule<CatnipSchedule>();
-		visit.Tin = tin;
+		visit.SetTin( tin );
 		observation = visit;
 	}
 
 	sealed class CatnipSchedule : BaseSchedule
 	{
-		public CatnipTin Tin;
+		CatnipTin Tin;
 		BBox originalBounds;
 		bool moved, covered;
 		public override int Priority => SchedulePriorities.Ambient;
 		public override bool Interruptible => false;
 
+		public void SetTin( CatnipTin tin )
+		{
+			Tin = tin;
+			originalBounds = tin.GetComponent<ModelRenderer>().Bounds;
+		}
+
 		protected override void OnStart()
 		{
 			moved = covered = false;
 			if ( !Tin.IsValid() ) return;
-			originalBounds = Tin.GetComponent<ModelRenderer>().Bounds;
 			AddTask( new ApproachTinTask( this, Game.Random.Float( 50, 150 ) * Units.InchesPerUnit ) { Speed = ((MountedPawn)Npc).TrotSpeed } );
 		}
 
