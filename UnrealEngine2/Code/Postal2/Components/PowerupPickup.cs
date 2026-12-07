@@ -31,6 +31,7 @@ public abstract class PowerupPickup : BaseInventoryItem, Component.ICollisionLis
 	internal bool Tainted { get; set; }
 	[Property] public int NoticeInterval { get; set; }
 	[Property] public bool AttractsBystanders { get; set; }
+	[Property] public bool RunToDesire { get; set; }
 	GameObject thrower;
 	bool landed;
 	TimeUntil nextNotice;

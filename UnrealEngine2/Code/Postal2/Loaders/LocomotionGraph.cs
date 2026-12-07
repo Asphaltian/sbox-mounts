@@ -63,7 +63,6 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var kissTrigger = kissClip is not null ? builder.BoolParameter( "kiss2" ) : default;
 		var talk = canTalk ? builder.BoolParameter( "talk" ) : default;
 		var gestureEnd = gestures.Length > 0 ? builder.BoolParameter( "gesture_end" ) : default;
-		var talkEnd = canTalk || System.Array.Exists( gestures, IsReply ) ? builder.BoolParameter( "talk_end" ) : default;
 		var talkStyle = canTalk ? builder.FloatParameter( "talk_style", 0, 2 ) : default;
 		var talkRate = canTalk ? builder.FloatParameter( "talk_rate", 0.5f, 2 ) : default;
 		var sitting = canRest ? builder.BoolParameter( "sitting" ) : default;
@@ -79,10 +78,11 @@ internal sealed class LocomotionGraph( string model, float walkSpeed, float trot
 		var proneBegging = proneBeg is null ? default : builder.BoolParameter( "prone_beg" );
 		var proneCowering = proneCower is null ? default : builder.BoolParameter( "prone_cower" );
 		var begging = kneeling is null ? default : builder.BoolParameter( "begging" );
-		var right = canTalk ? FindClip( "s_look_right" ) : null;
-		var left = canTalk ? FindClip( "s_look_left" ) : null;
-		var down = canTalk ? FindClip( "s_look_down" ) : null;
+		var right = FindClip( "s_look_right" );
+		var left = FindClip( "s_look_left" );
+		var down = FindClip( "s_look_down" );
 		bool canGlance = right is not null && left is not null && down is not null;
+		var talkEnd = canTalk || canGlance || System.Array.Exists( gestures, IsReply ) ? builder.BoolParameter( "talk_end" ) : default;
 		var glanceTrigger = canGlance ? builder.BoolParameter( "glance" ) : default;
 		var glanceDirection = canGlance ? builder.FloatParameter( "glance_direction", 0, 2 ) : default;
 		var glanceRate = canGlance ? builder.FloatParameter( "glance_rate", 2f / 3, 2 ) : default;

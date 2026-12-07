@@ -65,6 +65,7 @@ internal sealed partial class WeaponCatalog
 					break;
 				case "NipLidMesh": entry.NipLid = Reference(); break;
 				case "NipBottomMesh": entry.NipDish = Reference(); break;
+				case "bRunToDesire": entry.RunToDesire = tag.BoolValue; break;
 				case "DesireMarkerClass": entry.DesireMarker = Reference(); break;
 				case "projalertclass": entry.ProjectileAlert = Reference(); break;
 				case "NoHitMarkerMade": entry.NoHitMarker = Reference(); break;

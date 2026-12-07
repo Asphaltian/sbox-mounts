@@ -41,7 +41,7 @@ internal sealed partial class WeaponCatalog
 		public readonly Source Source = source;
 		public UnrealPackage.Export Export => Source.Package.Exports[index];
 		public bool DefaultsLoaded;
-		public bool? Edible, AllowMovement, BumpStartsFight;
+		public bool? Edible, RunToDesire, AllowMovement, BumpStartsFight;
 		public int? NotifyTime;
 		public float? AmountToAdd;
 		public string DesireMarker, FetchAnimalClass, NipLid, NipDish;
@@ -333,7 +333,7 @@ internal sealed partial class WeaponCatalog
 			var radius = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.ProjectileRadius ) ?? 0;
 			var interval = string.IsNullOrEmpty( marker ) ? 0 : Inherited( marker, e => e.NotifyTime ) ?? 0;
 			bool donut = string.Equals( marker, "Postal2Game/DonutMarker", StringComparison.OrdinalIgnoreCase );
-			var pickup = new PowerupPrefab( Inherited( itemClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( itemClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, money || donut, money ? Inherited( key, e => e.AmountToAdd ) : null, money ? Inherited( key, e => e.FetchAnimalClass ) : null, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
+			var pickup = new PowerupPrefab( Inherited( itemClass, e => e.Title ) ?? key.Split( '/' )[^1], mesh, Inherited( itemClass, e => e.Icon ), radius * Units.InchesPerUnit, interval, money || donut, (money || donut) && Inherited( marker, e => e.RunToDesire ) == true, money ? Inherited( key, e => e.AmountToAdd ) : null, money ? Inherited( key, e => e.FetchAnimalClass ) : null, Inherited( key, e => e.Mass ).Value, Inherited( key, e => e.AllowMovement ) == true );
 			pickup.Tags.Add( "item" );
 			context.Add( ResourceType.PrefabFile, $"entities/items/{key}.prefab", pickup );
 		}

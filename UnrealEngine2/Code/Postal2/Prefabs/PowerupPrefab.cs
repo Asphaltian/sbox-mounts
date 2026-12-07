@@ -3,7 +3,7 @@ using Sandbox.Mounting;
 
 namespace UnrealEngine2.Postal2;
 
-internal sealed class PowerupPrefab( string title, string mesh, string icon, float noticeRadius, int interval, bool attractsBystanders, float? moneyAmount, string fetchAnimalClass, float mass, bool allowMovement ) : ResourceLoader<GameMount>
+internal sealed class PowerupPrefab( string title, string mesh, string icon, float noticeRadius, int interval, bool attractsBystanders, bool runToDesire, float? moneyAmount, string fetchAnimalClass, float mass, bool allowMovement ) : ResourceLoader<GameMount>
 {
 	protected override object Load()
 	{
@@ -36,6 +36,7 @@ internal sealed class PowerupPrefab( string title, string mesh, string icon, flo
 			item.CanBeKicked = allowMovement;
 			item.NoticeInterval = interval;
 			item.AttractsBystanders = attractsBystanders;
+			item.RunToDesire = runToDesire;
 			if ( icon is not null ) item.DisplayIcon = Texture.Load( $"{mount}/textures/{icon}.vtex" );
 		}
 		return builder.Create();

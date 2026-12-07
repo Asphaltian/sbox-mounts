@@ -52,13 +52,14 @@ public sealed partial class MountedPawn
 			AddTask( new LookAtTask( Pickup.GameObject ) );
 			float delay = 2 * (1 - pawn.Reactivity.Clamp( 0, 1 ));
 			AddTask( new WaitTask( delay ) );
-			AddTask( new ExaminePickupTask( pawn, delay ) );
-			AddTask( new ApproachMovingTargetTask( Pickup.GameObject, 50 * Units.InchesPerUnit ) { Speed = Pickup is MoneyPickup ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
+			AddTask( new ExaminePickupTask( pawn, Pickup, delay ) );
+			AddTask( new ApproachMovingTargetTask( Pickup.GameObject, 50 * Units.InchesPerUnit ) { Speed = Pickup.RunToDesire ? pawn.Movement.RunSpeed : pawn.Movement.WalkSpeed } );
 			AddTask( new CollectPickupTask( this ) );
 		}
 
 		public void RejectPickup( MountedPawn pawn )
 		{
+			pawn.PlayGlance( 2, 1, 1 );
 			pawn.rejectedPickup = Pickup;
 			Pickup = null;
 			if ( pawn.Surprised is { Length: > 0 } lines )
@@ -128,11 +129,12 @@ public sealed partial class MountedPawn
 		}
 	}
 
-	sealed class ExaminePickupTask( MountedPawn pawn, float duration ) : WaitTask( duration )
+	sealed class ExaminePickupTask( MountedPawn pawn, PowerupPickup pickup, float duration ) : WaitTask( duration )
 	{
 		protected override void OnStart()
 		{
 			base.OnStart();
+			if ( !pickup.RunToDesire ) pawn.PlayGlance( 2, 1, 1 );
 			if ( pawn.Hmm is { Length: > 0 } ) pawn.PlayVoice( Game.Random.FromArray( pawn.Hmm ).Path, false );
 		}
 
@@ -178,7 +180,11 @@ public sealed partial class MountedPawn
 				return;
 			}
 			pawn.SetCrouch( true );
-			wait = schedule.Pickup is MoneyPickup ? 0 : 0.5f;
+			if ( !schedule.Pickup.RunToDesire )
+			{
+				pawn.PlayGlance( 2, 1, 1 );
+				wait = 0.5f;
+			}
 		}
 
 		protected override TaskResult OnUpdate()
