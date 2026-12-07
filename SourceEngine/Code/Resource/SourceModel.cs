@@ -44,7 +44,7 @@ internal sealed class SourceModel( SourceGameMount mount, string path, (MdlFile 
 			{
 				try
 				{
-					physics = new PhyFile( phyStream, filename, mdl.Checksum );
+					physics = new PhyFile( phyStream, filename, mdl );
 				}
 				catch ( Exception e ) when ( e is InvalidDataException or NotSupportedException )
 				{
@@ -96,20 +96,30 @@ internal sealed class SourceModel( SourceGameMount mount, string path, (MdlFile 
 		if ( mdl.IsRespawn )
 			return ReadRespawn( mount, filename, mdl, mdlStream, readLighting, open, animationFiles );
 		PhyFile physics = null;
-		var phyPath = System.IO.Path.ChangeExtension( filename, ".phy" );
-		if ( tryOpen( phyPath ) is { } phyStream )
+		try
 		{
-			using ( phyStream )
+			var phyPath = Path.ChangeExtension( filename, ".phy" );
+			using var own = tryOpen( phyPath );
+			if ( own is not null )
+				physics = new PhyFile( own, phyPath, mdl );
+			else if ( !mdl.IsStaticProp )
 			{
-				try
+				// A model can share the ragdoll of an included animation model.
+				foreach ( var include in mdl.ReadIncludedModels( mdlStream ) )
 				{
-					physics = new PhyFile( phyStream, phyPath, mdl.Checksum );
-				}
-				catch ( Exception e ) when ( e is InvalidDataException or NotSupportedException )
-				{
-					Log.Trace( $"{filename}: physics was not imported: {e.Message}" );
+					phyPath = Path.ChangeExtension( include, ".phy" );
+					using var shared = tryOpen( phyPath );
+					if ( shared is null ) continue;
+					var candidate = new PhyFile( shared, phyPath, mdl );
+					if ( candidate.Constraints.Count == 0 ) continue;
+					physics = candidate;
+					break;
 				}
 			}
+		}
+		catch ( Exception e ) when ( e is InvalidDataException or NotSupportedException )
+		{
+			Log.Trace( $"{filename}: physics was not imported: {e.Message}" );
 		}
 		Transform[] referencePose = null;
 		if ( !mdl.IsStaticProp && (physics is null || physics is { Solids.Count: 1, Constraints.Count: 0 }) )
