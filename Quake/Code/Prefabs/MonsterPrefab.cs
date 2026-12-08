@@ -38,7 +38,9 @@ internal abstract class MonsterPrefab( string game, string modelFile, string tit
 			var hull = go.AddComponent<BoxCollider>();
 			hull.Center = Vector3.Up * (height * 0.5f);
 			hull.Scale = new Vector3( radius * 2, radius * 2, height );
-			go.AddComponent<Rigidbody>().Locking = new() { Roll = true, Pitch = true };
+			var body = go.AddComponent<Rigidbody>();
+			body.Locking = new() { Roll = true, Pitch = true };
+			body.EnableImpactDamage = false;
 			if ( flight is { } bounds )
 			{
 				var movement = bounds == FlyingLayer.FlyingBounds.WaterOnly ? go.AddComponent<SwimLayer>() : go.AddComponent<FlyingLayer>();
