@@ -1,0 +1,36 @@
+using Sandbox.Animation;
+
+namespace Quake.Mods.Hipnotic;
+
+internal sealed class GremlinPrefab( string game ) : MonsterPrefab( game, "progs/grem.mdl", "Gremlin", 144 / 1.5f, 80, height: 56 )
+{
+	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
+	{
+		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
+		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
+		var npc = go.AddComponent<Gremlin>();
+		npc.Renderer = renderer;
+		npc.DisplayName = "Gremlin";
+		npc.MaxHealth = 101;
+		npc.Health = 100;
+		npc.EyeHeight = 49;
+		npc.Idle = renderer.Animation.Graph = Clip( "stand.loop" );
+		npc.Run = Clip( "run.loop" );
+		npc.Claw = Clip( "attk" );
+		npc.Lunge = Clip( "lunge" );
+		npc.Jump = Clip( "jump.frames" );
+		npc.Pain = Clip( "pain" );
+		npc.Death = Clip( "death" );
+		npc.DeathC = Clip( "flip" );
+		npc.Gibs = new[] { "h_grem", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
+		npc.GibSound = Sound( "player/udeath" );
+		npc.DeathSound = Sound( "grem/death" );
+		npc.AttackSound = Sound( "grem/attack" );
+		npc.PainSounds = [Sound( "grem/pain1" ), Sound( "grem/pain2" ), Sound( "grem/pain3" )];
+		var claws = new GameObject( go, true, "Claws" ).AddComponent<GremlinClaws>();
+		claws.UsesAmmo = claws.UsesClips = false;
+		claws.PrimaryDelay = 1.1f;
+		claws.Npc = new() { MaxRange = 320, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
+		npc.Weapon = claws;
+	}
+}

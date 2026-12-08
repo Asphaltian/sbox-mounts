@@ -9,6 +9,7 @@ internal abstract class MonsterPrefab( string game, string modelFile, string tit
 	internal static readonly Dictionary<string, (string Model, string Path, System.Func<string, ResourceLoader<GameMount>> Create)> Types = new()
 	{
 		["monster_scourge"] = ("progs/scor.mdl", "npcs/scourge.prefab", game => new Mods.Hipnotic.ScourgePrefab( game )),
+		["monster_gremlin"] = ("progs/grem.mdl", "npcs/gremlin.prefab", game => new Mods.Hipnotic.GremlinPrefab( game )),
 		["monster_shambler"] = ("progs/shambler.mdl", "npcs/shambler.prefab", game => new ShamblerPrefab( game )),
 		["monster_boss"] = ("progs/boss.mdl", "npcs/chthon.prefab", game => new ChthonPrefab( game )),
 		["monster_oldone"] = ("progs/oldone.mdl", "npcs/shub_niggurath.prefab", game => new OldOnePrefab( game )),
