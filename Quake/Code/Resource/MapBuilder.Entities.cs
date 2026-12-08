@@ -713,6 +713,7 @@ partial class MapBuilder
 			RegisterRemoval( entity.TargetName, brush );
 			return;
 		}
+		go.Tags.Add( "world" );
 		var collider = go.AddComponent<ModelCollider>();
 		collider.Model = model;
 		RegisterRemoval( entity.TargetName, collider );

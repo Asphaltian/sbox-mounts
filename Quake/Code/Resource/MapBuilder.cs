@@ -36,6 +36,7 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 
 		world.AddComponent<ModelRenderer>().Model = _worldModel;
 
+		world.Tags.Add( "world" );
 		var collider = world.AddComponent<ModelCollider>();
 		collider.Model = _worldModel;
 		collider.Static = true;
