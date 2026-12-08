@@ -23,7 +23,7 @@ internal static class Blast
 				.WithoutTags( "trigger", "player", "npc", "projectile" ).Run().Hit ) continue;
 			PushPlayer( player, origin, DamageRules.FromAttacker( amount, attacker ) );
 			((Component.IDamageable)target).OnDamage( new DamageInfo( amount, attacker, source.GameObject )
-			{ Origin = origin, Position = center, Tags = ["explosion"] } );
+			{ Origin = origin, Position = center, Tags = ["explosion", "quake_blast"] } );
 		}
 	}
 

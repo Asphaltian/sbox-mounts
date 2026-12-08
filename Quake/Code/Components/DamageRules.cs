@@ -17,6 +17,7 @@ internal sealed class DamageRules( Scene scene ) : GameObjectSystem<DamageRules>
 		}
 		hit.AcceptedDamage = FromAttacker( hit.AcceptedDamage, hit.Instigator );
 		hit.Victim.GetComponent<Armor>()?.Absorb( hit );
+		if ( hit.DamageInfo.Tags.Has( "quake_blast" ) ) hit.AcceptedDamage = System.MathF.Ceiling( hit.AcceptedDamage );
 		if ( hit.Victim.GetComponent<Pentagram>() is { Effective: true } protection ) protection.Block( hit );
 	}
 
