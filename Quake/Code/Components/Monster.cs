@@ -152,6 +152,9 @@ public abstract class Monster : BaseCombatNpc
 		}
 		PlayVoice( DeathSound );
 		var corpse = new GameObject( true, $"{DisplayName} corpse" ) { WorldTransform = Renderer.WorldTransform };
+		var remains = corpse.AddComponent<MonsterCorpse>();
+		remains.Health = deathHealth;
+		remains.Head = Gibs?.FirstOrDefault();
 		var skin = corpse.AddComponent<SkinnedModelRenderer>();
 		skin.Model = Renderer.Model;
 		skin.UseAnimGraph = true;

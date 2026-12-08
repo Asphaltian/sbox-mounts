@@ -25,6 +25,9 @@ internal sealed class GremlinPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.ArmedRun = Clip( "grun.loop" );
 		npc.ArmedPain = Clip( "gpain" );
 		npc.Fire = Clip( "gfire" );
+		npc.Feed = Clip( "maul.loop" );
+		npc.Birth = Clip( "spawn" );
+		npc.BiteSound = Sound( "demon/dhit2" );
 		npc.Death = Clip( "death" );
 		npc.DeathC = Clip( "flip" );
 		npc.Gibs = new[] { "h_grem", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();

@@ -2,9 +2,9 @@ using Sandbox.Animation;
 
 namespace Quake.Mods.Hipnotic;
 
-public sealed class Gremlin : Monster, BaseCombatWeapon.IEvents
+public sealed partial class Gremlin : Monster, BaseCombatWeapon.IEvents
 {
-	public enum Activity { Idle, Run, Claw, Lunge, Jump, Land, Pain }
+	public enum Activity { Idle, Run, Claw, Lunge, Jump, Land, Pain, Feed, Birth }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince ActionTime { get; private set; }
 	[Property] public Graph Claw { get; set; }
@@ -68,12 +68,17 @@ public sealed class Gremlin : Monster, BaseCombatWeapon.IEvents
 			Inventory.Drop( gun );
 			EndCurrentSchedule();
 		}
-		if ( Networking.IsHost && Health > 0 ) Advance();
+		if ( Networking.IsHost && Health > 0 )
+		{
+			if ( !gun.IsValid() && Action is Activity.Idle or Activity.Run && search <= 0 )
+				FindMeal();
+			Advance();
+		}
 		if ( !Renderer.IsValid() ) return;
 		var graph = gun.IsValid() && gun.IsHeld
 			? Action == Activity.Pain ? ArmedPain : firing > 0 ? Fire : IsTravelling ? ArmedRun : ArmedIdle
 			: Action switch { Activity.Run => TravelGraph, Activity.Claw => Claw, Activity.Lunge => Lunge,
-			Activity.Jump or Activity.Land => Jump, Activity.Pain => Pain, _ => Idle };
+			Activity.Jump or Activity.Land => Jump, Activity.Pain => Pain, Activity.Feed => Feed, Activity.Birth => Birth, _ => Idle };
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 		if ( Action is Activity.Jump or Activity.Land )
 		{
@@ -86,6 +91,23 @@ public sealed class Gremlin : Monster, BaseCombatWeapon.IEvents
 	{
 		switch ( Action )
 		{
+			case Activity.Feed:
+				if ( !meal.IsValid() || meal.GameObject.IsDestroyed || !CanReachMeal() ) Begin( Activity.Idle );
+				else if ( ActionTime >= nextBite * 0.1f )
+				{
+					nextBite += nextBite % 13 == 5 ? 2 : 11;
+					PlayVoice( BiteSound );
+					if ( meal.Bite() )
+					{
+						Health = System.Math.Min( MaxHealth, Health + Game.Random.Float( 150, 250 ) );
+						TrySplit();
+						Begin( Activity.Idle );
+					}
+				}
+				break;
+			case Activity.Birth:
+				if ( ActionTime >= 0.6f ) Begin( Activity.Idle );
+				break;
 			case Activity.Claw or Activity.Lunge:
 				if ( !acted && ActionTime >= (Action == Activity.Claw ? 0.5f : 0.7f) )
 				{
