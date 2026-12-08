@@ -1,0 +1,134 @@
+using Sandbox.Animation;
+
+namespace Quake;
+
+public sealed class Spawn : Monster
+{
+	public enum Activity { Stand, Run, Jump, Fly }
+	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
+	[Property] public Graph Jump { get; set; }
+	[Property] public Graph Fly { get; set; }
+	[Property] public string HitSound { get; set; }
+	[Property] public string LandSound { get; set; }
+	[Property] public string ExplosionSound { get; set; }
+	[Property] public string ExplosionSprite { get; set; }
+	protected override float GibThreshold => float.NegativeInfinity;
+	private GameObject enemy;
+	private TimeSince jumpTime;
+	private bool launched;
+	private float speedSquared;
+
+	internal void BeginJump()
+	{
+		if ( !Networking.IsHost || Action is Activity.Jump or Activity.Fly || !IsOnGround || !Senses.IsValid() ) return;
+		enemy = Senses.FindBestTarget();
+		if ( enemy.IsValid() ) WindUp();
+	}
+
+	private void WindUp()
+	{
+		Action = Activity.Jump;
+		jumpTime = 0;
+		launched = false;
+	}
+
+	private void Leap()
+	{
+		var forward = enemy.IsValid() ? (enemy.WorldPosition - WorldPosition).WithZ( 0 ).Normal : WorldRotation.Forward;
+		var velocity = forward * 600 + Vector3.Up * Game.Random.Float( 200, 350 );
+		speedSquared = velocity.LengthSquared;
+		launched = true;
+		Launch( velocity );
+	}
+
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( Networking.IsHost && Health > 0 )
+		{
+			if ( Action == Activity.Jump )
+			{
+				if ( !launched && jumpTime >= 0.4f ) Leap();
+				if ( jumpTime >= 0.6f ) Action = Activity.Fly;
+			}
+			if ( Action == Activity.Fly )
+			{
+				if ( IsOnGround )
+				{
+					if ( enemy.IsValid() ) WindUp();
+					else { launched = false; Action = Activity.Stand; }
+				}
+				else if ( jumpTime >= 2.1f )
+				{
+					jumpTime = 0.4f;
+					Leap();
+				}
+			}
+			else if ( Action != Activity.Jump ) Action = IsTravelling ? Activity.Run : Activity.Stand;
+		}
+		if ( !Renderer.IsValid() ) return;
+		var graph = Action switch { Activity.Run => TravelGraph, Activity.Jump => Jump, Activity.Fly => Fly, _ => Idle };
+		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		base.OnFixedUpdate();
+		if ( Networking.IsHost && launched && GetComponent<Rigidbody>() is { } body )
+			speedSquared = body.Velocity.LengthSquared;
+	}
+
+	internal void Touch( GameObject other )
+	{
+		if ( !Networking.IsHost || !launched || Health <= 0 || !other.IsValid() ) return;
+		if ( other.GetComponentInParent<IDamageable>() is { } victim && victim is not Spawn )
+		{
+			if ( speedSquared <= 400 * 400 ) return;
+			Hit( other, Game.Random.Float( 10, 20 ) );
+			PlayVoice( HitSound );
+		}
+		else PlayVoice( LandSound );
+	}
+
+	protected override void ConfigureCorpse( GameObject corpse )
+	{
+		var blast = corpse.AddComponent<SpawnExplosion>();
+		blast.Sound = ExplosionSound;
+		blast.Sprite = ExplosionSprite;
+		blast.Travel = GetComponent<Rigidbody>()?.Velocity.Normal ?? Vector3.Zero;
+	}
+}
+
+public sealed class BounceAttack : BaseCombatWeapon
+{
+	public override void PrimaryAttack() => (Holder as Spawn)?.BeginJump();
+}
+
+[Hide]
+public sealed class BounceContact : Component, Component.ICollisionListener
+{
+	[Property] public Spawn Monster { get; set; }
+
+	void ICollisionListener.OnCollisionStart( Collision hit )
+	{
+		if ( Monster.IsValid() ) Monster.Touch( hit.Other.GameObject );
+	}
+}
+
+[Hide]
+public sealed class SpawnExplosion : Component
+{
+	[Property] public string Sound { get; set; }
+	[Property] public string Sprite { get; set; }
+	[Property] public Vector3 Travel { get; set; }
+	private TimeSince age = 0;
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !Networking.IsHost || age < 0.1f ) return;
+		Blast.Damage( this, GameObject, WorldPosition, 120 );
+		if ( Sound is not null ) MapAudio.Play( Sound, WorldPosition );
+		if ( Sprite is not null ) Blast.Show( Sprite, WorldPosition - Travel * 8 );
+		GameObject.Destroy();
+	}
+}

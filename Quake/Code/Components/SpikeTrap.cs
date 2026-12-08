@@ -1,0 +1,38 @@
+namespace Quake;
+
+[Hide]
+public sealed class SpikeTrap : Component
+{
+	[Property] public Model Projectile { get; set; }
+	public enum ProjectileKind { Spike, SuperSpike, Laser }
+	[Property] public ProjectileKind Kind { get; set; }
+	[Property] public string FireSound { get; set; }
+	[Property] public string ImpactSound { get; set; }
+	[Property] public float Interval { get; set; }
+	[Property] public float InitialDelay { get; set; }
+
+	protected override void OnStart()
+	{
+		if ( Networking.IsHost && Interval > 0 ) _ = Repeat();
+	}
+
+	private async Task Repeat()
+	{
+		await GameTask.DelaySeconds( InitialDelay );
+		while ( IsValid && Networking.IsHost )
+		{
+			Fire( 500f );
+			await GameTask.DelaySeconds( Interval );
+		}
+	}
+
+	public void Activate() => Fire( Kind == ProjectileKind.Laser ? 600f : 500f );
+
+	private void Fire( float speed )
+	{
+		if ( !Networking.IsHost ) return;
+		if ( FireSound is not null ) MapAudio.Play( FireSound, WorldPosition );
+		int damage = Kind switch { ProjectileKind.Laser => 15, ProjectileKind.SuperSpike => 18, _ => 9 };
+		Nail.Launch( GameObject, GameObject, Projectile, WorldTransform, damage, speed, Kind == ProjectileKind.Laser ? 5f : 6f, ImpactSound );
+	}
+}

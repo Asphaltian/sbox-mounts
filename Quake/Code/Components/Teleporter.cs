@@ -1,0 +1,94 @@
+namespace Quake;
+
+[Hide]
+public sealed class Teleporter : Component, Component.ITriggerListener
+{
+	[Property] public GameObject Destination { get; set; }
+	[Property] public bool NeedsActivation { get; set; }
+	[Property] public Doo OnTeleport { get; set; }
+	[Property] public bool PlayersOnly { get; set; }
+	[Property] public string[] Sounds { get; set; }
+	[Property] public Color32[] Colors { get; set; }
+	private TimeUntil activeUntil;
+
+	public void Activate()
+	{
+		if ( !Networking.IsHost ) return;
+		activeUntil = 0.2f;
+		if ( GetComponent<Collider>() is { } trigger )
+			foreach ( var other in trigger.Touching.ToArray() ) Touch( other );
+	}
+
+	void ITriggerListener.OnTriggerEnter( Collider other ) => Touch( other );
+
+	private void Touch( Collider other )
+	{
+		if ( !Networking.IsHost || !Destination.IsValid() || !other.IsValid() || (NeedsActivation && activeUntil <= 0) ) return;
+		var player = other.GetComponentInParent<PlayerController>();
+		if ( player.IsValid() )
+		{
+			if ( player.GetComponents<IDamageable>().Any( v => v.MaxHealth > 0 && v.Health <= 0 ) ) return;
+			RunDoo( OnTeleport, c => c.SetArgument( "user", player.GameObject ) );
+			if ( !Destination.IsValid() || !player.IsValid() ) return;
+			var arrival = Destination.WorldTransform;
+			PlayEffects( player.WorldPosition, arrival );
+			var position = arrival.Position;
+			var radius = player.BodyRadius;
+			Telefrag.Place( player.GameObject, position, new BBox( new Vector3( -radius, -radius, 0 ), new Vector3( radius, radius, player.CurrentHeight ) ), true );
+			if ( player.IsProxy && player.Network.Owner is { } owner )
+			{
+				using var recipient = Rpc.FilterInclude( owner );
+				MoveOwner( player.GameObject, position, arrival.Rotation );
+			}
+			else MovePlayer( player, position, arrival.Rotation );
+			return;
+		}
+
+		if ( PlayersOnly || other.GetComponentInParent<Sandbox.Npcs.BaseNpc>() is not { } npc || npc.Health <= 0 ) return;
+		RunDoo( OnTeleport, c => c.SetArgument( "user", npc.GameObject ) );
+		if ( !Destination.IsValid() || !npc.IsValid() ) return;
+		var npcArrival = Destination.WorldTransform;
+		PlayEffects( npc.WorldPosition, npcArrival );
+		var bounds = other.GetWorldBounds();
+		Telefrag.Place( npc.GameObject, npcArrival.Position, new BBox( bounds.Mins - npc.WorldPosition, bounds.Maxs - npc.WorldPosition ), false );
+		if ( !npc.IsValid() || npc.Health <= 0 ) return;
+		npc.WorldPosition = npcArrival.Position;
+		npc.WorldRotation = npcArrival.Rotation;
+		npc.GetComponent<NavMeshAgent>()?.SetAgentPosition( npc.WorldPosition );
+		npc.Transform.ClearInterpolation();
+	}
+
+	private void PlayEffects( Vector3 feet, Transform arrival )
+	{
+		var from = feet + Vector3.Up * 24;
+		var to = arrival.Position + Vector3.Up * 24 + arrival.Rotation.Forward * 32;
+		ShowSplash( from, to );
+		if ( Sounds is not { Length: > 0 } sounds ) return;
+		MapAudio.Play( Game.Random.FromArray( sounds ), from, delay: 0.2f );
+		MapAudio.Play( Game.Random.FromArray( sounds ), to, delay: 0.2f );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void ShowSplash( Vector3 from, Vector3 to )
+	{
+		if ( Application.IsHeadless || Colors is not { Length: > 0 } ) return;
+		TeleportSplash.Draw( from, Colors );
+		TeleportSplash.Draw( to, Colors );
+	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private static void MoveOwner( GameObject actor, Vector3 position, Rotation rotation )
+	{
+		if ( actor.IsValid() && !actor.IsProxy && actor.GetComponent<PlayerController>() is { } player )
+			MovePlayer( player, position, rotation );
+	}
+
+	private static void MovePlayer( PlayerController player, Vector3 position, Rotation rotation )
+	{
+		player.WorldPosition = position;
+		player.EyeAngles = rotation.Angles();
+		player.PreventGrounding( Time.Delta );
+		if ( player.GetComponent<Rigidbody>() is { } body ) body.Velocity = rotation.Forward * 300;
+		player.Transform.ClearInterpolation();
+	}
+}

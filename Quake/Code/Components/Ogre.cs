@@ -1,0 +1,106 @@
+using Sandbox.Animation;
+
+namespace Quake;
+
+public sealed class Ogre : Monster
+{
+	public enum Activity { Idle, Run, Shoot, Swing, Smash, PainA, PainB, PainC, PainD, PainE }
+	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
+	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
+	[Property] public Graph Shoot { get; set; }
+	[Property] public Graph Swing { get; set; }
+	[Property] public Graph Smash { get; set; }
+	[Property] public Graph[] Pain { get; set; }
+	[Property] public string PainSound { get; set; }
+	[Property] public string SawSound { get; set; }
+	[Property] public string FireSound { get; set; }
+	protected override float GibThreshold => -80;
+
+	private GameObject enemy;
+	private TimeUntil finish, nextPain;
+	private int nextFrame;
+
+	internal void BeginAttack()
+	{
+		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
+		enemy = Senses.FindBestTarget();
+		if ( !enemy.IsValid() ) return;
+		AttackTime = 0;
+		if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) < 120 * 120 )
+		{
+			Action = Game.Random.Float() < 0.5f ? Activity.Swing : Activity.Smash;
+			nextFrame = Action == Activity.Swing ? 4 : 5;
+			finish = 1.4f;
+			PlayVoice( SawSound );
+			Movement?.MoveTo( enemy.WorldPosition, 40, 100, enemy );
+		}
+		else
+		{
+			Action = Activity.Shoot;
+			nextFrame = 3;
+			finish = 0.7f;
+		}
+	}
+
+	protected override void OnUpdate()
+	{
+		base.OnUpdate();
+		if ( Networking.IsHost && Health > 0 )
+		{
+			int last = Action switch { Activity.Shoot => 3, Activity.Swing or Activity.Smash => 10, _ => -1 };
+			while ( enemy.IsValid() && nextFrame <= last && AttackTime >= nextFrame * 0.1f )
+			{
+				nextFrame++;
+				if ( Action == Activity.Shoot && Weapon is OgreWeapon gun )
+				{
+					PlayVoice( FireSound );
+					gun.FireGrenade( this, enemy );
+				}
+				else if ( Action != Activity.Shoot ) Saw();
+			}
+			if ( finish <= 0 ) Action = IsTravelling ? Activity.Run : Activity.Idle;
+		}
+		if ( !Renderer.IsValid() ) return;
+		var graph = Action switch { Activity.Run => TravelGraph, Activity.Swing => Swing, Activity.Smash => Smash, Activity.Shoot => Shoot,
+			>= Activity.PainA => Pain?.ElementAtOrDefault( (int)Action - (int)Activity.PainA ), _ => Idle };
+		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		if ( Action == Activity.Shoot )
+		{
+			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 6 );
+			Renderer.Animation.Parameters.TrySet( "frame", (float)(frame >= 2 ? frame - 1 : frame) );
+		}
+	}
+
+	private void Saw()
+	{
+		if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) > 100 * 100 ) return;
+		if ( Scene.Trace.Ray( EyePosition, enemy.WorldPosition + Vector3.Up * 24 ).IgnoreGameObjectHierarchy( GameObject )
+			.IgnoreGameObjectHierarchy( enemy ).WithoutTags( "trigger" ).Run().Hit ) return;
+		float damage = (Game.Random.Float() + Game.Random.Float() + Game.Random.Float()) * 4;
+		enemy.GetComponentInParent<IDamageable>()?.OnDamage( new DamageInfo( damage, GameObject, GameObject )
+			{ Position = enemy.WorldPosition, Origin = WorldPosition, Tags = ["melee"] } );
+	}
+
+	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	{
+		base.OnDamaged( hit );
+		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		float roll = Game.Random.Float();
+		Action = roll < 0.25f ? Activity.PainA : roll < 0.5f ? Activity.PainB : roll < 0.75f ? Activity.PainC : roll < 0.88f ? Activity.PainD : Activity.PainE;
+		finish = Action switch { Activity.PainA => 0.5f, Activity.PainB => 0.3f, Activity.PainC => 0.6f, Activity.PainD => 1.6f, _ => 1.5f };
+		nextPain = Action >= Activity.PainD ? 2 : 1;
+		PlayVoice( PainSound );
+	}
+}
+
+public sealed class OgreWeapon : Launcher
+{
+	public override void PrimaryAttack() => (Holder as Ogre)?.BeginAttack();
+
+	internal void FireGrenade( Ogre ogre, GameObject target )
+	{
+		if ( Missile is not { IsError: false } ) return;
+		var direction = (target.WorldPosition - ogre.WorldPosition).Normal;
+		SpawnProjectile( ogre.GameObject, ogre.WorldPosition + Vector3.Up * 24, ogre.WorldRotation, (direction * 600).WithZ( 200 ), 40 );
+	}
+}
