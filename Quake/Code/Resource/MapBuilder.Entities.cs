@@ -548,10 +548,12 @@ partial class MapBuilder
 
 	private void Wire( Quake.BSP.File.ObjectEntry entity, Action<Doo> assign )
 	{
-		var name = entity.GetString( "target" );
-		var kill = entity.GetString( "killtarget" );
+		Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), entity.GetValue<float>( "delay" ), assign );
+	}
+
+	private void Wire( string name, string kill, float delay, Action<Doo> assign )
+	{
 		if ( string.IsNullOrEmpty( name ) && string.IsNullOrEmpty( kill ) ) return;
-		var delay = entity.GetValue<float>( "delay" );
 		wiring.Add( () =>
 		{
 			var blocks = new List<Doo.Block>();
@@ -757,7 +759,7 @@ partial class MapBuilder
 				AddPlatform( go, entity, bspModel );
 				break;
 
-			case "func_train":
+			case "func_train" or "func_train2":
 				AddTrain( go, entity, center - bspModel.Mins + Vector3.One );
 				break;
 
