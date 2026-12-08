@@ -236,6 +236,8 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 				// Full bright frames ignore sector light; maps tint the rest by their sector's light.
 				renderer.Lighting = !bright && type.Id != 58;
 
+				AddThumbnailCamera( go, first, c, scale );
+
 				if ( (type.Flags & ThingTypeFlags.Solid) != 0 )
 				{
 					var box = go.AddComponent<BoxCollider>();
@@ -267,6 +269,35 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 	{
 		if ( stack.FindSound( lump, out var owner ) is null ) return null;
 		return GameResource.Load<SoundEvent>( Host.Url( GameMount.SoundEventPath( owner.Name, lump ) ) );
+	}
+
+	/// <summary>
+	/// Frames the thumbnail on the first frame's picture, front on: fitting the prefab's bounds would take in its
+	/// colliders (a pickup's trigger, a monster's hull) and leave the sprite small.
+	/// </summary>
+	private static void AddThumbnailCamera( GameObject go, SpriteFrame frame, SpriteCanvas canvas, float scale )
+	{
+		const float FieldOfView = 15f;
+		const float Padding = 0.1f;
+
+		// The picture's middle, from the origin: x right and y down in pixels, as the canvas places it
+		var width = frame.Patch.Width;
+		var height = frame.Patch.Height;
+		float left = frame.Left;
+		float top = -frame.Patch.TopOffset - canvas.Lift;
+
+		var rotation = Rotation.FromYaw( 180 );
+		var centre = rotation.Right * (left + width * 0.5f) * scale - Vector3.Up * (top + height * 0.5f) * scale;
+		float extent = MathF.Max( width, height ) * 0.5f * scale * (1f + Padding);
+		float distance = extent / MathF.Tan( FieldOfView * 0.5f * MathF.PI / 180f );
+
+		// Not EditorOnly: that's stripped when the prefab loads into its cache scene, which isn't an editor scene
+		var thumbnail = new GameObject( go, true, "Thumbnail" )
+		{
+			LocalRotation = rotation,
+			LocalPosition = centre - rotation.Forward * distance
+		};
+		thumbnail.AddComponent<ThumbnailCamera>().FieldOfView = FieldOfView;
 	}
 
 	protected override void Shutdown()
