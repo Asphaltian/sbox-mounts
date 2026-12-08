@@ -32,6 +32,7 @@ public sealed class Chaingun : PairedAttackWeapon
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 4 ) return;
 		int tic = CycleTic;
 		DrawFrame( painter, center, tic is >= 4 and < 8 ? 1 : 0 );

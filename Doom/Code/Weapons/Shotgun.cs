@@ -56,6 +56,8 @@ public sealed class Shotgun : Weapon
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
+
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != (DoubleBarrel ? 10 : 6) ) return;
 		int tic = attack is { } elapsed ? (int)(elapsed * 35) : -1;
 		if ( DoubleBarrel )

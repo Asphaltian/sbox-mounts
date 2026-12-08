@@ -62,6 +62,8 @@ public sealed class StarterWeapon : Weapon
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
+
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 4 ) return;
 		int tic = swing is { } elapsed ? (int)(elapsed * 35) : -1;
 		if ( ThingId == Pistol )

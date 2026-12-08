@@ -77,6 +77,7 @@ public sealed class CalamityBlade : Weapon
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 26 ) return;
 		if ( Recovery > 0 )
 		{

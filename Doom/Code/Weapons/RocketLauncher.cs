@@ -6,6 +6,8 @@ public sealed class RocketLauncher : ChargedLauncher
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
+
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 6 ) return;
 		int tic = AttackTic;
 		DrawFrame( painter, center, tic is >= 0 and < 20 ? 1 : 0 );

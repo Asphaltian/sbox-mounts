@@ -35,6 +35,7 @@ public sealed class PlasmaRifle : ProjectileWeapon
 
 	public override void DrawHud( Painter painter, Vector2 center )
 	{
+		base.DrawHud( painter, center );
 		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 4 ) return;
 		int tic = shot is { } elapsed ? (int)(elapsed * 35) : -1;
 		DrawFrame( painter, center, tic is >= 3 and < 23 ? 1 : 0 );

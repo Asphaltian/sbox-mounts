@@ -111,4 +111,15 @@ public abstract class Weapon : BaseCombatWeapon
 			? Color.Black.WithAlpha( 0.35f ) : Color.White;
 		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), tint, Sandbox.Rendering.FilterMode.Point );
 	}
+
+	public override void DrawCrosshair( Painter painter, Vector2 center )
+	{
+		using var scope = painter.Scope();
+		var color = !HasPrimaryAmmo() || IsReloading || NextPrimaryFire > 0 ? CrosshairNoShoot : CrosshairCanShoot;
+
+		painter.BlendMode = BlendMode.Normal;
+		painter.Fill = color;
+		painter.Stroke = Stroke.Solid( Color.Black, 1f ).WithAlignment( Stroke.StrokeAlignment.Outside );
+		painter.Circle( center, 1.5f );
+	}
 }
