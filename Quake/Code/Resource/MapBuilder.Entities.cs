@@ -122,7 +122,9 @@ partial class MapBuilder
 				if ( Host.AssetPath( PakDir, "progs/s_bubble.spr", "sprite" ) is { } bubblePath && GameResource.Load<Sprite>( bubblePath ) is { } bubbles )
 				{
 					var source = new GameObject( world, true, "Air bubbles" ) { WorldPosition = entity.Position };
-					source.AddComponent<BubbleEmitter>().Sprite = bubbles;
+					var emitter = source.AddComponent<BubbleEmitter>();
+					emitter.Sprite = bubbles;
+					RegisterRemoval( entity.TargetName, emitter );
 				}
 				return;
 			case "light_globe":
@@ -379,6 +381,7 @@ partial class MapBuilder
 			trap.InitialDelay = MathF.Max( 0, trap.Interval + entity.GetValue<float>( "ltime" ) + entity.GetValue<float>( "nextthink" ) );
 		}
 		RegisterInput( entity.TargetName, trap, "Quake.SpikeTrap.Activate" );
+		RegisterRemoval( entity.TargetName, trap );
 	}
 
 	private void SpawnFlame( Quake.BSP.File.ObjectEntry entity )
