@@ -78,7 +78,7 @@ partial class AliasModel
 		}
 	}
 
-	private static string SequenceName( string name )
+	private static ReadOnlySpan<char> SequenceName( ReadOnlySpan<char> name )
 	{
 		int end = name.Length;
 		while ( end > 0 && char.IsAsciiDigit( name[end - 1] ) ) end--;
@@ -95,7 +95,14 @@ partial class AliasModel
 			var poses = parent.animation;
 			bool loop = name.EndsWith( ".loop", StringComparison.OrdinalIgnoreCase );
 			string action = loop ? name[..^5] : name;
-			bool Matches( Pose pose ) => SequenceName( pose.Name ).Equals( action, StringComparison.OrdinalIgnoreCase );
+			bool Matches( Pose pose )
+			{
+				var frame = pose.Name.AsSpan();
+				// Some models keep the source mesh filename, e.g. spike1.asc through spike9.asc.
+				if ( frame.EndsWith( ".asc", StringComparison.OrdinalIgnoreCase ) && !action.EndsWith( ".asc", StringComparison.OrdinalIgnoreCase ) )
+					frame = frame[..^4];
+				return SequenceName( frame ).Equals( action, StringComparison.OrdinalIgnoreCase );
+			}
 			int first = Array.FindIndex( poses, Matches );
 			if ( first < 0 ) return null;
 			int end = first + 1;
