@@ -22,7 +22,7 @@ partial class MapBuilder
 		float wait = entity.GetValue<float>( "wait" );
 		counter.Interval = wait == 0 ? 1 : wait;
 		counter.StartDelay = entity.GetValue<float>( "delay" );
-		counter.Flags = (Counter.Options)(entity.GetValue<int>( "spawnflags" ) & 127);
+		counter.Behavior = (Counter.Options)(entity.GetValue<int>( "spawnflags" ) & 127);
 		RegisterInput( entity.TargetName, counter, "Quake.Mods.Hipnotic.Counter.Activate" );
 		RegisterRemoval( entity.TargetName, counter );
 		Wire( entity, action => counter.OnCount = action );

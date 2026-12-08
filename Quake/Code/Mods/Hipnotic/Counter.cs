@@ -5,7 +5,7 @@ public sealed class Counter : Component
 {
 	[System.Flags]
 	public enum Options { Toggle = 1, Loop = 2, Step = 4, Reset = 8, Random = 16, FinishCount = 32, StartOn = 64 }
-	[Property] public Options Flags { get; set; }
+	[Property] public Options Behavior { get; set; }
 	[Property] public int Limit { get; set; }
 	[Property] public float Interval { get; set; }
 	[Property] public float StartDelay { get; set; }
@@ -17,7 +17,7 @@ public sealed class Counter : Component
 
 	protected override void OnStart()
 	{
-		autoStart = Flags.HasFlag( Options.StartOn );
+		autoStart = Behavior.HasFlag( Options.StartOn );
 		next = 0.1f;
 	}
 
@@ -27,12 +27,12 @@ public sealed class Counter : Component
 		autoStart = false;
 		if ( running )
 		{
-			if ( Flags.HasFlag( Options.Toggle ) ) Stop();
+			if ( Behavior.HasFlag( Options.Toggle ) ) Stop();
 			return;
 		}
 		running = true;
 		finishCycle = false;
-		if ( Flags.HasFlag( Options.Reset ) ) step = Value = 0;
+		if ( Behavior.HasFlag( Options.Reset ) ) step = Value = 0;
 		next = StartDelay;
 		if ( StartDelay == 0 ) Tick();
 	}
@@ -46,22 +46,22 @@ public sealed class Counter : Component
 
 	private void Stop()
 	{
-		if ( step != 0 && Flags.HasFlag( Options.FinishCount ) ) finishCycle = true;
+		if ( step != 0 && Behavior.HasFlag( Options.FinishCount ) ) finishCycle = true;
 		else running = finishCycle = false;
 	}
 
 	private void Tick()
 	{
 		step++;
-		Value = Flags.HasFlag( Options.Random ) ? Game.Random.Int( 1, Limit ) : step;
+		Value = Behavior.HasFlag( Options.Random ) ? Game.Random.Int( 1, Limit ) : step;
 		next = Interval;
 		RunDoo( OnCount, c => c.SetArgument( "user", GameObject ) );
-		if ( Flags.HasFlag( Options.Step ) ) Stop();
+		if ( Behavior.HasFlag( Options.Step ) ) Stop();
 		if ( step < Limit ) return;
 		step = 0;
-		if ( finishCycle || !Flags.HasFlag( Options.Loop ) )
+		if ( finishCycle || !Behavior.HasFlag( Options.Loop ) )
 		{
-			if ( Flags.HasFlag( Options.Toggle ) ) Stop();
+			if ( Behavior.HasFlag( Options.Toggle ) ) Stop();
 			else GameObject.Destroy();
 		}
 	}
