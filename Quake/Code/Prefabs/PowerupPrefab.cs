@@ -21,7 +21,7 @@ internal sealed class PowerupPrefab( string game, ArtifactItem item ) : BoxPicku
 		string Sound( string suffix ) => Host.AssetPath( directory, $"sound/items/{item.Sound}{suffix}.wav", "vsnd" );
 		pickup.PickupSound = Sound( item.Kind == Artifact.Ring ? "1" : "" );
 		pickup.WarningSound = Sound( "2" );
-		if ( item.Kind is Artifact.Pentagram or Artifact.Ring ) pickup.HitSound = Sound( "3" );
+		if ( item.Kind is Artifact.Pentagram or Artifact.Ring or Artifact.QuadDamage ) pickup.HitSound = Sound( "3" );
 		if ( item.Kind == Artifact.Ring ) pickup.EyesPath = Host.AssetPath( directory, "progs/eyes.mdl", "vmdl" );
 		return true;
 	}

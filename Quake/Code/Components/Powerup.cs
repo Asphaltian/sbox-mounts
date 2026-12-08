@@ -29,7 +29,18 @@ public abstract class Powerup : Component
 public sealed class Biosuit : Powerup { }
 
 [Hide]
-public sealed class QuadDamage : Powerup { }
+public sealed class QuadDamage : Powerup, BaseCombatWeapon.IEvents
+{
+	internal string AttackSound { get; set; }
+	private TimeUntil nextSound;
+
+	void BaseCombatWeapon.IEvents.OnWeaponEvent( BaseCombatWeapon weapon, string name )
+	{
+		if ( !Networking.IsHost || name != WeaponEvents.Attack || !Effective || nextSound > 0 || AttackSound is null ) return;
+		nextSound = 1;
+		MapAudio.Play( AttackSound, WorldPosition );
+	}
+}
 
 [Hide]
 public sealed class Pentagram : Powerup
@@ -76,6 +87,7 @@ public sealed class PowerupPickup : BaseInventoryItem
 			ring.IdleSound = HitSound;
 		}
 		if ( effect is Pentagram protection ) protection.HitSound = HitSound;
+		if ( effect is QuadDamage quad ) quad.AttackSound = HitSound;
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
 		GameObject.Destroy();

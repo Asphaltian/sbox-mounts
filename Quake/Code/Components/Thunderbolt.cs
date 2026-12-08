@@ -21,6 +21,7 @@ public sealed class Thunderbolt : LightningWeapon
 		nextShot = PrimaryDelay;
 		if ( underwater )
 		{
+			PostWeaponEvent( WeaponEvents.Attack );
 			Blast.Damage( this, Attacker, origin, cells * 35 );
 			return;
 		}
