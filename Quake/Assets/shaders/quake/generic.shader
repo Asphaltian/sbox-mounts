@@ -21,7 +21,7 @@ Mode( Depth, S_MODE_DEPTH );
 struct VertexInput
 {
 	#include "sbox/common_vertex_input.slangh"
-	uint4 vLightStyles : BLENDINDICES10 < Semantic( BlendIndices ); >;
+	float4 vLightStyles : COLOR0 < Semantic( Color ); >;
 };
 
 struct PixelInput
@@ -36,19 +36,17 @@ struct PixelInput
 CreateInputTexture2D( LightstyleTex, Srgb, 8, "None", "_color", ",0/,0/0", Default4( 1.00, 1.00, 1.00, 1.00 ) );
 Texture2D g_tLightstyleTex < Channel( RGBA, Box( LightstyleTex ), Linear ); OutputFormat( RGBA8888 ); SrgbRead( false ); >;
 
-uint g_nLightsOff < Attribute( "QuakeLightsOff" ); Default( 0 ); >;
+uint g_nLightOverrides < Attribute( "QuakeLightOverrides" ); Default( 0 ); >;
 
 float GetLightstyleValue(int styleIndex)
 {
-	if ( styleIndex >= 32 && styleIndex < 64 ) return (g_nLightsOff & (1u << (styleIndex - 32))) ? 0.0 : 1.0;
-	if ( styleIndex >= 12 ) return 1.0;
-	int frame = (int)(g_flTime * 10.0) % 64;
+	if ( styleIndex >= 32 && styleIndex < 64 ) return ((g_nLightOverrides ^ 0x80000000u) & (1u << (styleIndex - 32))) ? 0.0 : 1.0;
+	if ( styleIndex == 0 || styleIndex >= 12 ) return 1.0;
 	int row = styleIndex / 4;
 	int channel = styleIndex % 4;
-	uint2 texelCoords = uint2(frame, row);
-	float4 rgba = g_tLightstyleTex.Load(int3(texelCoords, 0));
-	float ch = rgba[channel] * 255.0;
-	if (ch < 97.0 || ch > 122.0) ch = 109.0;
+	uint length = uint( round( g_tLightstyleTex.Load( int3( 63, row, 0 ) )[channel] * 255.0 ) );
+	uint frame = uint( g_flTime * 10.0 ) % max( length, 1u );
+	float ch = round( g_tLightstyleTex.Load( int3( frame, row, 0 ) )[channel] * 255.0 );
 	return (ch - 97.0) / 12.0;
 }
 
@@ -57,10 +55,11 @@ float GetLightstyleValue(int styleIndex)
 	PixelInput i = ProcessVertex( v );
 
 
-	i.vLightStyle[0] = GetLightstyleValue(v.vLightStyles[0]);
-	i.vLightStyle[1] = GetLightstyleValue(v.vLightStyles[1]);
-	i.vLightStyle[2] = GetLightstyleValue(v.vLightStyles[2]);
-	i.vLightStyle[3] = GetLightstyleValue(v.vLightStyles[3]);
+	uint4 styles = uint4( round( v.vLightStyles * 255.0 ) );
+	i.vLightStyle[0] = GetLightstyleValue(styles[0]);
+	i.vLightStyle[1] = GetLightstyleValue(styles[1]);
+	i.vLightStyle[2] = GetLightstyleValue(styles[2]);
+	i.vLightStyle[3] = GetLightstyleValue(styles[3]);
 
 
 	return FinalizeVertex( i );

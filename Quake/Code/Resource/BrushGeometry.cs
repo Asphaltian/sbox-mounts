@@ -41,21 +41,20 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		ParseLiquidAlphas( file );
 
 		const int MaxLength = 64;
-		const int StyleCount = 12;
+		int styleCount = DefaultLightstyles.Length;
 		var byteData = new byte[MaxLength * 3 * 4];
-		for ( int styleIndex = 0; styleIndex < StyleCount; styleIndex++ )
+		for ( int styleIndex = 0; styleIndex < styleCount; styleIndex++ )
 		{
 			int row = styleIndex / 4;
 			int channel = styleIndex % 4;
 
 			var style = DefaultLightstyles[styleIndex];
 
-			for ( int frame = 0; frame < MaxLength; frame++ )
-			{
-				char ch = style[frame % style.Length];
-				int texelIndex = ((row * MaxLength) + frame) * 4;
-				byteData[texelIndex + channel] = (byte)ch;
-			}
+			int start = row * MaxLength * 4 + channel;
+			for ( int frame = 0; frame < style.Length; frame++ )
+				byteData[start + frame * 4] = (byte)style[frame];
+			// The final column stores each pattern's period in 10 Hz ticks.
+			byteData[start + (MaxLength - 1) * 4] = (byte)style.Length;
 		}
 
 		var lightstyleTex = Texture.Create( MaxLength, 3, ImageFormat.RGBA8888 )
@@ -586,10 +585,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 					tangent = tangent,
 					texcoord = uv,
 					texcoord2 = uv2,
-					LightStyle0 = bspFace.Style0,
-					LightStyle1 = bspFace.Style1,
-					LightStyle2 = bspFace.Style2,
-					LightStyle3 = bspFace.Style3,
+					LightStyles = new Color32( bspFace.Style0, bspFace.Style1, bspFace.Style2, bspFace.Style3 ),
 				} );
 
 				if ( !isLiquid )
@@ -682,10 +678,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		public Vector2 texcoord;
 		public Vector2 texcoord2;
 
-		public int LightStyle0;
-		public int LightStyle1;
-		public int LightStyle2;
-		public int LightStyle3;
+		public Color32 LightStyles;
 
 		public static readonly VertexAttribute[] Layout =
 		{
@@ -694,7 +687,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 			new ( VertexAttributeType.Tangent, VertexAttributeFormat.Float32, 3 ),
 			new ( VertexAttributeType.TexCoord, VertexAttributeFormat.Float32, 2, 0 ),
 			new ( VertexAttributeType.TexCoord, VertexAttributeFormat.Float32, 2, 1 ),
-			new ( VertexAttributeType.BlendIndices, VertexAttributeFormat.UInt32, 4, 10 ),
+			new ( VertexAttributeType.Color, VertexAttributeFormat.UInt8, 4 ),
 		};
 	}
 
