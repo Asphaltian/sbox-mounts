@@ -285,6 +285,13 @@ partial class MapBuilder
 			return;
 		}
 
+		if ( Mods.Hipnotic.Ambience.Sound( entity.TypeName ) is { } sound )
+		{
+			var volume = entity.GetValue<float>( "volume" );
+			SpawnAmbientSound( entity, sound, volume == 0 ? 0.5f : volume );
+			return;
+		}
+
 		if ( !Mods.Rogue.Scenery.TrySpawn( Host, PakDir, entity ) ) SpawnBrushModel( file, entity );
 	}
 
