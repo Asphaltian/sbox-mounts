@@ -37,7 +37,7 @@ Games are ordered within each engine by the share of applicable features support
 | [Half-Life 2: Episode Two](https://store.steampowered.com/app/420) | `ep2` | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
 | [Half-Life 2: Lost Coast](https://store.steampowered.com/app/340) | `lostcoast` | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
 | [Half-Life Deathmatch: Source](https://store.steampowered.com/app/360) | `hldms` | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
-| [Portal 2](https://store.steampowered.com/app/620) | `portal2` | ⚠️ | ❌ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
+| [Portal 2](https://store.steampowered.com/app/620) | `portal2` | ⚠️ | ⚠️ | ❔ | ⚠️ | ❔ | ❔ | ❔ |
 | [Dota 2 (Source 1)](https://store.steampowered.com/app/570) | `dota` | ⚠️ | ❌ | ❔ | ❔ | ❔ | ❔ | ❔ |
 | [Half-Life: Source](https://store.steampowered.com/app/280) | `hls` | ❔ | ❌ | ❔ | ❔ | ❔ | ❔ | ❔ |
 
