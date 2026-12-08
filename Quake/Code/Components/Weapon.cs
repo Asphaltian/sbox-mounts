@@ -33,7 +33,6 @@ public abstract class Weapon : BaseCombatWeapon
 		var velocity = player.Velocity + eye.Forward * 200f + Vector3.Up * 100f;
 		if ( !base.OnDrop() ) return false;
 
-		Tags.Add( "nocollide_props" );
 		WorldPosition = eye.Position;
 		WorldRotation = Rotation.FromYaw( eye.Rotation.Yaw() );
 		if ( GetComponent<Rigidbody>( true ) is { } body ) body.Velocity = velocity;

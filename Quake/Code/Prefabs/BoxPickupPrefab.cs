@@ -1,6 +1,6 @@
 namespace Quake;
 
-internal abstract class BoxPickupPrefab( string game, string box, string title, Vector3? touchCenter = null ) : BoxPrefab( game, box, title )
+internal abstract class BoxPickupPrefab( string game, string box, string title, Vector3? touchCenter = null ) : BoxPrefab( game, box, title, pickup: true )
 {
 	protected sealed override bool ConfigureBox( GameObject go, string directory )
 	{

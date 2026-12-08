@@ -28,6 +28,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		{
 			Game.ActiveScene.Enabled = false;
 			var go = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
+			go.Tags.Add( "nocollide_props" );
 			var pickup = go.AddComponent<ModelRenderer>();
 			pickup.Model = model;
 			var hull = go.AddComponent<BoxCollider>();
