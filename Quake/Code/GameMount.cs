@@ -156,6 +156,12 @@ public partial class GameMount : BaseGameMount
 					context.Add( ResourceType.PrefabFile, $"{game}/{grade.Item()}", armor );
 				}
 			}
+			if ( files.ContainsKey( Mods.Mg3.ArmorShardPrefab.ModelFile ) )
+			{
+				var shard = new Mods.Mg3.ArmorShardPrefab( game );
+				if ( menuPrefabs.Add( Mods.Mg3.ArmorShardPrefab.Item ) ) shard.Tags.Add( "entity" );
+				context.Add( ResourceType.PrefabFile, $"{game}/{Mods.Mg3.ArmorShardPrefab.Item}", shard );
+			}
 			foreach ( var box in ExplosiveBoxPrefab.Types )
 			{
 				if ( !files.ContainsKey( box.Model ) ) continue;

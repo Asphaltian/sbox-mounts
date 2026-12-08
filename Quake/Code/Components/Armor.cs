@@ -21,7 +21,7 @@ public sealed class Armor : Component
 	internal void Equip( ArmorGrade grade, int? points = null )
 	{
 		Grade = grade;
-		Points = System.Math.Clamp( points ?? grade.Capacity(), 0, grade.Capacity() );
+		Points = System.Math.Clamp( points ?? grade.Capacity(), 0, ArmorGrade.Red.Capacity() );
 	}
 
 	internal void Absorb( IDamageable.DamageEvent hit )
@@ -33,7 +33,7 @@ public sealed class Armor : Component
 	}
 }
 
-public sealed class ArmorPickup : BaseInventoryItem
+public class ArmorPickup : BaseInventoryItem
 {
 	[Property] public ArmorGrade Grade { get; set; }
 	[Property] public string SoundPath { get; set; }
@@ -42,15 +42,18 @@ public sealed class ArmorPickup : BaseInventoryItem
 	private GameObject Recipient( BaseInventoryComponent inventory ) =>
 		(inventory.GetComponentsInParent<IDamageable>().FirstOrDefault( x => x.Health > 0 && x.MaxHealth > 0 ) as Component)?.GameObject;
 
+	protected virtual bool CanEquip( Armor armor ) => !armor.IsValid() || armor.CanReplace( Grade );
+	protected virtual void Equip( Armor armor ) => armor.Equip( Grade );
+
 	protected override bool OnCanPickup( BaseInventoryComponent inventory ) =>
-		Recipient( inventory ) is { } player && (player.GetComponent<Armor>()?.CanReplace( Grade ) ?? true);
+		Recipient( inventory ) is { } player && CanEquip( player.GetComponent<Armor>() );
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
 		if ( !Networking.IsHost || Recipient( inventory ) is not { } player ) return false;
 		var armor = player.GetOrAddComponent<Armor>();
-		if ( !armor.CanReplace( Grade ) ) return false;
-		armor.Equip( Grade );
+		if ( !CanEquip( armor ) ) return false;
+		Equip( armor );
 		if ( SoundPath is not null ) MapAudio.Play( SoundPath, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", inventory.GameObject ) );
 		GameObject.Destroy();

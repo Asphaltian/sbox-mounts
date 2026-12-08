@@ -204,9 +204,15 @@ partial class MapBuilder
 			case "item_key1" or "item_key2":
 				SpawnKey( entity, file.Entities[0].GetValue<int>( "worldtype" ) );
 				return;
-			case "item_armor1" or "item_armor2" or "item_armorInv":
-				var grade = entity.TypeName switch { "item_armor2" => ArmorGrade.Yellow, "item_armorInv" => ArmorGrade.Red, _ => ArmorGrade.Green };
-				var armor = SpawnPrefab( entity.Position, ArmorGrades.Model, grade.Item() )?.GetComponent<ArmorPickup>();
+			case "item_armor_shard" or "item_armor1" or "item_armor2" or "item_armorInv":
+				var (armorModel, armorItem) = entity.TypeName switch
+				{
+					"item_armor_shard" => (Mods.Mg3.ArmorShardPrefab.ModelFile, Mods.Mg3.ArmorShardPrefab.Item),
+					"item_armor2" => (ArmorGrades.Model, ArmorGrade.Yellow.Item()),
+					"item_armorInv" => (ArmorGrades.Model, ArmorGrade.Red.Item()),
+					_ => (ArmorGrades.Model, ArmorGrade.Green.Item())
+				};
+				var armor = SpawnPrefab( entity.Position, armorModel, armorItem )?.GetComponent<ArmorPickup>();
 				if ( armor.IsValid() )
 				{
 					RegisterRemoval( entity.TargetName, armor );
