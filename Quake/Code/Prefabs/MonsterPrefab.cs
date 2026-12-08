@@ -60,12 +60,12 @@ internal abstract class MonsterPrefab( string game, string modelFile, string tit
 			var eyes = go.AddComponent<SensesLayer>();
 			eyes.SightRange = 2048;
 			eyes.FieldOfView = 180;
-			go.AddComponent<BaseNpcInventory>();
 			var visual = new GameObject( go, true, "Body" ) { LocalPosition = Vector3.Up * 24 };
 			var renderer = visual.AddComponent<SkinnedModelRenderer>();
 			renderer.Model = model;
 			renderer.UseAnimGraph = true;
 			Configure( go, renderer, path, game );
+			if ( go.GetComponent<BaseInventoryComponent>( true ) is null ) go.AddComponent<BaseNpcInventory>();
 			go.GetComponent<Monster>( true ).Walk = Graph.Load( $"{path}/{walkSequence}.loop.ag" );
 			go.GetComponent<MovementLayer>( true ).WalkSpeed = walkSpeed;
 		}

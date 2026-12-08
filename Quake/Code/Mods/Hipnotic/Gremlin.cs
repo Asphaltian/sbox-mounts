@@ -2,7 +2,7 @@ using Sandbox.Animation;
 
 namespace Quake.Mods.Hipnotic;
 
-public sealed class Gremlin : Monster
+public sealed class Gremlin : Monster, BaseCombatWeapon.IEvents
 {
 	public enum Activity { Idle, Run, Claw, Lunge, Jump, Land, Pain }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
@@ -11,11 +11,34 @@ public sealed class Gremlin : Monster
 	[Property] public Graph Lunge { get; set; }
 	[Property] public Graph Jump { get; set; }
 	[Property] public Graph Pain { get; set; }
+	[Property] public Graph ArmedIdle { get; set; }
+	[Property] public Graph ArmedRun { get; set; }
+	[Property] public Graph ArmedPain { get; set; }
+	[Property] public Graph Fire { get; set; }
 	[Property] public string AttackSound { get; set; }
 	[Property] public string[] PainSounds { get; set; }
 	protected override float GibThreshold => -35;
 	private GameObject enemy;
 	private bool acted;
+	private TimeUntil firing;
+
+	void BaseCombatWeapon.IEvents.OnWeaponEvent( BaseCombatWeapon weapon, string name )
+	{
+		if ( name == WeaponEvents.Attack && weapon is Quake.Weapon ) firing = 0.6f;
+	}
+
+	private bool TrySteal( GameObject victim )
+	{
+		if ( victim.GetComponent<PlayerController>() is null || victim.GetComponent<BaseInventoryComponent>() is not { } pack
+			|| pack.ActiveItem is not Quake.Weapon gun ) return false;
+		int limit = gun switch { Shotgun { DoubleBarreled: true } => 20, Nailgun or Thunderbolt => 40, Launcher => 5, _ => 0 };
+		if ( limit == 0 || Game.Random.Float() >= 0.2f || !pack.Transfer( gun, Inventory ) ) return false;
+
+		Inventory.SetAmmo( gun.PrimaryAmmoType, pack.TakeAmmo( gun.PrimaryAmmoType, limit ) );
+		Inventory.Switch( gun );
+		EndCurrentSchedule();
+		return true;
+	}
 
 	private void Begin( Activity action )
 	{
@@ -30,16 +53,26 @@ public sealed class Gremlin : Monster
 		enemy = Senses.FindBestTarget();
 		if ( !enemy.IsValid() ) return;
 		if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) <= 100 * 100 )
-			Begin( Game.Random.Float() < 0.3f ? Activity.Lunge : Activity.Claw );
+		{
+			if ( !TrySteal( enemy ) ) Begin( Game.Random.Float() < 0.3f ? Activity.Lunge : Activity.Claw );
+		}
 		else if ( IsOnGround ) Begin( Activity.Jump );
 	}
 
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
+		var gun = Inventory?.ActiveItem as Quake.Weapon;
+		if ( Networking.IsHost && Health > 0 && gun.IsValid() && !Inventory.HasAmmo( gun.PrimaryAmmoType ) )
+		{
+			Inventory.Drop( gun );
+			EndCurrentSchedule();
+		}
 		if ( Networking.IsHost && Health > 0 ) Advance();
 		if ( !Renderer.IsValid() ) return;
-		var graph = Action switch { Activity.Run => TravelGraph, Activity.Claw => Claw, Activity.Lunge => Lunge,
+		var graph = gun.IsValid() && gun.IsHeld
+			? Action == Activity.Pain ? ArmedPain : firing > 0 ? Fire : IsTravelling ? ArmedRun : ArmedIdle
+			: Action switch { Activity.Run => TravelGraph, Activity.Claw => Claw, Activity.Lunge => Lunge,
 			Activity.Jump or Activity.Land => Jump, Activity.Pain => Pain, _ => Idle };
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 		if ( Action is Activity.Jump or Activity.Land )
@@ -97,5 +130,6 @@ public sealed class Gremlin : Monster
 
 public sealed class GremlinClaws : BaseCombatWeapon
 {
+	protected override bool OnDrop() => false;
 	public override void PrimaryAttack() => (Holder as Gremlin)?.Attack();
 }

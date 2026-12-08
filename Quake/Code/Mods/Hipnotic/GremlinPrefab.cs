@@ -9,6 +9,7 @@ internal sealed class GremlinPrefab( string game ) : MonsterPrefab( game, "progs
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
 		var npc = go.AddComponent<Gremlin>();
+		go.AddComponent<BaseInventoryComponent>().ManualPumping = true;
 		npc.Renderer = renderer;
 		npc.DisplayName = "Gremlin";
 		npc.MaxHealth = 101;
@@ -20,6 +21,10 @@ internal sealed class GremlinPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.Lunge = Clip( "lunge" );
 		npc.Jump = Clip( "jump.frames" );
 		npc.Pain = Clip( "pain" );
+		npc.ArmedIdle = Clip( "glook.loop" );
+		npc.ArmedRun = Clip( "grun.loop" );
+		npc.ArmedPain = Clip( "gpain" );
+		npc.Fire = Clip( "gfire" );
 		npc.Death = Clip( "death" );
 		npc.DeathC = Clip( "flip" );
 		npc.Gibs = new[] { "h_grem", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
