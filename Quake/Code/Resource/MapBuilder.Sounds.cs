@@ -27,8 +27,8 @@ partial class MapBuilder
 
 	private void AddAmbientSound( GameObject go, string wavPath, float volume )
 	{
-		var soundEvent = BuildSoundEvent( wavPath );
-		if ( soundEvent is null ) return;
+		if ( Host.AssetPath( PakDir, wavPath, "vsnd" ) is not { } path
+			|| GameResource.Load<SoundEvent>( $"{path}/ambient.sound" ) is not { } soundEvent ) return;
 		var component = go.AddComponent<SoundPointComponent>();
 		component.SoundEvent = soundEvent;
 		component.SoundOverride = volume != 1;

@@ -8,14 +8,26 @@ internal sealed class SoundLoader( string game, string file ) : ResourceLoader<G
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
 		type = ResourceType.GameResource;
-		return name == "play.sound" ? new PlaybackEvent() : null;
+		return name switch
+		{
+			"play.sound" => new PlaybackEvent( false ),
+			"ambient.sound" => new PlaybackEvent( true ),
+			_ => null
+		};
 	}
 
-	private sealed class PlaybackEvent : ResourceLoader<GameMount>
+	private sealed class PlaybackEvent( bool ambient ) : ResourceLoader<GameMount>
 	{
 		protected override object Load()
 		{
 			var sound = new SoundEvent { DistanceAttenuation = true, Distance = 1500f, OcclusionEnabled = false, ReverbEnabled = false };
+			if ( ambient )
+			{
+				// Static ambience uses a nominal clip distance of 1000 and attenuation of 3.
+				sound.Distance = 1000f / 3;
+				sound.FalloffMode = SoundFalloffMode.Curve;
+				sound.Falloff = new Curve( new( 0, 1, 1, -1 ), new( 1, 0, 1, -1 ) );
+			}
 			if ( Application.IsHeadless ) return sound;
 			if ( SoundFile.Load( Parent.Path ) is not { } sample ) return null;
 			sound.Sounds = [sample];
