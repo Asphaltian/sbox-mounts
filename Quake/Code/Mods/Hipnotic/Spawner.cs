@@ -28,6 +28,12 @@ public sealed class Spawner : Component
 			if ( monster is Shambler shambler ) shambler.Nightmare = Level.IsValid() && Level.Skill == Skill.Nightmare;
 			if ( Repeat && Level.IsValid() ) Level.TotalMonsters++;
 		}
+		else if ( actor.GetComponent<SpikeMine>() is { } mine )
+		{
+			mine.Level = Level;
+			mine.OnKilled = OnUsed;
+			if ( Repeat && Level.IsValid() ) Level.TotalMonsters++;
+		}
 		else if ( actor.GetComponent<AmmoPickup>() is { } ammo ) ammo.OnPickup = OnUsed;
 		else if ( actor.GetComponent<HealthPickup>() is { } health ) health.OnPickup = OnUsed;
 		if ( Networking.IsActive ) actor.NetworkSpawn();

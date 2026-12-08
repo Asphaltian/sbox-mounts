@@ -133,6 +133,12 @@ public partial class GameMount : BaseGameMount
 				if ( files.ContainsKey( "progs/enforcer.mdl" ) )
 					context.Add( ResourceType.PrefabFile, $"{game}/{EnforcerPrefab.Backpack}", new AmmoPrefab( Ammo.Types[3], game, GruntPrefab.BackpackModel, 5, "Enforcer backpack", backpack: true ) );
 			}
+			if ( files.ContainsKey( Mods.Hipnotic.SpikeMinePrefab.ModelFile ) )
+			{
+				var mine = new Mods.Hipnotic.SpikeMinePrefab( game );
+				if ( menuPrefabs.Add( Mods.Hipnotic.SpikeMinePrefab.Item ) ) mine.Tags.Add( "entity" );
+				context.Add( ResourceType.PrefabFile, $"{game}/{Mods.Hipnotic.SpikeMinePrefab.Item}", mine );
+			}
 			foreach ( var npc in MonsterPrefab.Types.Values )
 			{
 				if ( !files.ContainsKey( npc.Model ) ) continue;

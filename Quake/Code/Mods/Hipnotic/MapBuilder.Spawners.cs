@@ -24,6 +24,8 @@ partial class MapBuilder
 			bool large = (flags & 1) != 0;
 			prefab = Host.PrefabPath( PakDir, ammo.Model( large ), ammo.Prefab( large ) );
 		}
+		else if ( name == "trap_spike_mine" )
+			prefab = Host.PrefabPath( PakDir, Mods.Hipnotic.SpikeMinePrefab.ModelFile, Mods.Hipnotic.SpikeMinePrefab.Item );
 		else prefab = MonsterPath( name );
 		if ( prefab is null && randomMonsters is null ) return;
 
@@ -33,11 +35,10 @@ partial class MapBuilder
 		spawner.RandomMonsters = randomMonsters;
 		spawner.Repeat = entity.GetValue<int>( "spawnmulti" ) == 1;
 		spawner.Level = transition;
-		if ( string.IsNullOrEmpty( name ) || MonsterPrefab.Types.ContainsKey( name ) )
-		{
+		bool monster = string.IsNullOrEmpty( name ) || MonsterPrefab.Types.ContainsKey( name );
+		if ( monster )
 			Game.ActiveScene.NavMesh.IsEnabled = true;
-			if ( !spawner.Repeat && transition.IsValid() ) transition.TotalMonsters++;
-		}
+		if ( (monster || name == "trap_spike_mine") && !spawner.Repeat && transition.IsValid() ) transition.TotalMonsters++;
 		if ( entity.GetValue<int>( "spawnsilent" ) == 0 )
 		{
 			spawner.Colors = TeleportColors();

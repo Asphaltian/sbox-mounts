@@ -109,7 +109,18 @@ partial class MapBuilder
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
-			case "func_spawn":
+			case "trap_spike_mine":
+				var mine = SpawnPrefab( entity.Position, Mods.Hipnotic.SpikeMinePrefab.ModelFile, Mods.Hipnotic.SpikeMinePrefab.Item )?.GetComponent<Mods.Hipnotic.SpikeMine>();
+				if ( mine.IsValid() )
+				{
+					mine.WorldRotation = entity.Transform.Rotation;
+					mine.Level = transition;
+					if ( transition.IsValid() ) transition.TotalMonsters++;
+					RegisterRemoval( entity.TargetName, mine );
+					Wire( entity, action => mine.OnKilled = action );
+				}
+				return;
+			case "func_spawn" or "func_spawn_small":
 				AddHipnoticSpawner( entity, world );
 				return;
 			case "info_player_start" or "info_player_start2" or "info_player_deathmatch" or "info_player_coop":
