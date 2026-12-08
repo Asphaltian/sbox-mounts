@@ -20,19 +20,37 @@ internal sealed partial class BrushGeometry
 		var step = bounds.Size / new Vector3( grid.x, grid.y, grid.z );
 		var rgb = new byte[grid.x * grid.y * grid.z * 3];
 		bool colored = HasColoredLighting( file, lit );
+		var layers = new List<ModelLighting.Sample>[grid.z];
 
 		Sandbox.Utility.Parallel.For( 0, grid.z, z =>
 		{
+			List<ModelLighting.Sample> slice = layers[z] = [];
 			for ( int y = 0; y < grid.y; ++y )
 			for ( int x = 0; x < grid.x; ++x )
 			{
 				var p = bounds.Mins + step * new Vector3( x + .5f, y + .5f, z + .5f );
 				int dst = 3 * (x + grid.x * (y + grid.y * z));
 				if ( fullbright ) { rgb.AsSpan( dst, 3 ).Fill( 255 ); continue; }
-				int texel = Trace( (int)model.HeadNode0, p, p.WithZ( bounds.Mins.z ), 0 );
-				if ( texel < 0 ) continue;
-				if ( colored ) lit.AsSpan( 8 + texel * 3, 3 ).CopyTo( rgb.AsSpan( dst ) );
-				else rgb.AsSpan( dst, 3 ).Fill( file.LightmapData[texel] );
+				var (id, texel) = Trace( (int)model.HeadNode0, p, p.WithZ( bounds.Mins.z ), 0 );
+				if ( id < 0 ) continue;
+				var face = file.Faces[id];
+				int stride = (int)Surfaces[id].size.x * (int)Surfaces[id].size.y;
+				for ( int slot = 0; slot < 4; slot++, texel += stride )
+				{
+					byte style = slot switch { 0 => face.Style0, 1 => face.Style1, 2 => face.Style2, _ => face.Style3 };
+					if ( style == 255 || (uint)texel >= file.LightmapData.Length ) break;
+					byte r = colored ? lit[8 + texel * 3] : file.LightmapData[texel];
+					byte g = colored ? lit[9 + texel * 3] : r;
+					byte b = colored ? lit[10 + texel * 3] : r;
+					if ( style == 0 )
+					{
+						rgb[dst] = r;
+						rgb[dst + 1] = g;
+						rgb[dst + 2] = b;
+					}
+					else if ( (r | g | b) != 0 )
+						slice.Add( new( dst / 3, style, r, g, b ) );
+				}
 			}
 		} );
 
@@ -40,21 +58,22 @@ internal sealed partial class BrushGeometry
 		probes.Bounds = bounds;
 		probes.Grid = grid;
 		probes.Samples = rgb;
+		probes.Layers = layers.SelectMany( slice => slice ).ToArray();
 
 		// Walk the BSP front to back along the vertical segment, stopping at the first lightmapped face.
-		int Trace( int index, Vector3 start, Vector3 end, int depth )
+		(int Face, int Texel) Trace( int index, Vector3 start, Vector3 end, int depth )
 		{
-			if ( (uint)index >= file.Branches.Length || depth > 256 ) return -1;
+			if ( (uint)index >= file.Branches.Length || depth > 256 ) return (-1, -1);
 			var node = file.Branches[index];
-			if ( (uint)node.Plane >= file.Planes.Length ) return -1;
+			if ( (uint)node.Plane >= file.Planes.Length ) return (-1, -1);
 			var plane = file.Planes[node.Plane];
 			float a = Vector3.Dot( start, plane.Normal ) - plane.Distance;
 			float b = Vector3.Dot( end, plane.Normal ) - plane.Distance;
 			int first = a < 0 ? node.Back : node.Front;
 			if ( (a < 0) == (b < 0) ) return Trace( first, start, end, depth + 1 );
 			var hit = start + (end - start) * (a / (a - b));
-			int sample = Trace( first, start, hit, depth + 1 );
-			if ( sample >= 0 ) return sample;
+			var sample = Trace( first, start, hit, depth + 1 );
+			if ( sample.Face >= 0 ) return sample;
 			for ( int i = 0; i < node.FaceCount; i++ )
 			{
 				int id = node.FirstFace + i;
@@ -67,7 +86,7 @@ internal sealed partial class BrushGeometry
 				float v = Vector3.Dot( info.T, hit ) + info.OffsetT - surface.vmin;
 				if ( u < 0 || v < 0 || u > (surface.size.x - 1) * 16 || v > (surface.size.y - 1) * 16 ) continue;
 				int texel = face.LightmapOffset + (int)(u / 16) + (int)(v / 16) * (int)surface.size.x;
-				if ( (uint)texel < file.LightmapData.Length ) return texel;
+				if ( (uint)texel < file.LightmapData.Length ) return (id, texel);
 			}
 			return Trace( a < 0 ? node.Front : node.Back, hit, end, depth + 1 );
 		}

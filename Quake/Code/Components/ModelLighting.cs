@@ -8,6 +8,13 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 	[Property] public BBox Bounds { get; set; }
 	[Property] public Vector3Int Grid { get; set; }
 	[Property] public byte[] Samples { get; set; }
+	public readonly record struct Sample( int Probe, byte Style, byte Red, byte Green, byte Blue );
+	[Property] public Sample[] Layers { get; set; }
+
+	private byte[] colors;
+	private int lastTick = -1;
+	private uint lastOverrides;
+	private bool animated;
 
 	private Texture texture;
 	private GameObject helper;
@@ -18,19 +25,72 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 		int count = Grid.x * Grid.y * Grid.z;
 		if ( Samples?.Length != count * 3 ) return;
 
-		var pixels = new byte[count * 6 * 8];
+		colors = new byte[count * 8 * 6];
 		for ( int i = 0; i < count; ++i )
 		{
-			for ( int c = 0; c < 3; ++c ) BitConverter.TryWriteBytes( pixels.AsSpan( i * 8 + c * 2 ), (Half)(Samples[i * 3 + c] / 128f) );
-			BitConverter.TryWriteBytes( pixels.AsSpan( i * 8 + 6 ), (Half)1 );
+			for ( int c = 0; c < 3; ++c ) BitConverter.TryWriteBytes( colors.AsSpan( i * 8 + c * 2 ), (Half)(Samples[i * 3 + c] / 128f) );
+			BitConverter.TryWriteBytes( colors.AsSpan( i * 8 + 6 ), (Half)1 );
 		}
-		for ( int face = 1; face < 6; face++ ) Array.Copy( pixels, 0, pixels, face * count * 8, count * 8 );
-		texture = Texture.CreateVolume( Grid.x, Grid.y, Grid.z * 6, ImageFormat.RGBA16161616F ).WithData( pixels ).Finish();
+		for ( int face = 1; face < 6; ++face )
+			Array.Copy( colors, 0, colors, face * count * 8, count * 8 );
+		animated = Layers?.Any( sample => sample.Style < BrushGeometry.DefaultLightstyles.Length ) == true;
+		UpdateStyles();
+		texture = Texture.CreateVolume( Grid.x, Grid.y, Grid.z * 6, ImageFormat.RGBA16161616F ).WithData( colors ).Finish();
+		if ( Layers is not { Length: > 0 } ) colors = null;
 		helper = new GameObject( GameObject, false, "Baked model lighting" ) { Flags = GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked };
 		var volume = helper.AddComponent<LightProbeVolume>();
 		volume.Bounds = Bounds;
 		volume.Texture = texture;
 		helper.Enabled = true;
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( texture is not null && colors is not null ) UpdateStyles();
+	}
+
+	private void UpdateStyles()
+	{
+		if ( Layers is not { Length: > 0 } ) return;
+		int tick = animated ? (int)(Time.Now * 10) : 0;
+		uint overrides = Scene.RenderAttributes.GetUInt( "QuakeLightOverrides" );
+		if ( tick == lastTick && overrides == lastOverrides ) return;
+		lastTick = tick;
+		lastOverrides = overrides;
+
+		Span<float> weights = stackalloc float[256];
+		weights.Fill( 1 );
+		for ( int i = 1; i < BrushGeometry.DefaultLightstyles.Length; i++ )
+		{
+			var pattern = BrushGeometry.DefaultLightstyles[i];
+			weights[i] = (pattern[tick % pattern.Length] - 'a') / 12f;
+		}
+		uint off = overrides ^ 0x80000000u;
+		for ( int i = 0; i < 32; i++ ) weights[32 + i] = (off & (1u << i)) == 0 ? 1 : 0;
+
+		bool changed = false;
+		int faceBytes = colors.Length / 6;
+		for ( int i = 0; i < Layers.Length; )
+		{
+			int probe = Layers[i].Probe;
+			var sum = new Vector3( Samples[probe * 3], Samples[probe * 3 + 1], Samples[probe * 3 + 2] );
+			do
+			{
+				var sample = Layers[i++];
+				sum += new Vector3( sample.Red, sample.Green, sample.Blue ) * weights[sample.Style];
+			} while ( i < Layers.Length && Layers[i].Probe == probe );
+			var pixel = colors.AsSpan( probe * 8, 6 );
+			Half r = (Half)(sum.x / 128f), g = (Half)(sum.y / 128f), b = (Half)(sum.z / 128f);
+			if ( BitConverter.ToHalf( pixel ) == r && BitConverter.ToHalf( pixel[2..] ) == g && BitConverter.ToHalf( pixel[4..] ) == b ) continue;
+			BitConverter.TryWriteBytes( pixel, r );
+			BitConverter.TryWriteBytes( pixel[2..], g );
+			BitConverter.TryWriteBytes( pixel[4..], b );
+			for ( int face = 1; face < 6; ++face )
+				pixel.CopyTo( colors.AsSpan( face * faceBytes + probe * 8 ) );
+			changed = true;
+		}
+		if ( changed && texture is not null )
+			texture.Update3D( colors, 0, 0, 0, Grid.x, Grid.y, Grid.z * 6 );
 	}
 
 	protected override void OnDestroy()
