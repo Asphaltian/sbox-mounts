@@ -7,7 +7,9 @@ public sealed class TouchPickup : Component, Component.ITriggerListener
 		if ( !Networking.IsHost || GameObject.IsDestroyed || !other.IsValid() ) return;
 		var player = other.GetComponentInParent<PlayerController>();
 		if ( !player.IsValid() || player.GetComponent<BaseInventoryComponent>() is not { } inventory ) return;
-		if ( GetComponent<BaseInventoryItem>() is { Inventory: null } item && item.CanPickup( inventory ) )
-			inventory.Add( item );
+		if ( GetComponent<BaseInventoryItem>() is not { Inventory: null } item || !item.CanPickup( inventory ) ) return;
+
+		if ( item is Weapon ) inventory.PickupWorldItem( item );
+		else inventory.Add( item );
 	}
 }

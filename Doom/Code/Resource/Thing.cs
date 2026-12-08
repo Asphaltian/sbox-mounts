@@ -192,7 +192,7 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 			if ( type.Category is ThingCategory.Ammo or ThingCategory.Key or ThingCategory.Health or ThingCategory.Armor || Weapon.IsPickup( type.Id ) || SupplyPickup.HandlesPowerup( type.Id ) )
 			{
 				go.NetworkMode = NetworkMode.Object;
-				if ( type.Category == ThingCategory.Ammo ) go.AddComponent<TouchPickup>();
+				if ( type.Category == ThingCategory.Ammo || Weapon.IsPickup( type.Id ) ) go.AddComponent<TouchPickup>();
 				var trigger = go.AddComponent<BoxCollider>();
 				trigger.IsTrigger = true;
 				trigger.Scale = new Vector3( type.Radius * 2, type.Radius * 2, type.Height ) * scale;
