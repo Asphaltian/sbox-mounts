@@ -227,6 +227,8 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 					go.AddComponent<DirectionalSprite>().Renderer = renderer;
 				}
 				renderer.Size = new Vector2( Math.Max( c.Width, c.Height ) ) * scale;
+				if ( go.GetComponent<Weapon>() is { } weapon )
+					weapon.HeldSpriteOffset = new Vector2( c.Width / 2f + c.MinX, -c.MinY + c.Lift - c.Height / 2f ) * scale;
 				renderer.TextureFilter = Sandbox.Rendering.FilterMode.Point;
 				renderer.Billboard = SpriteRenderer.BillboardMode.YOnly;
 				renderer.Opaque = type.Id != 58;

@@ -112,6 +112,49 @@ public abstract class Weapon : BaseCombatWeapon
 		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), tint, Sandbox.Rendering.FilterMode.Point );
 	}
 
+	/// <summary>From the pickup sprite's origin to its middle, in world units (right, up). Centres the held sprite on the hand.</summary>
+	[Property] public Vector2 HeldSpriteOffset { get; set; }
+
+	/// <summary>Pickups are drawn life size on the floor, which is far too big in a player's hand.</summary>
+	private const float HeldSpriteScale = 0.4f;
+
+	/// <summary>Without a world model prefab, third person shows the pickup sprite in the holder's hand, muzzle forward.</summary>
+	protected override void CreateWorldModel()
+	{
+		base.CreateWorldModel();
+		if ( WorldModel.IsValid() || Application.IsHeadless ) return;
+		if ( GetComponent<SpriteRenderer>( true ) is not { Sprite: not null } pickup || HolderRenderer is not { IsValid: true } body ) return;
+
+		var hand = body.GetBoneObject( HoldBone ) ?? body.GameObject;
+		var go = new GameObject( hand, true, "Held Sprite" );
+		go.Flags |= GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
+		var renderer = go.AddComponent<SpriteRenderer>();
+		renderer.Sprite = pickup.Sprite;
+		renderer.Size = pickup.Size * HeldSpriteScale;
+		renderer.TextureFilter = pickup.TextureFilter;
+		renderer.Opaque = pickup.Opaque;
+		renderer.IsSorted = pickup.IsSorted;
+		renderer.Lighting = pickup.Lighting;
+		renderer.Shadows = true;
+		renderer.Billboard = SpriteRenderer.BillboardMode.None;
+		// The texture's right (the muzzle) is the sprite's local +Y and its up is +Z; line them up with the
+		// hand's forward and up. Unbillboarded sprites mirror their pivot, so from the object's origin the
+		// middle sits the opposite way to HeldSpriteOffset: move the origin by it to centre the gun on the hand.
+		var offset = HeldSpriteOffset * HeldSpriteScale;
+		go.LocalRotation = Rotation.FromYaw( -90 );
+		go.LocalPosition = Vector3.Forward * offset.x + Vector3.Up * offset.y;
+		WorldModel = go;
+	}
+
+	protected override void OnPreRender()
+	{
+		base.OnPreRender();
+		if ( GetComponent<SpriteRenderer>( true ) is { } pickup && pickup.Enabled == IsHeld )
+			pickup.Enabled = !IsHeld;
+		if ( WorldModel.IsValid() && WorldModel.GetComponent<SpriteRenderer>() is { } held )
+			held.Color = Owner.IsValid() && Owner.GetComponent<PartialInvisibility>() is { DrawFuzz: true } ? Color.Black.WithAlpha( 0.35f ) : Color.White;
+	}
+
 	public override void DrawCrosshair( Painter painter, Vector2 center )
 	{
 		using var scope = painter.Scope();
