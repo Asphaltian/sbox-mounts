@@ -71,12 +71,10 @@ public sealed class Scrag : Monster
 		body.Velocity = new Vector3( Game.Random.Float( -200, 200 ), Game.Random.Float( -200, 200 ), Game.Random.Float( 100, 200 ) );
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		PlayVoice( PainSound );
-		if ( Game.Random.Float( 0, 70 ) > hit.AcceptedDamage ) return;
+		if ( Game.Random.Float( 0, 70 ) > damage ) return;
 		Action = Activity.Pain;
 		finish = 0.4f;
 	}

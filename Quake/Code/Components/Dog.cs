@@ -76,10 +76,8 @@ public sealed class Dog : Monster
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		enemy = null;
 		Action = Game.Random.Float() < 0.5f ? Activity.Pain : Activity.LongPain;
 		finish = Action == Activity.Pain ? 0.6f : 1.6f;

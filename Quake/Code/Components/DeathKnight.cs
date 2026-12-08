@@ -20,7 +20,7 @@ public sealed class DeathKnight : Monster
 	protected override float GibThreshold => -40;
 	private GameObject enemy;
 	private TimeSince elapsed;
-	private TimeUntil finish, nextCharge, nextPain;
+	private TimeUntil finish, nextCharge;
 	private int nextFrame, combo;
 
 	internal void BeginAttack()
@@ -90,16 +90,15 @@ public sealed class DeathKnight : Monster
 		Nail.Launch( GameObject, GameObject, Spike, new Transform( start, Rotation.LookAt( velocity ) ), 9, velocity.Length, 6, ImpactSound );
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		PlayVoice( PainSound );
-		if ( nextPain >= -5 && Game.Random.Float( 0, 30 ) > hit.AcceptedDamage ) return;
+		if ( NextPain >= -5 && Game.Random.Float( 0, 30 ) > damage ) return;
 		enemy = null;
 		Action = Activity.Pain;
 		finish = 0.5f;
-		nextPain = 1;
+		NextPain = 1;
 	}
 }
 

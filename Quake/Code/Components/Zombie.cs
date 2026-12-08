@@ -17,7 +17,7 @@ public sealed class Zombie : Monster
 	protected override float GibThreshold => float.PositiveInfinity;
 
 	private GameObject enemy;
-	private TimeUntil finish, painWindow;
+	private TimeUntil finish;
 	private bool playedFall;
 
 	internal void BeginThrow()
@@ -37,19 +37,17 @@ public sealed class Zombie : Monster
 		playedFall = false;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		Health = MaxHealth;
-		if ( hit.AcceptedDamage < 9 || Action >= Activity.Fall ) return;
-		if ( hit.AcceptedDamage < 25 && Action is >= Activity.PainA and <= Activity.PainD )
+		if ( damage < 9 || Action >= Activity.Fall ) return;
+		if ( damage < 25 && Action is >= Activity.PainA and <= Activity.PainD )
 		{
-			painWindow = 3;
+			NextPain = 3;
 			return;
 		}
 		enemy = null;
-		if ( hit.AcceptedDamage >= 25 || painWindow > 0 )
+		if ( damage >= 25 || NextPain > 0 )
 		{
 			Begin( Activity.Fall );
 			finish = 1;

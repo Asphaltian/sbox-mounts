@@ -13,7 +13,7 @@ public sealed class Vore : Monster
 	[Property] public string ReleaseSound { get; set; }
 	protected override float GibThreshold => -90;
 	private GameObject enemy;
-	private TimeUntil finish, release, nextPain;
+	private TimeUntil finish, release;
 
 	internal void BeginCast()
 	{
@@ -47,13 +47,12 @@ public sealed class Vore : Monster
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		enemy = null;
 		Action = Activity.Pain;
-		nextPain = 3;
+		NextPain = 3;
 		finish = 0.5f;
 		PlayVoice( PainSound );
 	}

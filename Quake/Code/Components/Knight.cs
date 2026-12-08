@@ -16,7 +16,7 @@ public sealed class Knight : Monster
 	protected override float GibThreshold => -40;
 
 	private GameObject enemy;
-	private TimeUntil finish, nextPain;
+	private TimeUntil finish;
 	private TimeSince attackTime;
 	private int nextFrame;
 
@@ -65,14 +65,13 @@ public sealed class Knight : Monster
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		enemy = null;
 		Action = Game.Random.Float() < 0.85f ? Activity.Pain : Activity.LongPain;
 		finish = Action == Activity.Pain ? 0.3f : 1.1f;
-		nextPain = 1;
+		NextPain = 1;
 		PlayVoice( PainSound );
 	}
 }

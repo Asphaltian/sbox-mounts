@@ -122,10 +122,17 @@ public abstract class Monster : BaseCombatNpc
 		healthBeforeHit = Health;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected TimeUntil NextPain { get; set; }
+
+	protected virtual void OnPain( float damage ) { }
+
+	protected sealed override void OnDamaged( IDamageable.DamageEvent hit )
 	{
 		base.OnDamaged( hit );
 		deathHealth = healthBeforeHit - hit.AcceptedDamage;
+		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
+		OnPain( hit.AcceptedDamage );
+		if ( Level.IsValid() && Level.Skill == Skill.Nightmare ) NextPain = 5;
 	}
 
 	protected override void OnDeath( IDamageable.DeathEvent death )

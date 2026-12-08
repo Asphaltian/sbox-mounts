@@ -22,7 +22,7 @@ public sealed class Shambler : Monster
 	private GameObject enemy;
 	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
 	[Property] public SkinnedModelRenderer Charge { get; set; }
-	private TimeUntil finish, nextPain;
+	private TimeUntil finish;
 	private int hits;
 
 	internal void BeginAttack()
@@ -97,16 +97,14 @@ public sealed class Shambler : Monster
 		Action = IsTravelling ? Activity.Run : Activity.Stand;
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		PlayVoice( PainSound );
-		if ( nextPain > 0 || Game.Random.Float( 0, 400 ) > hit.AcceptedDamage ) return;
+		if ( NextPain > 0 || Game.Random.Float( 0, 400 ) > damage ) return;
 		enemy = null;
 		Action = Activity.Pain;
 		finish = 0.6f;
-		nextPain = 2;
+		NextPain = 2;
 	}
 }
 

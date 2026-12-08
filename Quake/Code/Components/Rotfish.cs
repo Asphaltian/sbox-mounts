@@ -55,10 +55,8 @@ public sealed class Rotfish : Monster
 		if ( Action == Activity.Swim && graph == Run ) Renderer.Animation.Parameters.TrySet( "frame", (float)((int)(ActionTime * 10) % 9 * 2) );
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		Action = Activity.Pain;
 		ActionTime = 0;
 	}

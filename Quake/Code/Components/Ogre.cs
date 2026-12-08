@@ -17,7 +17,7 @@ public sealed class Ogre : Monster
 	protected override float GibThreshold => -80;
 
 	private GameObject enemy;
-	private TimeUntil finish, nextPain;
+	private TimeUntil finish;
 	private int nextFrame;
 
 	internal void BeginAttack()
@@ -81,14 +81,13 @@ public sealed class Ogre : Monster
 			{ Position = enemy.WorldPosition, Origin = WorldPosition, Tags = ["melee"] } );
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		float roll = Game.Random.Float();
 		Action = roll < 0.25f ? Activity.PainA : roll < 0.5f ? Activity.PainB : roll < 0.75f ? Activity.PainC : roll < 0.88f ? Activity.PainD : Activity.PainE;
 		finish = Action switch { Activity.PainA => 0.5f, Activity.PainB => 0.3f, Activity.PainC => 0.6f, Activity.PainD => 1.6f, _ => 1.5f };
-		nextPain = Action >= Activity.PainD ? 2 : 1;
+		NextPain = Action >= Activity.PainD ? 2 : 1;
 		PlayVoice( PainSound );
 	}
 }

@@ -44,17 +44,15 @@ public sealed class Grunt : Monster
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 	}
 
-	private TimeUntil nextPain;
 	protected override float GibThreshold => -35;
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		pending = false;
 		float roll = Game.Random.Float();
 		Action = roll < 0.2f ? Activity.Pain : roll < 0.6f ? Activity.PainB : Activity.PainC;
-		nextPain = Action == Activity.Pain ? 0.6f : 1.1f;
+		NextPain = Action == Activity.Pain ? 0.6f : 1.1f;
 		finish = Action switch { Activity.Pain => 0.6f, Activity.PainB => 1.4f, _ => 1.3f };
 		PlayVoice( Action == Activity.Pain ? PainSound : PainSound2 );
 	}

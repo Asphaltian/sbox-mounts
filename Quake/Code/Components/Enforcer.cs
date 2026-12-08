@@ -17,7 +17,7 @@ public sealed class Enforcer : Monster
 	protected override float GibThreshold => -35;
 
 	private GameObject enemy;
-	private TimeUntil finish, nextPain;
+	private TimeUntil finish;
 	private int shots;
 
 	internal void BeginAttack()
@@ -57,14 +57,13 @@ public sealed class Enforcer : Monster
 		}
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 ) return;
+		if ( NextPain > 0 ) return;
 		float roll = Game.Random.Float();
 		Action = roll < 0.2f ? Activity.PainA : roll < 0.4f ? Activity.PainB : roll < 0.7f ? Activity.PainC : Activity.PainD;
 		finish = Action switch { Activity.PainA => 0.4f, Activity.PainB => 0.5f, Activity.PainC => 0.8f, _ => 1.9f };
-		nextPain = Action == Activity.PainD ? 2 : 1;
+		NextPain = Action == Activity.PainD ? 2 : 1;
 		PlayVoice( roll < 0.5f ? PainSound : PainSound2 );
 	}
 }

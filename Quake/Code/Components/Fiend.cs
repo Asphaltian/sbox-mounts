@@ -17,7 +17,6 @@ public sealed class Fiend : Monster
 	protected override float GibThreshold => -80;
 	private GameObject enemy;
 	private int strikes;
-	private TimeUntil nextPain;
 
 	internal void Attack()
 	{
@@ -104,13 +103,12 @@ public sealed class Fiend : Monster
 		}
 	}
 
-	protected override void OnDamaged( IDamageable.DamageEvent hit )
+	protected override void OnPain( float damage )
 	{
-		base.OnDamaged( hit );
-		if ( Health <= 0 || hit.AcceptedDamage <= 0 || nextPain > 0 || Contact is { InFlight: true } ) return;
-		nextPain = 1;
+		if ( NextPain > 0 || Contact is { InFlight: true } ) return;
+		NextPain = 1;
 		PlayVoice( PainSound );
-		if ( Game.Random.Float( 0, 200 ) <= hit.AcceptedDamage ) Begin( Activity.Pain );
+		if ( Game.Random.Float( 0, 200 ) <= damage ) Begin( Activity.Pain );
 	}
 }
 
