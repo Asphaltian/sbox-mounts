@@ -109,6 +109,9 @@ partial class MapBuilder
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
+			case "func_counter" or "func_oncount":
+				AddHipnoticCounter( entity, world );
+				return;
 			case "trap_spike_mine":
 				var mine = SpawnPrefab( entity.Position, Mods.Hipnotic.SpikeMinePrefab.ModelFile, Mods.Hipnotic.SpikeMinePrefab.Item )?.GetComponent<Mods.Hipnotic.SpikeMine>();
 				if ( mine.IsValid() )
