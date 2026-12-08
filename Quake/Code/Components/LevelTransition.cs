@@ -23,7 +23,7 @@ public sealed class LevelTransition : Component, ICameraModifier
 	[Property] public Skill Skill { get; set; } = Skill.Normal;
 	[Property] public RuneProgress Runes { get; set; }
 	[Property] public MapSecrets Secrets { get; set; }
-	[Property] public int TotalMonsters { get; set; }
+	[Property, Sync( SyncFlags.FromHost )] public int TotalMonsters { get; set; }
 	[Sync( SyncFlags.FromHost )] public int KilledMonsters { get; private set; }
 	[Property] public string CompletionArt { get; set; }
 	[Property] public Texture Charset { get; set; }

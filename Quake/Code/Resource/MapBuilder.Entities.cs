@@ -26,6 +26,14 @@ partial class MapBuilder
 
 	private readonly Dictionary<string, GameObject> destinations = new( StringComparer.Ordinal );
 	private readonly List<(Teleporter Portal, string Target)> portals = [];
+	private string[] teleportSounds;
+	private Color32[] teleportColors;
+
+	private string[] TeleportSounds() => teleportSounds ??= Enumerable.Range( 1, 5 )
+		.Select( n => Host.AssetPath( PakDir, $"sound/misc/r_tele{n}.wav", "vsnd" ) ).Where( path => path is not null ).ToArray();
+
+	private Color32[] TeleportColors() => teleportColors ??= Host.GetPalette( PakDir ) is { Length: >= 45 } palette
+		? Enumerable.Range( 7, 8 ).Select( i => new Color32( palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2] ) ).ToArray() : [];
 
 	private readonly HashSet<int> lightSwitches = [];
 
@@ -101,6 +109,9 @@ partial class MapBuilder
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
+			case "func_spawn":
+				AddHipnoticSpawner( entity, world );
+				return;
 			case "info_player_start" or "info_player_start2" or "info_player_deathmatch" or "info_player_coop":
 				SpawnPlayerStart( entity );
 				return;
@@ -664,9 +675,8 @@ partial class MapBuilder
 			{
 				var goTrigger = TriggerBox( entity, bspModel, center );
 				var portal = goTrigger.AddComponent<Teleporter>();
-				portal.Sounds = Enumerable.Range( 1, 5 ).Select( n => Host.AssetPath( PakDir, $"sound/misc/r_tele{n}.wav", "vsnd" ) ).Where( path => path is not null ).ToArray();
-				if ( Host.GetPalette( PakDir ) is { Length: >= 45 } palette )
-					portal.Colors = Enumerable.Range( 7, 8 ).Select( i => new Color32( palette[i * 3], palette[i * 3 + 1], palette[i * 3 + 2] ) ).ToArray();
+				portal.Sounds = TeleportSounds();
+				portal.Colors = TeleportColors();
 				if ( (entity.GetValue<int>( "spawnflags" ) & 2) == 0 )
 					AddAmbientSound( goTrigger, "sound/ambience/hum1.wav", 0.5f );
 				portal.NeedsActivation = !string.IsNullOrEmpty( entity.TargetName );
