@@ -6,16 +6,6 @@ partial class ThingPrefabLoader
 {
 	private Weapon AddWeapon( GameObject go )
 	{
-		var weapon = CreateWeapon( go );
-		var iconPath = type.Sprite is { } pickup ? SpriteUrl( $"{pickup}{type.Frames[0]}0" ) : null;
-		iconPath ??= weapon.Frames.FirstOrDefault().Path;
-		if ( iconPath is not null && Texture.Load( iconPath, false ) is { IsError: false } icon )
-			weapon.DisplayIcon = icon;
-		return weapon;
-	}
-
-	private Weapon CreateWeapon( GameObject go )
-	{
 		if ( type.Id is StarterWeapon.Pistol or StarterWeapon.Fist )
 		{
 			var starter = go.AddComponent<StarterWeapon>();
@@ -116,12 +106,4 @@ partial class ThingPrefabLoader
 					return new Weapon.Frame( Host.Url( GameMount.SpritePath( wad.Name, name ), "vtex" ), new Vector2( patch.LeftOffset, patch.TopOffset ) );
 			return default;
 		} ).ToArray();
-
-	private string SpriteUrl( string name )
-	{
-		foreach ( var wad in stack.Wads )
-			if ( wad.Sprites.Get( name ) is not null )
-				return Host.Url( GameMount.SpritePath( wad.Name, name ), "vtex" );
-		return null;
-	}
 }

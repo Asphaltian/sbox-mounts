@@ -45,7 +45,13 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 					break;
 
 				case ThingCategory.Weapon when type.Id is StarterWeapon.Fist or StarterWeapon.Pistol || Weapon.IsPickup( type.Id ):
-					title = AddWeapon( go ).DisplayName;
+					var gun = AddWeapon( go );
+					var icon = frames is [{ Patch: var patch }, ..]
+						? Host.Url( GameMount.SpritePath( patch.Lump.Wad.Name, patch.Name ), "vtex" )
+						: gun.Frames.FirstOrDefault().Path;
+					if ( icon is not null && Texture.Load( icon, false ) is { IsError: false } texture )
+						gun.DisplayIcon = texture;
+					title = gun.DisplayName;
 					break;
 
 				case ThingCategory.Decoration when type.Id == 89:
@@ -189,10 +195,11 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 
 			}
 
-			if ( type.Category is ThingCategory.Ammo or ThingCategory.Key or ThingCategory.Health or ThingCategory.Armor || Weapon.IsPickup( type.Id ) || SupplyPickup.HandlesPowerup( type.Id ) )
+			bool touchPickup = type.Category == ThingCategory.Ammo || Weapon.IsPickup( type.Id );
+			if ( touchPickup || type.Category is ThingCategory.Key or ThingCategory.Health or ThingCategory.Armor || SupplyPickup.HandlesPowerup( type.Id ) )
 			{
 				go.NetworkMode = NetworkMode.Object;
-				if ( type.Category == ThingCategory.Ammo || Weapon.IsPickup( type.Id ) ) go.AddComponent<TouchPickup>();
+				if ( touchPickup ) go.AddComponent<TouchPickup>();
 				var trigger = go.AddComponent<BoxCollider>();
 				trigger.IsTrigger = true;
 				trigger.Scale = new Vector3( type.Radius * 2, type.Radius * 2, type.Height ) * scale;

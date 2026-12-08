@@ -27,10 +27,8 @@ public sealed class Bfg9000 : ChargedLauncher
 		return held;
 	}
 
-	public override void DrawHud( Painter painter, Vector2 center )
+	protected override void DrawFirstPerson( Painter painter, Vector2 center )
 	{
-		base.DrawHud( painter, center );
-		if ( Owner is not { ThirdPerson: false } || Frames?.Length != 4 ) return;
 		int tic = AttackTic;
 		DrawFrame( painter, center, tic is >= 20 and < 60 ? 1 : 0 );
 		if ( tic is >= 20 and < 37 ) DrawFrame( painter, center, tic < 31 ? 2 : 3 );

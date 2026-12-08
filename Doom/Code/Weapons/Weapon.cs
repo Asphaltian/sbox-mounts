@@ -72,13 +72,6 @@ public abstract class Weapon : BaseCombatWeapon
 		AlertMonsters();
 	}
 
-	protected override void OnParentChanged( GameObject oldParent, GameObject newParent )
-	{
-		base.OnParentChanged( oldParent, newParent );
-		if ( GetComponent<SpriteRenderer>( true ) is { } pickup )
-			pickup.Enabled = !IsHeld;
-	}
-
 	protected void FireHitscan( float yawSpread, bool verticalSpread = false )
 	{
 		var aim = AimRay;
@@ -98,18 +91,28 @@ public abstract class Weapon : BaseCombatWeapon
 
 	private static int Scatter() => Game.Random.Int( 0, 255 ) - Game.Random.Int( 0, 255 );
 
+	public sealed override void DrawHud( Painter painter, Vector2 center )
+	{
+		base.DrawHud( painter, center );
+		if ( Owner is { ThirdPerson: false } ) DrawFirstPerson( painter, center );
+	}
+
+	protected abstract void DrawFirstPerson( Painter painter, Vector2 center );
+
+	private Color SpriteTint => Owner.IsValid() && Owner.GetComponent<PartialInvisibility>() is { DrawFuzz: true }
+		? Color.Black.WithAlpha( 0.35f ) : Color.White;
+
 	protected void DrawFrame( Painter painter, Vector2 center, int index )
 	{
+		if ( Frames is null || (uint)index >= (uint)Frames.Length ) return;
 		var frame = Frames[index];
 		if ( string.IsNullOrEmpty( frame.Path ) ) return;
-		textures ??= new Texture[Frames.Length];
+		if ( textures?.Length != Frames.Length ) textures = new Texture[Frames.Length];
 		var texture = textures[index] ??= Texture.Load( frame.Path, false );
 		if ( texture is not { IsError: false } ) return;
 		var scale = new Vector2( center.y / 120f, center.y / 100f );
 		var origin = new Vector2( center.x, center.y * 2 ) - (new Vector2( 160, 168 ) + frame.Origin) * scale;
-		var tint = Owner.IsValid() && Owner.GetComponent<PartialInvisibility>() is { DrawFuzz: true }
-			? Color.Black.WithAlpha( 0.35f ) : Color.White;
-		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), tint, Sandbox.Rendering.FilterMode.Point );
+		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), SpriteTint, Sandbox.Rendering.FilterMode.Point );
 	}
 
 	/// <summary>From the pickup sprite's origin to its middle, in world units (right, up). Centres the held sprite on the hand.</summary>
@@ -135,7 +138,7 @@ public abstract class Weapon : BaseCombatWeapon
 		renderer.Opaque = pickup.Opaque;
 		renderer.IsSorted = pickup.IsSorted;
 		renderer.Lighting = pickup.Lighting;
-		renderer.Shadows = true;
+		renderer.Shadows = pickup.Shadows;
 		renderer.Billboard = SpriteRenderer.BillboardMode.None;
 		// The texture's right (the muzzle) is the sprite's local +Y and its up is +Z; line them up with the
 		// hand's forward and up. Unbillboarded sprites mirror their pivot, so from the object's origin the
@@ -152,16 +155,14 @@ public abstract class Weapon : BaseCombatWeapon
 		if ( GetComponent<SpriteRenderer>( true ) is { } pickup && pickup.Enabled == IsHeld )
 			pickup.Enabled = !IsHeld;
 		if ( WorldModel.IsValid() && WorldModel.GetComponent<SpriteRenderer>() is { } held )
-			held.Color = Owner.IsValid() && Owner.GetComponent<PartialInvisibility>() is { DrawFuzz: true } ? Color.Black.WithAlpha( 0.35f ) : Color.White;
+			held.Color = SpriteTint;
 	}
 
 	public override void DrawCrosshair( Painter painter, Vector2 center )
 	{
 		using var scope = painter.Scope();
-		var color = !HasPrimaryAmmo() || IsReloading || NextPrimaryFire > 0 ? CrosshairNoShoot : CrosshairCanShoot;
-
 		painter.BlendMode = BlendMode.Normal;
-		painter.Fill = color;
+		painter.Fill = !HasPrimaryAmmo() || IsReloading || NextPrimaryFire > 0 ? CrosshairNoShoot : CrosshairCanShoot;
 		painter.Stroke = Stroke.Solid( Color.Black, 1f ).WithAlignment( Stroke.StrokeAlignment.Outside );
 		painter.Circle( center, 1.5f );
 	}
