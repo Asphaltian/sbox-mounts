@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Quake;
 
-class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMount>
+class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 {
 	public string PakDir { get; set; } = pakDir;
 	public string FileName { get; set; } = fileName;
@@ -68,15 +68,15 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 
 			if ( inHierarchy )
 			{
-				var p = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+				var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 				hierarchy.Add( (int.Parse( p[1] ), int.Parse( p[2] ), int.Parse( p[3] )) );
 			}
 			else if ( inBaseframe )
 			{
 				int s0 = t.IndexOf( '(' ); int e0 = t.IndexOf( ')', s0 + 1 );
-				var pos = t.Substring( s0 + 1, e0 - s0 - 1 ).Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+				var pos = t.Substring( s0 + 1, e0 - s0 - 1 ).Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 				int s1 = t.IndexOf( '(', e0 + 1 ); int e1 = t.IndexOf( ')', s1 + 1 );
-				var rot = t.Substring( s1 + 1, e1 - s1 - 1 ).Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+				var rot = t.Substring( s1 + 1, e1 - s1 - 1 ).Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 
 				var pVec = new Vector3(
 					float.Parse( pos[0], CultureInfo.InvariantCulture ),
@@ -92,7 +92,7 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 			}
 			else if ( inFrame && currentFrame >= 0 )
 			{
-				var values = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+				var values = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 				for ( int i = 0; i < values.Length; i++ )
 					frameData[currentFrame][writeCursor++] = float.Parse( values[i], CultureInfo.InvariantCulture );
 			}
@@ -148,7 +148,7 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 
 			if ( inJoints )
 			{
-				var p = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+				var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 				if ( p.Length < 11 ) continue;
 
 				var md5Pos = new Vector3(
@@ -184,8 +184,8 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 					var s = t.IndexOf( '(' );
 					var e = t.IndexOf( ')' );
 					var uv = t.Substring( s + 1, e - s - 1 )
-							   .Split( ' ', StringSplitOptions.RemoveEmptyEntries );
-					var parts = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+							   .Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
+					var parts = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 
 					vertices.Add( new Md5Vertex
 					{
@@ -198,7 +198,7 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 				}
 				else if ( t.StartsWith( "tri" ) )
 				{
-					var p = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+					var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 					triangles.Add( new Md5Triangle
 					{
 						Index0 = int.Parse( p[2] ),
@@ -208,11 +208,11 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 				}
 				else if ( t.StartsWith( "weight" ) )
 				{
-					var p = t.Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+					var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 					var s = t.IndexOf( '(' );
 					var e = t.IndexOf( ')' );
 					var posTokens = t.Substring( s + 1, e - s - 1 )
-									 .Split( ' ', StringSplitOptions.RemoveEmptyEntries );
+									 .Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 
 					var md5Pos = new Vector3(
 						float.Parse( posTokens[0], CultureInfo.InvariantCulture ),
@@ -308,15 +308,17 @@ class QuakeModelMD5( string pakDir, string fileName ) : ResourceLoader<QuakeMoun
 		}
 
 		var material = Material.Create( "model", "simple_color" );
+		material.Attributes.Set( "NeedsLightProbe", true );
+		material.Attributes.Set( "UsesBakedLightingFromProbe", true );
 
 		if ( !string.IsNullOrWhiteSpace( shaderName ) )
 		{
-			var directoryPath = System.IO.Path.GetDirectoryName( FileName );
-			var texturePath = Host.GetFullFilePath( PakDir, $"{directoryPath}/{shaderName}.lmp" );
-			texturePath ??= Host.GetFullFilePath( PakDir, $"{directoryPath}/{shaderName}_00_00.lmp" );
+			var directoryPath = System.IO.Path.GetDirectoryName( FileName )?.Replace( '\\', '/' );
+			var texturePath = Host.AssetPath( PakDir, $"{directoryPath}/{shaderName}.lmp", "vtex" );
+			texturePath ??= Host.AssetPath( PakDir, $"{directoryPath}/{shaderName}_00_00.lmp", "vtex" );
 
 			var texture = texturePath != null
-				? Texture.Load( $"mount://quake/{PakDir}/{texturePath}.vtex" )
+				? Texture.Load( texturePath )
 				: Texture.White;
 
 			material?.Set( "g_tColor", texture );

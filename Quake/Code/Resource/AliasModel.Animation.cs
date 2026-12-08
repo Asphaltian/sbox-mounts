@@ -1,0 +1,144 @@
+using Sandbox.Animation;
+using System;
+
+namespace Quake;
+
+partial class AliasModel
+{
+	private readonly record struct Pose( string Name, float Duration );
+	private Pose[] animation;
+	private static string Channel( int index ) => $"pose_{index}";
+
+	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
+	{
+		switch ( System.IO.Path.GetExtension( name ).ToLowerInvariant() )
+		{
+			case ".vmat" when int.TryParse( System.IO.Path.GetFileNameWithoutExtension( name.AsSpan() ), out int skin ) && skin >= 0:
+				type = ResourceType.Material;
+				return new SkinMaterial( skin );
+			case ".vtex" when int.TryParse( System.IO.Path.GetFileNameWithoutExtension( name.AsSpan() ), out int skin ) && skin >= 0:
+				type = ResourceType.Texture;
+				return new SkinTexture( game, file, skin );
+			case ".skel" when name.Equals( "skeleton.skel", StringComparison.OrdinalIgnoreCase ):
+				type = ResourceType.AnimationSkeleton;
+				return new Rig();
+			case ".ag":
+				type = ResourceType.AnimationGraph;
+				return new Playback( name[..^3] );
+			case ".anim":
+				type = ResourceType.AnimationClip;
+				return new Sequence( name[..^5] );
+			default:
+				type = default;
+				return null;
+		}
+	}
+
+	private sealed class Playback( string sequence ) : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			bool weapon = sequence.EndsWith( ".weapon", StringComparison.OrdinalIgnoreCase );
+			bool frames = sequence.EndsWith( ".frames", StringComparison.OrdinalIgnoreCase );
+			var name = weapon ? sequence[..^7] + ".loop" : frames ? sequence[..^7] : sequence;
+			var clip = Clip.Load( $"{Parent.Path}/{name}.anim" );
+			if ( !clip.IsValid() ) return null;
+			var graph = new GraphBuilder().WithSkeleton( clip.Skeleton );
+			if ( frames )
+			{
+				var frame = graph.FloatParameter( "frame", 0, clip.FrameCount - 1 );
+				return graph.Create( graph.Pose( clip, graph.Divide( frame, Math.Max( 1, clip.FrameCount - 1 ) ) ), Path );
+			}
+			if ( weapon )
+			{
+				var fire = graph.BoolParameter( "b_attack" );
+				var states = graph.StateMachine();
+				var idle = states.AddState( graph.ReferencePose() );
+				var shot = states.AddState( graph.Clip( clip, new() { ResetTime = fire, SampleRootMotion = false, Looping = false } ) );
+				states.SetDefaultState( idle );
+				states.AddTransition( idle, shot, fire, new GraphBuilder.TransitionSettings { Duration = 0 } );
+				states.AddTransition( shot, idle, states.Completed( shot ), new GraphBuilder.TransitionSettings { Duration = 0 } );
+				return graph.Create( states, Path );
+			}
+			bool loop = sequence.EndsWith( ".loop", StringComparison.OrdinalIgnoreCase );
+			return graph.Create( graph.Clip( clip, new() { Looping = loop, SampleRootMotion = false } ), Path );
+		}
+	}
+
+	private sealed class Rig : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			var parent = (AliasModel)Parent;
+			if ( Model.Load( parent.Path ) is not { IsError: false } ) return null;
+			var rig = new SkeletonBuilder().AddBone( "root", Transform.Zero );
+			if ( parent.animation.Length > 1 )
+				rig.AddMorphChannels( Enumerable.Range( 1, parent.animation.Length - 1 ).Select( Channel ).ToArray() );
+			return rig.Create( Path );
+		}
+	}
+
+	private static string SequenceName( string name )
+	{
+		int end = name.Length;
+		while ( end > 0 && char.IsAsciiDigit( name[end - 1] ) ) end--;
+		return end > 0 ? name[..end].TrimEnd( '_' ) : "frame";
+	}
+
+	private sealed class Sequence( string name ) : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			var parent = (AliasModel)Parent;
+			var rig = Skeleton.Load( $"{parent.Path}/skeleton.skel" );
+			if ( !rig.IsValid() ) return null;
+			var poses = parent.animation;
+			bool loop = name.EndsWith( ".loop", StringComparison.OrdinalIgnoreCase );
+			string action = loop ? name[..^5] : name;
+			bool Matches( Pose pose ) => SequenceName( pose.Name ).Equals( action, StringComparison.OrdinalIgnoreCase );
+			int first = Array.FindIndex( poses, Matches );
+			if ( first < 0 ) return null;
+			int end = first + 1;
+			while ( end < poses.Length && Matches( poses[end] ) ) end++;
+
+			var ends = new float[end - first];
+			float step = poses[first].Duration;
+			bool uniform = true;
+			for ( int i = 0; i < ends.Length; i++ )
+			{
+				float duration = poses[first + i].Duration;
+				ends[i] = (i == 0 ? 0 : ends[i - 1]) + duration;
+				uniform &= MathF.Abs( duration - step ) < 0.0001f;
+			}
+
+			int intervals = uniform ? ends.Length : Math.Max( 1, (int)MathF.Round( ends[^1] * 100 ) );
+			var clip = new ClipBuilder { Skeleton = rig, FrameRate = intervals / ends[^1] };
+			var samples = new (int From, int To, float Blend)[intervals + 1];
+			int pose = 0;
+			for ( int sample = 0; sample < intervals; sample++ )
+			{
+				float t = sample / clip.FrameRate;
+				while ( pose + 1 < ends.Length && ends[pose] <= t ) pose++;
+				int next = pose + 1 < ends.Length ? pose + 1 : loop ? 0 : pose;
+				float blend = (t - (pose == 0 ? 0 : ends[pose - 1])) / poses[first + pose].Duration;
+				samples[sample] = (pose, next, blend);
+			}
+			int last = loop ? 0 : ends.Length - 1;
+			samples[^1] = (last, last, 0);
+			var weights = new float[samples.Length];
+			for ( int i = 0; i < ends.Length; i++ )
+			{
+				if ( first + i == 0 ) continue;
+				for ( int j = 0; j < samples.Length; j++ )
+				{
+					var (from, to, blend) = samples[j];
+					weights[j] = (from == i ? 1 - blend : 0) + (to == i ? blend : 0);
+				}
+				clip.AddMorphTrack( Channel( first + i ), weights );
+			}
+			if ( clip.FrameCount == 0 )
+				foreach ( var sample in samples ) clip.AddFrame( new[] { Transform.Zero } );
+			return clip.Create( Path );
+		}
+	}
+}

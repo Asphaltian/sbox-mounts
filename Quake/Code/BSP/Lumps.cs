@@ -51,24 +51,7 @@ internal readonly struct Plane
 	public readonly int Type;
 }
 
-[StructLayout( LayoutKind.Sequential, Pack = 1 )]
-internal readonly struct MipTexture
-{
-	public readonly byte[] Name;
-
-	public readonly uint Width;
-	public readonly uint Height;
-
-	public readonly uint[] Offsets;
-
-	public MipTexture( byte[] name, uint width, uint height, uint[] offsets )
-	{
-		Name = name;
-		Width = width;
-		Height = height;
-		Offsets = offsets;
-	}
-}
+internal readonly record struct MipTexture( string Name, int Width, int Height, byte[] Pixels );
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
 internal readonly struct TexInfo
@@ -259,13 +242,7 @@ internal readonly struct Header
 	}
 }
 
-internal struct TextureData
-{
-	public byte[] Data;
-	public int Scale;
-}
-
-internal class File
+internal partial class File
 {
 	public Header Header { get; private set; }
 	public Plane[] Planes { get; private set; }
@@ -277,7 +254,6 @@ internal class File
 	public Edge[] Edges { get; private set; }
 	public int[] SurfEdges { get; private set; }
 	public Model[] Models { get; private set; }
-	public TextureData[] TextureData { get; private set; }
 	public byte[] LightmapData { get; private set; }
 	public List<ObjectEntry> Entities { get; private set; } = [];
 
@@ -300,7 +276,7 @@ internal class File
 		64,
 	];
 
-	public File( Stream stream )
+	public File( Stream stream, bool readLiquids = false )
 	{
 		stream.Seek( 0, SeekOrigin.Begin );
 		using var reader = new BinaryReader( stream );
@@ -329,6 +305,7 @@ internal class File
 		Edges = ReadEdges( stream, bsp2 );
 		SurfEdges = ReadLump<int>( stream, Header.SurfEdges, LumpType.SurfEdges );
 		Models = ReadLump<Model>( stream, Header.Models, LumpType.Models );
+		if ( readLiquids && Models.Length > 0 ) ReadLiquids( reader );
 
 		LoadTextures( reader );
 		LoadLightmaps( stream );
@@ -352,95 +329,42 @@ internal class File
 		var lumpInfo = Header.Textures;
 
 		reader.BaseStream.Seek( lumpInfo.Offset, SeekOrigin.Begin );
+		if ( lumpInfo.Length == 0 ) { Textures = []; return; }
 		var textureCount = reader.ReadInt32();
+		if ( textureCount < 0 || textureCount > (lumpInfo.Length - 4) / 4 )
+			throw new InvalidDataException( "Invalid BSP texture directory." );
 
-		byte[] bytes = reader.ReadBytes( textureCount * sizeof( int ) );
 		var offsets = new int[textureCount];
-		Buffer.BlockCopy( bytes, 0, offsets, 0, bytes.Length );
+		for ( int i = 0; i < offsets.Length; i++ ) offsets[i] = reader.ReadInt32();
 
 		Textures = new MipTexture[textureCount];
-		TextureData = new TextureData[textureCount];
-		for ( int i = 0; i < textureCount; i++ )
+		for ( int i = 0; i < offsets.Length; i++ )
 		{
-			if ( offsets[i] < 0 )
+			var offset = offsets[i];
+			if ( offset < 0 )
 			{
-				Textures[i] = new MipTexture( Encoding.ASCII.GetBytes( $"__missing_{i}" ), 1, 1, new uint[4] );
-				TextureData[i] = new TextureData { Scale = 1, Data = new byte[1] };
+				Textures[i] = new( $"__missing_{i}", 1, 1, [0] );
 				continue;
 			}
+			if ( offset > lumpInfo.Length - 40 )
+				throw new InvalidDataException( "BSP texture header exceeds texture lump." );
 
-			reader.BaseStream.Seek( lumpInfo.Offset + offsets[i], SeekOrigin.Begin );
-			var texture = ReadMipTextureFromStream( reader );
-			Textures[i] = texture;
+			reader.BaseStream.Position = (long)lumpInfo.Offset + offset;
+			var bytes = reader.ReadBytes( 16 );
+			var end = Array.IndexOf( bytes, (byte)0 );
+			var name = Encoding.Latin1.GetString( bytes, 0, end < 0 ? bytes.Length : end );
+			var width = reader.ReadInt32();
+			var height = reader.ReadInt32();
+			var pixelOffset = reader.ReadUInt32();
+			long count = (long)width * height;
+			if ( width <= 0 || height <= 0 || count > int.MaxValue / 4 || (long)offset + pixelOffset + count > lumpInfo.Length )
+				throw new InvalidDataException( $"Invalid BSP texture dimensions or offset for '{name}'." );
 
-			var totalBytes = texture.Width * texture.Height;
-			var data = new byte[totalBytes];
-
-			int mip = 0;
-			int scale = 1;
-			reader.BaseStream.Seek( lumpInfo.Offset + offsets[i] + (int)texture.Offsets[mip], SeekOrigin.Begin );
-			var mipWidth = texture.Width >> mip;
-			var mipHeight = texture.Height >> mip;
-			var mipSize = mipWidth * mipHeight;
-			reader.BaseStream.ReadExactly( data, 0, (int)mipSize );
-
-			TextureData[i] = new TextureData { Scale = scale, Data = ResizeNearestNeighbor( data, (int)texture.Width, (int)texture.Height, (int)texture.Width * scale, (int)texture.Height * scale ) };
+			reader.BaseStream.Position = (long)lumpInfo.Offset + offset + pixelOffset;
+			var pixels = new byte[(int)count];
+			reader.BaseStream.ReadExactly( pixels );
+			Textures[i] = new( name, width, height, pixels );
 		}
-	}
-
-	public static byte[] ResizeNearestNeighbor( byte[] source, int srcWidth, int srcHeight, int tgtWidth, int tgtHeight )
-	{
-		byte[] target = new byte[tgtWidth * tgtHeight];
-
-		float xRatio = srcWidth / (float)tgtWidth;
-		float yRatio = srcHeight / (float)tgtHeight;
-
-		for ( int y = 0; y < tgtHeight; y++ )
-		{
-			for ( int x = 0; x < tgtWidth; x++ )
-			{
-				int nearestX = (int)(x * xRatio);
-				int nearestY = (int)(y * yRatio);
-
-				target[(y * tgtWidth) + x] = source[(nearestY * srcWidth) + nearestX];
-			}
-		}
-
-		return target;
-	}
-
-	public static MipTexture ReadMipTextureFromStream( BinaryReader reader )
-	{
-		var name = reader.ReadBytes( 16 );
-		var width = reader.ReadUInt32();
-		var height = reader.ReadUInt32();
-
-		var offsets = new uint[4];
-		offsets[0] = reader.ReadUInt32();
-		offsets[1] = reader.ReadUInt32();
-		offsets[2] = reader.ReadUInt32();
-		offsets[3] = reader.ReadUInt32();
-
-		return new MipTexture( name, width, height, offsets );
-	}
-
-	[ThreadStatic]
-	private static StringBuilder _sStringBuilder;
-
-	public static string GetString( byte[] data )
-	{
-		if ( _sStringBuilder == null ) _sStringBuilder = new StringBuilder( 128 );
-		else _sStringBuilder.Remove( 0, _sStringBuilder.Length );
-
-		for ( var i = 0; i < data.Length; ++i )
-		{
-			var c = (char)data[i];
-			if ( c == '\0' ) break;
-
-			_sStringBuilder.Append( c );
-		}
-
-		return _sStringBuilder.ToString();
 	}
 
 	private const int Bsp2Magic = 0x32505342;   // "BSP2"

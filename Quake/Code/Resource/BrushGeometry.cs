@@ -3,14 +3,29 @@ using System.Runtime.InteropServices;
 
 namespace Quake;
 
-partial class QuakeMap
+internal sealed partial class BrushGeometry( GameMount host, string pakDir, string fileName, bool hasSkybox, int maxPageSize = 4096 )
 {
-	private const int LightmapPageSize = 4096;
+	private Texture[] Textures;
+	private Texture[] FullbrightTextures;
+	private readonly Dictionary<(int Tex, int Page), Material> _materials = [];
+
+	private readonly List<Texture[]> _lightmapPages = [];
+	private Texture _lightstyleTex;
+	private FaceSurface[] Surfaces;
+	private int pageSize;
+
+
+	private float _waterAlpha = 0.5f;
+	private float _lavaAlpha = 1.0f;
+	private float _slimeAlpha = 0.5f;
+	private float _teleAlpha = 0.5f;
 
 	private const int WaterPage = -1;
 	private const int SkyPage = -2;
 
 	private readonly Dictionary<int, (Texture Solid, Texture Alpha)> _skyLayers = [];
+	private readonly Dictionary<string, int> alternateFrames = new( StringComparer.OrdinalIgnoreCase );
+	private readonly Dictionary<int, int> frameCounts = [];
 
 	struct FaceSurface
 	{
@@ -21,7 +36,7 @@ partial class QuakeMap
 		public int page;
 	}
 
-	private Model BuildWorldModel( Quake.BSP.File file )
+	internal Model BuildWorldModel( Quake.BSP.File file, GameObject world = null, string resourcePath = null )
 	{
 		ParseLiquidAlphas( file );
 
@@ -49,15 +64,18 @@ partial class QuakeMap
 
 		_lightstyleTex = lightstyleTex;
 
-		var litPath = System.IO.Path.ChangeExtension( FileName, ".lit" );
-		var litData = Host.GetFileBytes( PakDir, litPath );
-		var palette = Host.GetPalette( PakDir );
+		var litPath = System.IO.Path.ChangeExtension( fileName, ".lit" );
+		var litData = host.GetFileBytes( pakDir, litPath );
+		var palette = host.GetPalette( pakDir );
 
 		var textureCount = file.Textures.Length;
 		if ( palette is null && textureCount > 0 )
 			throw new Exception( "Missing palette.lmp" );
 
-		CreateSurfaces( file, litData );
+		var faceUvs = resourcePath is null ? null : new BBox[file.Faces.Length];
+		CreateSurfaces( file, litData, faceUvs );
+		if ( faceUvs is not null ) PadBrushTextures( file, faceUvs );
+		if ( world.IsValid() ) AddLightProbes( world, file, litData );
 
 		var decoded = new byte[textureCount][];
 		var masks = new byte[textureCount][];
@@ -65,19 +83,19 @@ partial class QuakeMap
 
 		Sandbox.Utility.Parallel.For( 0, textureCount, i =>
 		{
-			var scale = file.TextureData[i].Scale;
 			var t = file.Textures[i];
-			int w = (int)t.Width * scale;
-			int h = (int)t.Height * scale;
+			int w = t.Width;
+			int h = t.Height;
 			var pixelCount = w * h;
 			var textureData = new byte[pixelCount * 4];
-			var maskData = new byte[pixelCount * 4];
-			var textureIndices = file.TextureData[i].Data;
+			byte[] maskData = null;
+			var textureIndices = file.Textures[i].Pixels;
+			bool cutout = t.Name.StartsWith( '{' );
 
 			for ( int j = 0; j < pixelCount; ++j )
 			{
 				var index = textureIndices[j];
-				if ( index == 255 )
+				if ( cutout && index == 255 )
 					continue;
 
 				textureData[(j * 4) + 0] = palette[(index * 3) + 0];
@@ -87,8 +105,8 @@ partial class QuakeMap
 
 				if ( index >= 224 )
 				{
-					maskData[(j * 4) + 0] = 255;
-					maskData[(j * 4) + 3] = 255;
+					maskData ??= new byte[pixelCount];
+					maskData[j] = 255;
 				}
 			}
 
@@ -97,24 +115,56 @@ partial class QuakeMap
 			dims[i] = (w, h);
 		} );
 
+		var names = file.Textures.Select( t => t.Name ).ToArray();
+		var sequences = Enumerable.Range( 0, textureCount ).Where( i => names[i].Length > 2 && names[i][0] == '+' )
+			.GroupBy( i => (char.IsAsciiDigit( names[i][1] ), names[i][2..].ToUpperInvariant()) );
+		Textures = new Texture[textureCount];
+		FullbrightTextures = new Texture[textureCount];
+		void Upload( int index, byte[] color, byte[] mask, int frames )
+		{
+			var (w, h) = dims[index];
+			int mips = (int)Math.Log2( Math.Max( 1, Math.Min( w, h ) ) ) + 1;
+			Textures[index] = Texture.Create( w, h * frames, ImageFormat.RGBA8888 ).WithData( color ).WithMips( mips ).Finish();
+			FullbrightTextures[index] = mask is null ? Texture.Black : Texture.Create( w, h * frames, ImageFormat.A8 ).WithData( mask ).WithMips( mips ).Finish();
+		}
+		foreach ( var sequence in sequences )
+		{
+			var ordered = sequence.OrderBy( i => char.ToUpperInvariant( names[i][1] ) ).ToArray();
+			int first = ordered[0];
+			char start = sequence.Key.Item1 ? '0' : 'A';
+			if ( ordered.Length is < 2 or > 10 || ordered.Where( (i, n) =>
+				char.ToUpperInvariant( names[i][1] ) != start + n || dims[i] != dims[first] ).Any() ) continue;
+			var (width, height) = dims[first];
+			if ( (long)height * ordered.Length > 16384 || (long)decoded[first].Length * ordered.Length > Array.MaxLength ) continue;
+			int pixels = width * height;
+			var color = new byte[pixels * 4 * ordered.Length];
+			var mask = ordered.Any( i => masks[i] is not null ) ? new byte[pixels * ordered.Length] : null;
+			for ( int n = 0; n < ordered.Length; n++ )
+			{
+				int i = ordered[n];
+				decoded[i].CopyTo( color, n * pixels * 4 );
+				masks[i]?.CopyTo( mask, n * pixels );
+			}
+			Upload( first, color, mask, ordered.Length );
+			foreach ( var i in ordered )
+			{
+				Textures[i] = Textures[first];
+				FullbrightTextures[i] = FullbrightTextures[first];
+				frameCounts[i] = ordered.Length;
+			}
+		}
 		for ( int i = 0; i < textureCount; ++i )
 		{
+			if ( Textures[i] is null ) Upload( i, decoded[i], masks[i], 1 );
 			var (w, h) = dims[i];
-			int numMips = (int)Math.Log2( Math.Max( 1, Math.Min( w, h ) ) ) + 1;
-			Textures.Add( Texture.Create( w, h, ImageFormat.RGBA8888 )
-				.WithData( decoded[i] )
-				.WithMips( numMips )
-				.Finish() );
-			FullbrightTextures.Add( Texture.Create( w, h, ImageFormat.RGBA8888 )
-				.WithData( masks[i] )
-				.WithMips( numMips )
-				.Finish() );
 
-			if ( IsSkyTexture( Quake.BSP.File.GetString( file.Textures[i].Name ) ) )
-				_skyLayers[i] = CreateSkyLayers( file.TextureData[i].Data, palette, w, h );
+			var name = names[i];
+			if ( name.StartsWith( "+a", StringComparison.OrdinalIgnoreCase ) ) alternateFrames[name[2..]] = i;
+			if ( IsSkyTexture( name ) )
+				_skyLayers[i] = CreateSkyLayers( file.Textures[i].Pixels, palette, w, h );
 		}
 
-		var worldModel = CreateModel( file, file.Models[0], WorldModelName );
+		var worldModel = CreateModel( file, file.Models[0], resourcePath ?? WorldModelName );
 		return worldModel;
 	}
 
@@ -124,12 +174,14 @@ partial class QuakeMap
 		if ( _materials.TryGetValue( key, out var material ) )
 			return material;
 
-		var name = Quake.BSP.File.GetString( file.Textures[texIndex].Name );
-		material = Material.Create( $"{name}_{texIndex}_{page}", "shaders/quake/quake_generic.shader" );
+		var name = file.Textures[texIndex].Name;
+		material = Material.Create( $"{name}_{texIndex}_{page}", "shaders/quake/generic.shader" );
 		material.Set( "Color", Textures[texIndex] );
 		material.Set( "Fullbright", FullbrightTextures[texIndex] );
+		if ( frameCounts.TryGetValue( texIndex, out var count ) ) material.Set( "g_flFrames", (float)count );
 
 		var lightmaps = _lightmapPages[page];
+		material.Attributes.Set( "NeedsLightProbe", false );
 		material.Set( "LightmapR", lightmaps[0] );
 		material.Set( "LightmapG", lightmaps[1] );
 		material.Set( "LightmapB", lightmaps[2] );
@@ -188,10 +240,10 @@ partial class QuakeMap
 		if ( _materials.TryGetValue( key, out var material ) )
 			return material;
 
-		var name = Quake.BSP.File.GetString( file.Textures[texIndex].Name );
+		var name = file.Textures[texIndex].Name;
 		var layers = _skyLayers[texIndex];
 
-		material = Material.Create( $"{name}_{texIndex}_sky", "shaders/quake/quake_sky.shader" );
+		material = Material.Create( $"{name}_{texIndex}_sky", "shaders/quake/sky.shader" );
 		material.Set( "SolidLayer", layers.Solid );
 		material.Set( "AlphaLayer", layers.Alpha );
 
@@ -205,8 +257,8 @@ partial class QuakeMap
 		if ( _materials.TryGetValue( key, out var material ) )
 			return material;
 
-		var name = Quake.BSP.File.GetString( file.Textures[texIndex].Name );
-		material = Material.Create( $"{name}_{texIndex}_water", "shaders/quake/quake_water.shader" );
+		var name = file.Textures[texIndex].Name;
+		material = Material.Create( $"{name}_{texIndex}_water", "shaders/quake/water.shader" );
 		material.Set( "Color", Textures[texIndex] );
 		material.Set( "g_flAlpha", LiquidAlpha( name ) );
 
@@ -240,31 +292,42 @@ partial class QuakeMap
 		}
 	}
 
-	private void CreateSurfaces( Quake.BSP.File file, byte[] litData )
+	private static void PadBrushTextures( Quake.BSP.File file, BBox[] faceUvs )
 	{
-		const int size = LightmapPageSize;
-
-		var lightmapRoot = NewLightmapRoot( size );
-
-		var lightmapData1 = new byte[size * size * 4];
-		var lightmapData2 = new byte[size * size * 4];
-		var lightmapData3 = new byte[size * size * 4];
-		var page = 0;
-
-		void FinishPage()
+		// Some brush skins pack unrelated artwork immediately outside the UVs used by the mesh.
+		// Extend the sampled texels through that gutter before generating mips.
+		foreach ( var faces in Enumerable.Range( 0, file.Faces.Length ).GroupBy( i => file.TexInfos[file.Faces[i].TextureInfo].MipTex ) )
 		{
-			_lightmapPages.Add(
-			[
-				Texture.Create( size, size, ImageFormat.RGBA8888 ).WithData( lightmapData1 ).Finish(),
-				Texture.Create( size, size, ImageFormat.RGBA8888 ).WithData( lightmapData2 ).Finish(),
-				Texture.Create( size, size, ImageFormat.RGBA8888 ).WithData( lightmapData3 ).Finish(),
-			] );
+			var tex = file.Textures[faces.Key];
+			if ( tex.Name.StartsWith( '+' ) ) continue;
+			var bounds = faces.Select( i => faceUvs[i] ).Aggregate( (a, b) => a.AddBBox( b ) );
+			var xs = Border( bounds.Mins.x, bounds.Maxs.x, tex.Width );
+			var ys = Border( bounds.Mins.y, bounds.Maxs.y, tex.Height );
+			if ( xs is null && ys is null ) continue;
+			for ( int y = 0; y < tex.Height; y++ )
+				for ( int x = 0; x < tex.Width; x++ )
+					tex.Pixels[y * tex.Width + x] = tex.Pixels[(ys?[y] ?? y) * tex.Width + (xs?[x] ?? x)];
 		}
 
+		static int[] Border( float min, float max, int size )
+		{
+			int first = (int)MathF.Floor( min ), count = (int)MathF.Ceiling( max ) - first;
+			if ( count <= 0 || count >= size ) return null;
+			first = (first % size + size) % size;
+			var source = new int[size];
+			for ( int i = 0; i < size; i++ )
+			{
+				int offset = (i - first + size) % size;
+				source[i] = offset < count ? i : offset - count + 1 < size - offset ? (first + count - 1) % size : first;
+			}
+			return source;
+		}
+	}
+
+	private void CreateSurfaces( Quake.BSP.File file, byte[] litData, BBox[] faceUvs )
+	{
 		Surfaces = new FaceSurface[file.Faces.Length];
 		var faceCount = file.Faces.Length;
-		var lwidths = new int[faceCount];
-		var lheights = new int[faceCount];
 
 		Sandbox.Utility.Parallel.For( 0, faceCount, faceIndex =>
 		{
@@ -290,6 +353,8 @@ partial class QuakeMap
 				vmax = MathF.Max( v, vmax );
 			}
 
+			if ( faceUvs is not null ) faceUvs[faceIndex] = new BBox( new Vector3( umin, vmin, 0 ), new Vector3( umax, vmax, 0 ) );
+
 			var minu = MathF.Floor( umin / 16.0f );
 			var maxu = MathF.Ceiling( umax / 16.0f );
 			var minv = MathF.Floor( vmin / 16.0f );
@@ -297,8 +362,6 @@ partial class QuakeMap
 			var lwidth = (int)(maxu - minu + 1);
 			var lheight = (int)(maxv - minv + 1);
 
-			lwidths[faceIndex] = lwidth;
-			lheights[faceIndex] = lheight;
 			Surfaces[faceIndex] = new FaceSurface
 			{
 				umin = minu * 16,
@@ -307,12 +370,40 @@ partial class QuakeMap
 			};
 		} );
 
-		bool hasLit = litData != null && litData.Length > 0;
-
-		for ( var faceIndex = 0; faceIndex < faceCount; ++faceIndex )
+		long luxels = 0;
+		int longest = 1;
+		foreach ( var surface in Surfaces )
 		{
-			var lwidth = lwidths[faceIndex];
-			var lheight = lheights[faceIndex];
+			int w = (int)surface.size.x, h = (int)surface.size.y;
+			if ( w > maxPageSize || h > maxPageSize ) continue;
+			luxels += (long)w * h;
+			longest = Math.Max( longest, Math.Max( w, h ) );
+		}
+
+		int size = 1;
+		while ( size < maxPageSize && (size < longest || (long)size * size < luxels) ) size *= 2;
+		pageSize = size;
+		bool hasLit = HasColoredLighting( file, litData );
+
+		int atlasX = 0, atlasY = 0, rowHeight = 0;
+
+		var lightmapData1 = new byte[size * size * 4];
+		var lightmapData2 = hasLit ? new byte[size * size * 4] : null;
+		var lightmapData3 = hasLit ? new byte[size * size * 4] : null;
+		var page = 0;
+
+		void FinishPage()
+		{
+			Texture Upload( byte[] data ) => Texture.Create( size, size, ImageFormat.RGBA8888 ).WithData( data ).Finish();
+			var red = Upload( lightmapData1 );
+			_lightmapPages.Add( [red, hasLit ? Upload( lightmapData2 ) : red, hasLit ? Upload( lightmapData3 ) : red] );
+		}
+
+		// Pack tall faces first so shorter faces in the same row cannot extend it.
+		foreach ( int faceIndex in Enumerable.Range( 0, faceCount ).OrderByDescending( i => Surfaces[i].size.y ).ThenByDescending( i => Surfaces[i].size.x ) )
+		{
+			var lwidth = (int)Surfaces[faceIndex].size.x;
+			var lheight = (int)Surfaces[faceIndex].size.y;
 
 			if ( lwidth > size || lheight > size )
 			{
@@ -321,30 +412,27 @@ partial class QuakeMap
 				continue;
 			}
 
-			var node = AllocateLightmapRect( lightmapRoot, lwidth, lheight );
+			if ( atlasX + lwidth > size )
+			{
+				atlasY += rowHeight;
+				atlasX = rowHeight = 0;
+			}
 
-			// Current page is full: finalise it and start a fresh one.
-			if ( node is null )
+			if ( atlasY + lheight > size )
 			{
 				FinishPage();
 				page++;
-				lightmapRoot = NewLightmapRoot( size );
+				atlasX = atlasY = rowHeight = 0;
 				lightmapData1 = new byte[size * size * 4];
-				lightmapData2 = new byte[size * size * 4];
-				lightmapData3 = new byte[size * size * 4];
-				node = AllocateLightmapRect( lightmapRoot, lwidth, lheight );
+				lightmapData2 = hasLit ? new byte[size * size * 4] : null;
+				lightmapData3 = hasLit ? new byte[size * size * 4] : null;
 			}
 
+			int left = atlasX;
 			Surfaces[faceIndex].page = page;
-
-			// Doesn't fit even in an empty page: keep the geometry, just unlit.
-			if ( node is null )
-			{
-				Surfaces[faceIndex].offset = Vector2.Zero;
-				continue;
-			}
-
-			Surfaces[faceIndex].offset = new Vector2( node.X, node.Y );
+			Surfaces[faceIndex].offset = new Vector2( left, atlasY );
+			atlasX += lwidth;
+			rowHeight = Math.Max( rowHeight, lheight );
 
 			var bspFace = file.Faces[faceIndex];
 			if ( bspFace.LightmapOffset != -1 )
@@ -365,7 +453,7 @@ partial class QuakeMap
 					{
 						for ( var y = 0; y < lheight; ++y )
 						{
-							var dstPixel = ((node.Y + y) * size) + node.X + x;
+							var dstPixel = ((atlasY + y) * size) + left + x;
 							var luxel = (y * lwidth) + x;
 
 							if ( hasLit )
@@ -387,8 +475,6 @@ partial class QuakeMap
 								byte light = file.LightmapData[srcPixel];
 
 								lightmapData1[(dstPixel * 4) + s] = light;
-								lightmapData2[(dstPixel * 4) + s] = light;
-								lightmapData3[(dstPixel * 4) + s] = light;
 							}
 						}
 					}
@@ -401,15 +487,7 @@ partial class QuakeMap
 		FinishPage();
 	}
 
-	private static LightmapNode NewLightmapRoot( int size ) => new()
-	{
-		Width = size,
-		Height = size,
-		MaxW = size,
-		MaxH = size,
-	};
-
-	private Model CreateModel( Quake.BSP.File file, Quake.BSP.Model bspModel, string modelName, Vector3 origin = default )
+	internal Model CreateModel( Quake.BSP.File file, Quake.BSP.Model bspModel, string modelName, Vector3 origin = default, bool switchable = false )
 	{
 		var meshes = new Dictionary<(int Tex, int Page), (Mesh, List<MapVertex>, List<int>)>();
 		var collisionVertices = new List<Vector3>();
@@ -428,11 +506,11 @@ partial class QuakeMap
 			var tex = file.Textures[bspTexInfo.MipTex];
 
 			var texIndex = (int)bspTexInfo.MipTex;
-			var texName = Quake.BSP.File.GetString( tex.Name );
+			var texName = tex.Name;
 			var isSky = _skyLayers.ContainsKey( texIndex );
 			var isLiquid = texName.Length > 0 && texName[0] == '*';
 
-			if ( isSky && _hasSkybox )
+			if ( isSky && hasSkybox )
 				continue;
 
 			if ( !isSky && !isLiquid && (bspTexInfo.Flags & 1) != 0 )
@@ -496,8 +574,8 @@ partial class QuakeMap
 				vcoord += 8.0;
 				vcoord /= lheight * 16.0;
 
-				ucoord = ((ucoord * lwidth) + lx) / LightmapPageSize;
-				vcoord = ((vcoord * lheight) + ly) / LightmapPageSize;
+				ucoord = ((ucoord * lwidth) + lx) / pageSize;
+				vcoord = ((vcoord * lheight) + ly) / pageSize;
 
 				uv2 = new Vector2( (float)ucoord, (float)vcoord );
 
@@ -533,8 +611,9 @@ partial class QuakeMap
 		}
 
 		var builder = Model.Builder.WithName( modelName );
+		Dictionary<(int Tex, int Page), Material> alternates = null;
 
-		foreach ( var m in meshes.Values )
+		foreach ( var (key, m) in meshes )
 		{
 			var mesh = m.Item1;
 			var vertices = m.Item2;
@@ -550,8 +629,26 @@ partial class QuakeMap
 			mesh.Bounds = bounds;
 
 			builder.AddMesh( mesh );
+			if ( switchable && key.Page >= 0 )
+			{
+				var name = file.Textures[key.Tex].Name;
+				if ( name.Length > 2 && name[0] == '+' && char.IsAsciiDigit( name[1] ) && alternateFrames.TryGetValue( name[2..], out var frame ) )
+					(alternates ??= [])[key] = GetMaterial( file, frame, key.Page );
+			}
 		}
 
+		if ( alternates is not null )
+		{
+			var normal = builder.AddMaterialGroup( "Normal" );
+			var pressed = builder.AddMaterialGroup( "Alternate" );
+			foreach ( var (key, batch) in meshes )
+			{
+				if ( batch.Item3.Count == 0 ) continue;
+				var material = _materials[key];
+				normal.AddMaterial( material );
+				pressed.AddMaterial( alternates.GetValueOrDefault( key, material ) );
+			}
+		}
 		if ( collisionVertices.Count > 0 && collisionIndices.Count > 0 )
 		{
 			builder.AddCollisionMesh( collisionVertices.ToArray(), collisionIndices.ToArray() );
@@ -565,101 +662,7 @@ partial class QuakeMap
 	/// Stable, deterministic name the world model is registered under so the serialized scene's
 	/// ModelRenderer can resolve it again via <see cref="Model.Load(string)"/>.
 	/// </summary>
-	private string WorldModelName => $"quakemap/{PakDir}/{FileName}".Replace( '\\', '/' );
-
-	class LightmapNode
-	{
-		public int X;
-		public int Y;
-		public int Width;
-		public int Height;
-		public bool Filled;
-		public LightmapNode[] Nodes;
-
-		public int MaxW;
-		public int MaxH;
-	}
-
-	private static LightmapNode AllocateLightmapRect( LightmapNode node, int width, int height )
-	{
-		if ( node.MaxW < width || node.MaxH < height )
-			return null;
-
-		if ( node.Nodes != null )
-		{
-			var ret = AllocateLightmapRect( node.Nodes[0], width, height )
-				?? AllocateLightmapRect( node.Nodes[1], width, height );
-
-			node.MaxW = Math.Max( node.Nodes[0].MaxW, node.Nodes[1].MaxW );
-			node.MaxH = Math.Max( node.Nodes[0].MaxH, node.Nodes[1].MaxH );
-			return ret;
-		}
-
-		if ( node.Filled ) return null;
-
-		if ( node.Width < width || node.Height < height ) return null;
-
-		if ( node.Width == width && node.Height == height )
-		{
-			node.Filled = true;
-			node.MaxW = 0;
-			node.MaxH = 0;
-			return node;
-		}
-
-		var nodes = new LightmapNode[2];
-		if ( (node.Width - width) > (node.Height - height) )
-		{
-			nodes[0] = new LightmapNode
-			{
-				X = node.X,
-				Y = node.Y,
-				Width = width,
-				Height = node.Height,
-				MaxW = width,
-				MaxH = node.Height
-			};
-
-			nodes[1] = new LightmapNode
-			{
-				X = node.X + width,
-				Y = node.Y,
-				Width = node.Width - width,
-				Height = node.Height,
-				MaxW = node.Width - width,
-				MaxH = node.Height
-			};
-		}
-		else
-		{
-			nodes[0] = new LightmapNode
-			{
-				X = node.X,
-				Y = node.Y,
-				Width = node.Width,
-				Height = height,
-				MaxW = node.Width,
-				MaxH = height
-			};
-
-			nodes[1] = new LightmapNode
-			{
-				X = node.X,
-				Y = node.Y + height,
-				Width = node.Width,
-				Height = node.Height - height,
-				MaxW = node.Width,
-				MaxH = node.Height - height
-			};
-		}
-
-		node.Nodes = nodes;
-		var result = AllocateLightmapRect( node.Nodes[0], width, height );
-
-		node.MaxW = Math.Max( node.Nodes[0].MaxW, node.Nodes[1].MaxW );
-		node.MaxH = Math.Max( node.Nodes[0].MaxH, node.Nodes[1].MaxH );
-		return result;
-	}
+	internal string WorldModelName => $"quakemap/{pakDir}/{fileName}".Replace( '\\', '/' );
 
 	[StructLayout( LayoutKind.Sequential )]
 	public struct MapVertex

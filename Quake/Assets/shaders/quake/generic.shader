@@ -36,8 +36,12 @@ struct PixelInput
 CreateInputTexture2D( LightstyleTex, Srgb, 8, "None", "_color", ",0/,0/0", Default4( 1.00, 1.00, 1.00, 1.00 ) );
 Texture2D g_tLightstyleTex < Channel( RGBA, Box( LightstyleTex ), Linear ); OutputFormat( RGBA8888 ); SrgbRead( false ); >;
 
+uint g_nLightsOff < Attribute( "QuakeLightsOff" ); Default( 0 ); >;
+
 float GetLightstyleValue(int styleIndex)
 {
+	if ( styleIndex >= 32 && styleIndex < 64 ) return (g_nLightsOff & (1u << (styleIndex - 32))) ? 0.0 : 1.0;
+	if ( styleIndex >= 12 ) return 1.0;
 	int frame = (int)(g_flTime * 10.0) % 64;
 	int row = styleIndex / 4;
 	int channel = styleIndex % 4;
@@ -68,6 +72,7 @@ float GetLightstyleValue(int styleIndex)
 #include "sbox/classes/screen_space_ambient_occlusion.slangh"
 
 SamplerState g_sSampler0 < Filter( Point ); AddressU( WRAP ); AddressV( WRAP ); >;
+float g_flFrames < Default( 1.0 ); >;
 SamplerState g_sSampler1 < Filter( Anisotropic ); AddressU( WRAP ); AddressV( WRAP ); >;
 CreateInputTexture2D( Color, Srgb, 8, "None", "_color", ",0/,0/0", Default4( 1.00, 1.00, 1.00, 1.00 ) );
 CreateInputTexture2D( Fullbright, Linear, 8, "None", "_mask", ",0/,0/0", Default4( 0.00, 0.00, 0.00, 0.00 ) );
@@ -93,7 +98,15 @@ Texture2D g_tLightmapB < Channel( RGBA, Box( LightmapB ), Linear ); OutputFormat
 	m.Emission = float3( 0, 0, 0 );
 	m.Transmission = 0;
 
-	float4 albedo = Tex2DS( g_tColor, g_sSampler0, i.vTextureCoords.xy );
+	float2 uv = i.vTextureCoords.xy;
+	float2 dx = ddx( uv ), dy = ddy( uv );
+	if ( g_flFrames > 1.0 )
+	{
+		uv.y = (frac( uv.y ) + fmod( floor( g_flTime * 5.0 ), g_flFrames )) / g_flFrames;
+		dx.y /= g_flFrames;
+		dy.y /= g_flFrames;
+	}
+	float4 albedo = g_tColor.SampleGrad( g_sSampler0, uv, dx, dy );
 	clip( albedo.a - 0.5 );
 
 	float2 l_1 = i.vTextureCoords.zw;
@@ -111,7 +124,7 @@ Texture2D g_tLightmapB < Channel( RGBA, Box( LightmapB ), Linear ); OutputFormat
 
 	float3 lightColor = style0 + style1 + style2 + style3;
 
-	float fullbright = Tex2DS( g_tFullbright, g_sSampler0, i.vTextureCoords.xy ).r;
+	float fullbright = g_tFullbright.SampleGrad( g_sSampler0, uv, dx, dy ).r;
 	float ssao = ScreenSpaceAmbientOcclusion::Sample( i.vPositionSs );
 	float3 litColor = albedo.xyz * (lightColor * 2.0);
 	float3 finalColor = lerp( litColor * ssao, albedo.xyz * 2, fullbright );
