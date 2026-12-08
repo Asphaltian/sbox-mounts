@@ -268,7 +268,7 @@ partial class MapBuilder
 			return;
 		}
 
-		SpawnBrushModel( file, entity );
+		if ( !Mods.Rogue.Scenery.TrySpawn( Host, PakDir, entity ) ) SpawnBrushModel( file, entity );
 	}
 
 	private void SpawnLegacyAmmo( BSP.File.ObjectEntry entity )
