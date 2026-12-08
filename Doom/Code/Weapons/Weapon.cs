@@ -109,6 +109,6 @@ public abstract class Weapon : BaseCombatWeapon
 		var origin = new Vector2( center.x, center.y * 2 ) - (new Vector2( 160, 168 ) + frame.Origin) * scale;
 		var tint = Owner.IsValid() && Owner.GetComponent<PartialInvisibility>() is { DrawFuzz: true }
 			? Color.Black.WithAlpha( 0.35f ) : Color.White;
-		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), tint );
+		painter.Texture( texture, new Rect( origin, new Vector2( texture.Width, texture.Height ) * scale ), tint, Sandbox.Rendering.FilterMode.Point );
 	}
 }
