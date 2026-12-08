@@ -35,6 +35,29 @@ public abstract class Weapon : BaseCombatWeapon
 		PlayPickupSound( inventory );
 	}
 
+	protected override bool OnDrop()
+	{
+		var owner = Owner;
+		var eye = owner.IsValid() ? owner.EyeTransform : WorldTransform;
+		if ( !base.OnDrop() ) return false;
+
+		WorldPosition = eye.Position + Vector3.Down * 12f;
+		WorldRotation = Rotation.FromYaw( eye.Rotation.Yaw() );
+		if ( GetComponent<Rigidbody>( true ) is not { } body )
+		{
+			// Map pickups stay fixed until dropped. Keep the pickup trigger separate from the floor contact.
+			var hull = AddComponent<BoxCollider>();
+			hull.Scale = new Vector3( 12, 12, 4 );
+			hull.Center = Vector3.Up * 2;
+			body = AddComponent<Rigidbody>();
+			body.Locking = new() { Pitch = true, Yaw = true, Roll = true };
+			if ( Network.Active ) GameObject.Network.Refresh();
+		}
+		body.AngularVelocity = Vector3.Zero;
+		body.Velocity = eye.Forward * 400f;
+		return true;
+	}
+
 	private void PlayPickupSound( BaseInventoryComponent inventory )
 	{
 		if ( inventory.GetComponentInParent<PlayerController>() is { IsValid: true } player )

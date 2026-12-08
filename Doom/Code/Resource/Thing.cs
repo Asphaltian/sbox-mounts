@@ -233,9 +233,14 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 					renderer.PlaybackSpeed = 0;
 					go.AddComponent<DirectionalSprite>().Renderer = renderer;
 				}
-				renderer.Size = new Vector2( Math.Max( c.Width, c.Height ) ) * scale;
+				// Starter weapons only have HUD art. Fit it to the pickup height in world space.
+				var spriteScale = type.Id is StarterWeapon.Fist or StarterWeapon.Pistol ? type.Height * scale / c.Height : scale;
+				renderer.Size = new Vector2( Math.Max( c.Width, c.Height ) ) * spriteScale;
 				if ( go.GetComponent<Weapon>() is { } weapon )
-					weapon.HeldSpriteOffset = new Vector2( c.Width / 2f + c.MinX, -c.MinY + c.Lift - c.Height / 2f ) * scale;
+				{
+					var pivot = c.Origin( type );
+					weapon.HeldSpriteOffset = new Vector2( (0.5f - pivot.x) * c.Width, (pivot.y - 0.5f) * c.Height ) * spriteScale;
+				}
 				renderer.TextureFilter = Sandbox.Rendering.FilterMode.Point;
 				renderer.Billboard = SpriteRenderer.BillboardMode.YOnly;
 				renderer.Opaque = type.Id != 58;
@@ -245,7 +250,7 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 				// Full bright frames ignore sector light; maps tint the rest by their sector's light.
 				renderer.Lighting = !bright && type.Id != 58;
 
-				AddThumbnailCamera( go, first, c, scale );
+				AddThumbnailCamera( go, first, c, spriteScale );
 
 				if ( (type.Flags & ThingTypeFlags.Solid) != 0 )
 				{
@@ -284,7 +289,7 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 	/// Frames the thumbnail on the first frame's picture, front on: fitting the prefab's bounds would take in its
 	/// colliders (a pickup's trigger, a monster's hull) and leave the sprite small.
 	/// </summary>
-	private static void AddThumbnailCamera( GameObject go, SpriteFrame frame, SpriteCanvas canvas, float scale )
+	private void AddThumbnailCamera( GameObject go, SpriteFrame frame, SpriteCanvas canvas, float scale )
 	{
 		const float FieldOfView = 15f;
 		const float Padding = 0.1f;
@@ -292,8 +297,9 @@ public sealed partial class ThingPrefabLoader( WadStack stack, ThingType type, S
 		// The picture's middle, from the origin: x right and y down in pixels, as the canvas places it
 		var width = frame.Patch.Width;
 		var height = frame.Patch.Height;
-		float left = frame.Left;
-		float top = -frame.Patch.TopOffset - canvas.Lift;
+		var pivot = canvas.Origin( type ) * new Vector2( canvas.Width, canvas.Height );
+		float left = frame.Left - canvas.MinX - pivot.x;
+		float top = -frame.Patch.TopOffset - canvas.MinY - pivot.y;
 
 		var rotation = Rotation.FromYaw( 180 );
 		var centre = rotation.Right * (left + width * 0.5f) * scale - Vector3.Up * (top + height * 0.5f) * scale;

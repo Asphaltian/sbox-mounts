@@ -16,7 +16,8 @@ public readonly record struct SpriteCanvas( int MinX, int MinY, int Width, int H
 	/// Where the thing's origin sits, as a fraction of the canvas (0,0 top left). <see cref="Lift"/>
 	/// moves the origin that many pixels down the picture, which raises the sprite by as much.
 	/// </summary>
-	public Vector2 Origin => new( -MinX / (float)Width, (-MinY + Lift) / (float)Height );
+	public Vector2 Origin( ThingType type ) => type.Id is StarterWeapon.Fist or StarterWeapon.Pistol
+		? new Vector2( 0.5f, 1f ) : new Vector2( -MinX / (float)Width, (-MinY + Lift) / (float)Height );
 
 	/// <summary>
 	/// Raises the sprite so none of these frames reach below the origin. Many lumps hang a few pixels
@@ -115,7 +116,7 @@ public sealed class SpriteLoader( ThingType type, string[][] views, string[] dea
 		Name = name,
 		FrameRate = tics > 0 ? 35f / tics : 0f,
 		LoopMode = loop && textures.Length > 1 ? Sprite.LoopMode.Loop : Sprite.LoopMode.None,
-		Origin = canvas.Origin,
+		Origin = canvas.Origin( type ),
 		Frames = textures.Select( t => new Sprite.Frame { Texture = Texture.Load( t, false ) } ).ToList(),
 	};
 }

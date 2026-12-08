@@ -4,12 +4,14 @@ public sealed class StarterWeapon : Weapon
 {
 	internal const int Pistol = -1, Fist = -2;
 	internal static readonly ThingType[] Types = [
-		new( Pistol, "pistol", ThingCategory.Weapon, null ),
-		new( Fist, "fist", ThingCategory.Weapon, null )
+		new( Pistol, "pistol", ThingCategory.Weapon, "PISG" ),
+		new( Fist, "fist", ThingCategory.Weapon, "PUNG" )
 	];
 
 	private TimeSince? swing;
 	private bool pending, repeating, accurate;
+
+	protected override bool OnDrop() => false;
 
 	protected override bool WantsPrimaryAttack()
 	{
