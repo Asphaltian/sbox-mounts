@@ -1,6 +1,6 @@
 namespace Quake;
 
-public sealed class Axe : Weapon
+public sealed class Axe : ImpactWeapon
 {
 	[Property] public string WallSound { get; set; }
 	private TimeUntil nextSwing;
@@ -40,9 +40,14 @@ public sealed class Axe : Weapon
 		var hit = BulletTrace( aim, 64, 0 ).Run();
 		if ( !hit.Hit ) return;
 		bool wall = hit.GameObject?.GetComponentInParent<IDamageable>() is null;
+		ShowImpact( hit.HitPosition - aim.Forward * 4, !wall );
+		if ( wall && WallSound is not null ) MapAudio.Play( WallSound, Attacker.WorldPosition );
 		ShootBullet( hit, 20, 0, Attacker, GameObject, ["melee"], hitboxTags: false );
-		if ( wall && WallSound is not null ) MapAudio.Play( WallSound, hit.HitPosition );
 	}
+
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	private void ShowImpact( Vector3 position, bool blood ) =>
+		EmitImpact( position, Vector3.Zero, blood, blood ? 40 : 20 );
 }
 
 public sealed class AxeView : BaseWeaponModel

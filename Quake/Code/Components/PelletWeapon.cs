@@ -1,11 +1,7 @@
 namespace Quake;
 
-public abstract class PelletWeapon : Weapon
+public abstract class PelletWeapon : ImpactWeapon
 {
-	private static Sprite dot;
-	private ParticleEffect impacts;
-	private byte[] palette;
-
 	protected void FirePellets( int count, Vector2 spread )
 	{
 		var aim = AimRay;
@@ -47,39 +43,10 @@ public abstract class PelletWeapon : Weapon
 	protected override void OnShootImpact( in ShotEffect shot )
 	{
 		if ( !shot.Hit || Application.IsHeadless ) return;
-		if ( palette is null )
-		{
-			var renderer = GetComponent<ModelRenderer>( true ) ?? HolderRenderer;
-			if ( renderer?.Model?.ResourcePath is not { } path || Sandbox.Mounting.Directory.Get( "quake" )?.GetByPath( path ) is not AliasModel model ) return;
-			palette = model.Palette;
-		}
-
-		var direction = GetShotDirection( shot );
-		var position = shot.HitPosition - direction * 4;
-		if ( !impacts.IsValid() )
-		{
-			var go = new GameObject( true, "Pellet impacts" ) { NetworkMode = NetworkMode.Never, WorldPosition = position };
-			impacts = go.AddComponent<ParticleEffect>();
-			impacts.Lifetime = new ParticleFloat( 0.1f, 0.5f );
-			impacts.Force = true;
-			impacts.ForceDirection = Vector3.Down * 40;
-			var renderer = go.AddComponent<ParticleSpriteRenderer>();
-			renderer.Sprite = dot ??= Sprite.FromTexture( Texture.White );
-			renderer.Opaque = true;
-			go.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 0.5f;
-		}
-
 		bool blood = shot.HitObject.IsValid() && shot.HitObject.GetComponentInParent<IDamageable>() is not null;
+		var direction = GetShotDirection( shot );
 		var rotation = Rotation.LookAt( direction );
 		var velocity = blood ? ((direction + rotation.Up * Game.Random.Float( -1, 1 ) + rotation.Right * Game.Random.Float( -1, 1 )).Normal + shot.Normal * 2) * 60 : Vector3.Zero;
-		for ( int i = 0; i < (blood ? 8 : 20); i++ )
-		{
-			var jitter = new Vector3( Game.Random.Int( -8, 7 ), Game.Random.Int( -8, 7 ), Game.Random.Int( -8, 7 ) );
-			if ( impacts.Emit( position + jitter, 0 ) is not { } particle ) break;
-			int p = ((blood ? 72 : 0) + Game.Random.Int( 0, 7 )) * 3;
-			particle.Color = new Color32( palette[p], palette[p + 1], palette[p + 2], 255 );
-			particle.Velocity = velocity;
-			particle.Size = Vector3.One * 1.5f;
-		}
+		EmitImpact( shot.HitPosition - direction * 4, velocity, blood, blood ? 8 : 20 );
 	}
 }
