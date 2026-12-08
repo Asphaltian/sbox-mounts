@@ -109,6 +109,9 @@ partial class MapBuilder
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
+			case "func_ctf_wall":
+				// Rogue only spawns these solid brushes in capture-the-flag modes.
+				return;
 			case "func_counter" or "func_oncount":
 				AddHipnoticCounter( entity, world );
 				return;
