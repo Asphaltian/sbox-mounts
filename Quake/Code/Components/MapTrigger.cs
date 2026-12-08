@@ -16,10 +16,12 @@ public sealed class MapTrigger : Component, Component.ITriggerListener, Componen
 	private float damage;
 	private TimeUntil next;
 	private bool spent;
+	private Collider touchingField;
 
 	public void Activate( GameObject user = null )
 	{
 		if ( !Networking.IsHost || spent || next > 0 || Count <= 0 ) return;
+		if ( Secrets.IsValid() && (!user.IsValid() || !user.GetComponent<PlayerController>().IsValid()) ) return;
 		Count--;
 		if ( AnnounceCount && user.IsValid() && user.GetComponent<PlayerController>().IsValid() )
 		{
@@ -42,11 +44,27 @@ public sealed class MapTrigger : Component, Component.ITriggerListener, Componen
 		RunDoo( OnTriggered, c => c.SetArgument( "user", user ) );
 	}
 
-	void ITriggerListener.OnTriggerEnter( Collider other )
+	void ITriggerListener.OnTriggerEnter( Collider self, Collider other )
 	{
-		if ( ShootHealth > 0 || !other.IsValid() || other.GetComponentInParent<PlayerController>() is not { } player ) return;
-		if ( TouchDirection != Vector3.Zero && Vector3.Dot( player.EyeAngles.Forward, TouchDirection ) < 0 ) return;
+		if ( !Networking.IsHost || spent || ShootHealth > 0 ) return;
+		touchingField = self;
+		Touch( other );
+	}
+
+	protected override void OnFixedUpdate()
+	{
+		if ( !touchingField.IsValid() || spent || next > 0 || !Networking.IsHost ) return;
+		foreach ( var other in touchingField.Touching )
+			if ( Touch( other ) ) return;
+		if ( !touchingField.Touching.Any() ) touchingField = null;
+	}
+
+	private bool Touch( Collider other )
+	{
+		if ( !other.IsValid() || other.GetComponentInParent<PlayerController>() is not { } player ) return false;
+		if ( TouchDirection != Vector3.Zero && Vector3.Dot( player.EyeAngles.Forward, TouchDirection ) < 0 ) return false;
 		Activate( player.GameObject );
+		return true;
 	}
 
 	void IDamageable.OnDamage( in DamageInfo hit )

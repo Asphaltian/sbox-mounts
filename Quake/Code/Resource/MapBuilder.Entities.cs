@@ -532,10 +532,11 @@ partial class MapBuilder
 			trigger.Count = count == 0 ? 2 : count;
 			trigger.AnnounceCount = (entity.GetValue<int>( "spawnflags" ) & 1) == 0;
 		}
+		float wait = entity.GetValue<float>( "wait" );
 		trigger.Wait = entity.TypeName switch
 		{
 			"trigger_counter" or "trigger_once" or "trigger_secret" => -1,
-			"trigger_multiple" => entity.GetValue( "wait", 0.2f ),
+			"trigger_multiple" => wait == 0 ? 0.2f : wait,
 			_ => 0
 		};
 		trigger.ShootHealth = entity.GetValue<float>( "health" );
