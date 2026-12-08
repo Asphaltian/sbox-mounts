@@ -374,6 +374,7 @@ partial class MapBuilder
 		trap.Kind = laser ? SpikeTrap.ProjectileKind.Laser : (flags & 1) != 0 ? SpikeTrap.ProjectileKind.SuperSpike : SpikeTrap.ProjectileKind.Spike;
 		trap.FireSound = Host.AssetPath( PakDir, laser ? "sound/enforcer/enfire.wav" : "sound/weapons/spike2.wav", "vsnd" );
 		if ( laser ) trap.ImpactSound = Host.AssetPath( PakDir, "sound/enforcer/enfstop.wav", "vsnd" );
+		Mods.Hipnotic.Shooters.Configure( PakDir, trap, flags );
 		if ( entity.TypeName == "trap_shooter" )
 		{
 			var wait = entity.GetValue<float>( "wait" );

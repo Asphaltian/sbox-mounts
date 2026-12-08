@@ -9,6 +9,7 @@ public sealed class SpikeTrap : Component
 	[Property] public string FireSound { get; set; }
 	[Property] public string ImpactSound { get; set; }
 	[Property] public float Interval { get; set; }
+	[Property] public float AutomaticSpeed { get; set; } = 500;
 	[Property] public float InitialDelay { get; set; }
 
 	protected override void OnStart()
@@ -21,7 +22,7 @@ public sealed class SpikeTrap : Component
 		await GameTask.DelaySeconds( InitialDelay );
 		while ( IsValid && Networking.IsHost )
 		{
-			Fire( 500f );
+			Fire( AutomaticSpeed );
 			await GameTask.DelaySeconds( Interval );
 		}
 	}
