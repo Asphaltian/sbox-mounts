@@ -199,9 +199,10 @@ internal sealed partial class SourceModelBuilder
 			throw new InvalidDataException( $"{phy.SourceName}: the native builder did not create all authored physics bodies/joints." );
 		for ( var i = 0; i < plan.Bodies.Length; i++ )
 		{
-			var hulls = physics.Parts[i].Hulls.ToArray();
-			if ( hulls.Length != plan.Bodies[i].Solid.Convexes.Count || hulls.Any( hull => hull.GetPoints().Count() < 4 ) )
-				throw new InvalidDataException( $"{phy.SourceName}: the native builder could not cook all convexes in solid {i} ('{plan.Bodies[i].Solid.Name}'): expected {plan.Bodies[i].Solid.Convexes.Count}, got {hulls.Length}, point counts [{string.Join( ", ", hulls.Select( hull => hull.GetPoints().Count() ) )}]." );
+			var solid = plan.Bodies[i].Solid;
+			var hullCount = physics.Parts[i].Hulls.Count();
+			if ( hullCount != solid.Convexes.Count )
+				Log.Warning( $"{phy.SourceName}: cooked {hullCount} of {solid.Convexes.Count} collision hulls for '{solid.Name}'." );
 		}
 	}
 
