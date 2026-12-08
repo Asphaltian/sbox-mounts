@@ -87,7 +87,7 @@ Games are ordered within each engine by the share of applicable features support
 
 | Game | Ident | Maps | NPCs | Weapons | Models | Anims | Sounds | Materials |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Quake](https://store.steampowered.com/app/2310) | `quake` | ⚠️ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ✅ |
+| [Quake](https://store.steampowered.com/app/2310) | `quake` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 ### id Tech 3
 
