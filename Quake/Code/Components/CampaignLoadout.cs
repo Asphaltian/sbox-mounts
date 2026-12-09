@@ -10,6 +10,7 @@ public sealed class CampaignLoadout : Component
 	[Property] public FlagMatch FlagMatch { get; set; }
 	[Property] public MatchMode Mode { get; set; }
 	[Property] public string Backpack { get; set; }
+	[Property] public bool NightmareHealth { get; set; }
 	[Property] public bool Rerelease { get; set; }
 	[Property] public bool UsesStockArsenal { get; set; }
 	[Property] public bool UsesCapacityUpgrades { get; set; }
@@ -59,7 +60,7 @@ public sealed class CampaignLoadout : Component
 				guns |= 1 << index;
 				if ( item == inventory.ActiveItem ) selected = index;
 			}
-			states[Owner( player )] = new( Math.Clamp( vitals.Health, 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) ), armor?.Grade ?? default,
+			states[Owner( player )] = new( Math.Clamp( vitals.Health, NightmareHealth ? 25 : 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) ), armor?.Grade ?? default,
 				armor?.Points ?? 0, guns, selected, AmmoPools.Select( inventory.GetAmmo ).ToArray(), player.GetComponent<Mods.Mg3.HealthUpgrades>()?.Flags ?? 0,
 				inventory.GetComponent<Mods.Mg3.AmmoUpgrades>()?.Flags.ToDictionary( p => p.Key, p => p.Value ) );
 		}
@@ -87,6 +88,13 @@ public sealed class CampaignLoadout : Component
 	internal static IDamageable Vitals( PlayerController player ) =>
 		player.GetComponents<IDamageable>().FirstOrDefault( target => target.MaxHealth > 0 );
 
+	internal static void SetMaximumHealth( IDamageable health, float maximum )
+	{
+		if ( health.MaxHealth == maximum ) return;
+		var property = TypeLibrary.GetType( health.GetType() )?.GetProperty( nameof( health.MaxHealth ) );
+		if ( property is { CanWrite: true } ) property.SetValue( health, maximum );
+	}
+
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || nextCheck > 0 ) return;
@@ -107,6 +115,11 @@ public sealed class CampaignLoadout : Component
 
 	private void Equip( PlayerController player, BaseInventoryComponent inventory, PlayerState state )
 	{
+		if ( NightmareHealth && Vitals( player ) is { } health )
+		{
+			SetMaximumHealth( health, 50 );
+			health.Health = Math.Min( health.Health, 50 );
+		}
 		if ( UsesStockArsenal ) inventory.GetOrAddComponent<StockArsenal>().Loadout = this;
 		if ( CopperDifficulty.IsValid() )
 		{
@@ -147,7 +160,7 @@ public sealed class CampaignLoadout : Component
 		}
 		if ( state is not null && Vitals( player ) is { } vitals )
 		{
-			vitals.Health = Math.Clamp( state.Health, 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) );
+			vitals.Health = Math.Clamp( state.Health, NightmareHealth ? 25 : 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) );
 			if ( state.Armor > 0 ) player.GetOrAddComponent<Armor>().Equip( state.Grade, state.Armor, CopperDifficulty.IsValid() ? 500 : 200 );
 		}
 		if ( selected.IsValid() ) inventory.Switch( selected );

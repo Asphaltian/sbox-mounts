@@ -85,8 +85,7 @@ public partial class GameMount : BaseGameMount
 		return PrefabPath( game, gun.ViewModel, gun.Item );
 	}
 
-	internal bool UsesStockProgram( string game ) =>
-		content.Resolve( game, "progs.dat", out _ )?.ToLowerInvariant() is "id1" or "rerelease/id1";
+	internal string ProgramDirectory( string game ) => content.Resolve( game, "progs.dat", out _ )?.ToLowerInvariant();
 
 	public bool FileExists( string game, string file ) => content.Resolve( game, file, out _ ) is not null;
 

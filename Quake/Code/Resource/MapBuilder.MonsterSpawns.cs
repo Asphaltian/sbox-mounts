@@ -64,7 +64,7 @@ partial class MapBuilder
 			RegisterInput( entity.TargetName, chthon, "Quake.Chthon.Activate" );
 			Wire( entity, action => chthon.OnKilled = action );
 		}
-		if ( instance.GetComponent<Shambler>() is { } shambler ) shambler.Nightmare = skill == Skill.Nightmare;
+		if ( instance.GetComponent<Shambler>() is { } shambler ) shambler.Nightmare = skill == Skill.Nightmare && programDirectory != "rerelease/id1";
 		if ( instance.GetComponent<Mods.Rogue.PhantomSwordsman>() is { } phantom
 			&& entity.TryGetValue<float>( "delay", out var wakeDelay ) && wakeDelay != 0 ) phantom.WakeDelay = wakeDelay;
 		if ( instance.GetComponent<Mods.Rogue.Mummy>() is { } mummy )
@@ -76,6 +76,7 @@ partial class MapBuilder
 		if ( instance.GetComponent<OldOne>() is { Renderer: { } body } boss )
 		{
 			if ( transition.IsValid() ) transition.TotalMonsters++;
+			boss.Level = transition;
 			instance.WorldRotation = Rotation.Identity;
 			body.WorldRotation = entity.Rotation;
 			wiring.Add( () => { boss.Viewpoint = finaleView; boss.Orb = teleportTrain; } );

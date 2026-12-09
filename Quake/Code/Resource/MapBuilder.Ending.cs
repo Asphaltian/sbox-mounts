@@ -6,6 +6,13 @@ partial class MapBuilder
 {
 	private void SetEpisodeEnding( LevelTransition exit, BSP.File file )
 	{
+		if ( file.Entities.Any( entity => entity.TypeName == "monster_oldone" ) )
+		{
+			exit.CutsceneText = ReadFinaleText( "Congratulations and well done!"u8 ) ?? CampaignText( "qc_finale_end" );
+			exit.FinaleArt = Host.AssetPath( PakDir, "gfx/finale.lmp", "vtex" );
+			if ( Host.MusicPath( PakDir, 3 ) is { } finalTrack )
+				campaign.GetOrAddComponent<MapMusic>().EpisodeTrack = finalTrack;
+		}
 		if ( PakDir.ToLowerInvariant() is "hipnotic" or "rerelease/hipnotic" )
 		{
 			SetHipnoticEnding( exit );

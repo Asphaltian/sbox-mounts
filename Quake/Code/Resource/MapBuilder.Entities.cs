@@ -31,7 +31,8 @@ partial class MapBuilder
 	private Mods.MachineGames.CoopSpawns coopSpawns;
 	private Mods.MachineGames.Horde horde;
 	private Mods.Copper.CampaignDifficulty copperDifficulty;
-	private readonly bool stockProgram = Host.UsesStockProgram( PakDir );
+	private readonly string programDirectory = Host.ProgramDirectory( PakDir );
+	private bool stockProgram => programDirectory is "id1" or "rerelease/id1";
 
 	private void SpawnEntities( Quake.BSP.File file, GameObject world )
 	{
@@ -80,7 +81,8 @@ partial class MapBuilder
 			if ( stockProgram )
 			{
 				loadout.Backpack = Host.PrefabPath( PakDir, GruntPrefab.BackpackModel, PlayerBackpackPrefab.Item );
-				loadout.Rerelease = PakDir.StartsWith( "rerelease/", StringComparison.OrdinalIgnoreCase );
+				loadout.Rerelease = programDirectory == "rerelease/id1";
+				loadout.NightmareHealth = loadout.Rerelease && !deathmatch && skill == Skill.Nightmare;
 			}
 			loadout.UsesCapacityUpgrades = mg3Campaign;
 			loadout.Weapons = Gun.Types.Select( gun => Host.WeaponPath( PakDir, gun ) ).ToArray();
@@ -89,7 +91,7 @@ partial class MapBuilder
 		}
 		if ( file.Entities.Any( e => e.TypeName == "trigger_secret" ) )
 			secrets = campaign.AddComponent<MapSecrets>();
-		if ( deathmatch || file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone_new" || (copperCampaign && e.TypeName == "target_changelevel") ) )
+		if ( deathmatch || file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone" or "monster_oldone_new" || (copperCampaign && e.TypeName == "target_changelevel") ) )
 		{
 			transition = campaign.AddComponent<LevelTransition>();
 			transition.Charset = messages.Charset;
@@ -836,7 +838,7 @@ partial class MapBuilder
 		var path = RuneModel( mask );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, "Rune" ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
-		go.AddComponent<ModelRenderer>().Model = model;
+		RotatingPickupRenderer.Add( go, Host, model );
 		var hull = go.AddComponent<BoxCollider>();
 		hull.IsTrigger = true;
 		hull.Center = Vector3.Up * 4;
@@ -859,7 +861,7 @@ partial class MapBuilder
 		var path = Host.AssetPath( PakDir, $"progs/{prefix}_{(silver ? 's' : 'g')}_key.mdl", "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
-		go.AddComponent<ModelRenderer>().Model = model;
+		RotatingPickupRenderer.Add( go, Host, model );
 		var hull = go.AddComponent<BoxCollider>();
 		hull.IsTrigger = true;
 		hull.Scale = new Vector3( 32, 32, 56 );

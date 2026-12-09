@@ -29,8 +29,6 @@ internal sealed class OldOnePrefab( string game ) : ResourceLoader<GameMount>
 			boss.Thrash = Graph.Load( $"{path}/shake.frames.ag" );
 			boss.TeleportSound = Host.AssetPath( game, "sound/misc/r_tele1.wav", "vsnd" );
 			boss.DeathSound = Host.AssetPath( game, "sound/boss2/death.wav", "vsnd" );
-			boss.Charset = Host.HudPicture( game, "conchars" );
-			boss.FinaleArt = Host.AssetPath( game, "gfx/finale.lmp", "vtex" );
 			boss.Gibs = new[] { "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 			if ( Host.AssetPath( game, "progs/player.mdl", "vmdl" ) is { } playerPath && Model.Load( playerPath ) is { IsError: false } modelPlayer )
 			{
