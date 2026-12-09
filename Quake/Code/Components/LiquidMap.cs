@@ -10,6 +10,19 @@ public sealed partial class LiquidMap : Component
 
 	public enum Liquid { Dry = -1, Water = -3, Slime = -4, Lava = -5 }
 
+	internal static float WaistHeight( float height ) => System.MathF.Min( 28, height * 0.5f );
+
+	internal static bool IsWaistDeep( PlayerController player )
+	{
+		var feet = player.WorldPosition;
+		if ( player.GetComponent<Mods.Copper.PlayerHealth>()?.Difficulty?.Liquids is { IsValid: true } map )
+			return !(player.Body.IsValid() && player.Body.Tags.Has( "noclip" ))
+				&& Mods.Copper.PlayerHealth.SampleWater( map, feet, player.CurrentHeight ).Depth >= 2;
+
+		return ContainsLiquid( player, feet + Vector3.Up )
+			&& ContainsLiquid( player, feet + Vector3.Up * WaistHeight( player.CurrentHeight ) );
+	}
+
 	internal static bool ContainsLiquid( PlayerController player, Vector3 point )
 	{
 		foreach ( var map in player.Scene.GetAll<LiquidMap>() )

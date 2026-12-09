@@ -66,7 +66,7 @@ public sealed partial class PlayerHealth
 	internal static (int Depth, LiquidMap.Liquid Kind) SampleWater( LiquidMap map, Vector3 feet, float height )
 	{
 		var floor = map.Sample( feet + Vector3.Up );
-		var waist = map.Sample( feet + Vector3.Up * System.MathF.Min( 28, height * 0.5f ) );
+		var waist = map.Sample( feet + Vector3.Up * LiquidMap.WaistHeight( height ) );
 		var eyes = map.Sample( feet + Vector3.Up * System.MathF.Min( 46, height ) );
 		var lowerCorner = map.Sample( feet + new Vector3( -16, -16, 0 ) );
 		var upperCorner = map.Sample( feet + new Vector3( 16, 16, System.MathF.Min( 56, height ) ) );

@@ -46,5 +46,5 @@ public sealed class StockArsenal : Component
 	}
 
 	private static bool CanUseLightning( BaseInventoryComponent inventory ) =>
-		inventory.GetComponentInParent<PlayerController>() is not { } player || !Thunderbolt.IsInWater( player );
+		inventory.GetComponentInParent<PlayerController>() is not { } player || !LiquidMap.IsWaistDeep( player );
 }

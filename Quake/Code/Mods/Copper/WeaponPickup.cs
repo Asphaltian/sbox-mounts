@@ -41,7 +41,7 @@ public sealed class WeaponPickup : MapPickup
 		return weapon switch
 		{
 			Launcher => player.GetComponent<QuadDamage>()?.Effective != true && player.GetComponent<RingOfShadows>()?.Effective != true,
-			Thunderbolt => !Thunderbolt.IsInWater( player ),
+			Thunderbolt => !LiquidMap.IsWaistDeep( player ),
 			_ => true
 		};
 	}

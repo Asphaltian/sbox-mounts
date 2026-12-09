@@ -9,21 +9,13 @@ public sealed class Thunderbolt : LightningWeapon
 	public override bool CanSecondaryAttack() => false;
 	public override void PrimaryAttack() => FireBeam( AimRay.Forward );
 
-	internal static bool IsInWater( PlayerController player )
-	{
-		if ( player.GetComponent<Mods.Copper.PlayerHealth>()?.Difficulty?.Liquids is { IsValid: true } map )
-			return !(player.Body.IsValid() && player.Body.Tags.Has( "noclip" ))
-				&& Mods.Copper.PlayerHealth.SampleWater( map, player.WorldPosition, player.CurrentHeight ).Depth >= 2;
-		return LiquidMap.ContainsLiquid( player, player.WorldPosition + Vector3.Up * 28 );
-	}
-
 	[Rpc.Host( NetFlags.OwnerOnly )]
 	private void FireBeam( Vector3 direction )
 	{
 		if ( !IsActive || !Attacker.IsValid() || nextShot > 0 || !(direction.LengthSquared is > 0.99f and < 1.01f) ) return;
 		var player = Holder as PlayerController;
 		var origin = player.IsValid() ? player.WorldPosition + Vector3.Up * 24 : AimRay.Position - Vector3.Up * 16;
-		bool underwater = player.IsValid() && IsInWater( player );
+		bool underwater = player.IsValid() && LiquidMap.IsWaistDeep( player );
 		int cells = underwater ? Ammo1 : 1;
 		if ( cells <= 0 || !TakePrimaryAmmo( cells ) ) return;
 		nextShot = PrimaryDelay;

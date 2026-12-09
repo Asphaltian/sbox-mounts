@@ -19,7 +19,7 @@ public sealed class PlasmaGun : Weapon
 		if ( !IsActive || !Attacker.IsValid() || nextShot > 0 || !(direction.LengthSquared is > 0.99f and < 1.01f) ) return;
 		var player = Holder as PlayerController;
 		var origin = player.IsValid() ? player.WorldPosition + Vector3.Up * 24 : AimRay.Position - Vector3.Up * 16;
-		if ( player.IsValid() && LiquidMap.ContainsLiquid( player, origin + Vector3.Up * 4 ) )
+		if ( player.IsValid() && LiquidMap.IsWaistDeep( player ) )
 		{
 			int cells = Ammo1;
 			if ( cells <= 0 || !TakePrimaryAmmo( cells ) ) return;

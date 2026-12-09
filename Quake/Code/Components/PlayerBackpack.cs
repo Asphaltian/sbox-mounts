@@ -69,7 +69,7 @@ public sealed class PlayerBackpack : BaseInventoryItem
 		if ( weapon.IsValid() && (!RankedSelection || Weapon.StockRank( weapon ) > Weapon.StockRank( inventory.ActiveItem )) )
 		{
 			var player = inventory.GetComponentInParent<PlayerController>();
-			if ( !Rerelease || weapon is not Thunderbolt || !Thunderbolt.IsInWater( player ) )
+			if ( !Rerelease || weapon is not Thunderbolt || !LiquidMap.IsWaistDeep( player ) )
 				inventory.Switch( weapon );
 		}
 		if ( Sound is not null ) MapAudio.Play( Sound, inventory.WorldPosition );

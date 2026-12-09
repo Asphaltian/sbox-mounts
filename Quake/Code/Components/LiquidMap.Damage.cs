@@ -76,7 +76,7 @@ public sealed partial class LiquidMap
 				var entry = kind switch { Liquid.Slime => EnterSlime, Liquid.Lava => EnterLava, _ => EnterWater };
 				if ( entry is not null ) MapAudio.Play( entry, feet );
 			}
-			var waist = player.WorldPosition + Vector3.Up * System.MathF.Min( 28, player.CurrentHeight * 0.5f );
+			var waist = player.WorldPosition + Vector3.Up * WaistHeight( player.CurrentHeight );
 			int depth = 1;
 			if ( Sample( waist ) != Liquid.Dry )
 			{
