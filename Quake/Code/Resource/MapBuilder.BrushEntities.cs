@@ -188,7 +188,14 @@ partial class MapBuilder
 				if ( entity.TypeName == "hub_trigger_changelevel" ) AddRuneGate( exit.GameObject, 31, true, true );
 				RegisterRemoval( entity.TargetName, exit );
 				exit.Immediate = (entity.GetValue<int>( "spawnflags" ) & 1) != 0 && (!copperCampaign || !deathmatch);
-				if ( copperCampaign ) exit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
+				if ( copperCampaign )
+				{
+					exit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
+					exit.CopperField = exit.GetComponent<Collider>();
+					exit.AwaitingUse = (entity.GetValue<int>( "spawnflags" ) & 4) != 0;
+					exit.CopperField.Enabled = !exit.AwaitingUse;
+					RegisterInput( entity.TargetName, exit, "Quake.LevelExit.Arm" );
+				}
 				Wire( entity, action => exit.OnExit = action );
 			}
 			else if ( entity.TypeName == "trigger_onlyregistered" )

@@ -3,6 +3,7 @@ namespace Quake.Mods.Copper;
 [Hide]
 public sealed class TargetLock : Component
 {
+	[Property] public LevelExit[] Exits { get; set; } = [];
 	[Property] public MapTrigger[] Triggers { get; set; }
 	[Property] public TriggerRelay[] Relays { get; set; } = [];
 	[Property] public DoorLock[] Doors { get; set; }
@@ -28,6 +29,8 @@ public sealed class TargetLock : Component
 	{
 		if ( !Networking.IsHost ) return;
 		bool unlock = nextUnlock ?? (UnlockOnly && !StartsLocked);
+		foreach ( var exit in Exits )
+			if ( exit.IsValid() ) exit.SetLocked( !unlock );
 		foreach ( var trigger in Triggers )
 			if ( trigger.IsValid() ) trigger.Locked = !unlock;
 		foreach ( var relay in Relays )

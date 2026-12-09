@@ -37,6 +37,7 @@ partial class MapBuilder
 		RegisterRemoval( entity.TargetName, control );
 		wiring.Add( () =>
 		{
+			var exits = new HashSet<LevelExit>();
 			var triggers = new HashSet<MapTrigger>();
 			var relays = new HashSet<Mods.Copper.TriggerRelay>();
 			var doors = new HashSet<Mods.Copper.DoorLock>();
@@ -51,6 +52,7 @@ partial class MapBuilder
 				if ( string.IsNullOrEmpty( name ) || !inputs.TryGetValue( name, out var targets ) ) continue;
 				foreach ( var target in targets )
 				{
+					if ( target.Target is LevelExit exit && exit.CopperField.IsValid() ) exits.Add( exit );
 					if ( target.Target is MapTrigger trigger ) triggers.Add( trigger );
 					if ( target.Target is Mods.Copper.TriggerRelay relay ) relays.Add( relay );
 					if ( target.Target is Mods.Copper.DoorLock door ) doors.Add( door );
@@ -60,6 +62,7 @@ partial class MapBuilder
 					if ( target.Target is Mods.Copper.TargetState state ) states.Add( state );
 				}
 			}
+			control.Exits = exits.ToArray();
 			control.Triggers = triggers.ToArray();
 			control.Relays = relays.ToArray();
 			control.Doors = doors.ToArray();

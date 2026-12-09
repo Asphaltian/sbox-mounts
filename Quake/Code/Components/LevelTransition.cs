@@ -3,30 +3,6 @@ using Sandbox.Rendering;
 namespace Quake;
 
 [Hide]
-public sealed class LevelExit : Component, Component.ITriggerListener
-{
-	[Property] public LevelTransition Transition { get; set; }
-	[Property] public string Destination { get; set; }
-	[Property] public string AlternateDestination { get; set; }
-	[Property] public int RequiredFlags { get; set; }
-	[Property] public bool Immediate { get; set; }
-	[Property] public string IntermissionText { get; set; }
-	[Property] public bool ResetInventory { get; set; }
-	[Property] public Doo OnExit { get; set; }
-
-	void ITriggerListener.OnTriggerEnter( Collider other )
-	{
-		if ( !Networking.IsHost || !Transition.IsValid() || !other.IsValid() || !other.GetComponentInParent<PlayerController>().IsValid() ) return;
-		Activate();
-	}
-
-	public void Activate()
-	{
-		if ( Networking.IsHost && Transition.IsValid() ) Transition.Begin( this );
-	}
-}
-
-[Hide]
 public sealed partial class LevelTransition : Component, ICameraModifier
 {
 	[Property] public bool CopperDamageTraces { get; set; }
@@ -90,13 +66,13 @@ public sealed partial class LevelTransition : Component, ICameraModifier
 			music.Play( current == Stage.Score ? music.IntermissionTrack : music.EpisodeTrack );
 	}
 
-	internal void Begin( LevelExit exit )
+	internal void Begin( LevelExit exit, GameObject user = null )
 	{
 		var alternate = exit.AlternateDestination is not null && Runes.IsValid() && (Runes.Collected & exit.RequiredFlags) == exit.RequiredFlags;
-		Begin( alternate ? exit.AlternateDestination : exit.Destination, exit.Immediate, exit );
+		Begin( alternate ? exit.AlternateDestination : exit.Destination, exit.Immediate, exit, user: user );
 	}
 
-	internal void Begin( string nextMap, bool immediate, LevelExit exit = null, string ending = null, bool restartCampaign = false )
+	internal void Begin( string nextMap, bool immediate, LevelExit exit = null, string ending = null, bool restartCampaign = false, GameObject user = null )
 	{
 		if ( Intermission || destination is not null || nextMap is null
 			|| GetComponentInParent<MapInstance>() is not { IsLoaded: true, UseMapFromLaunch: true } map ) return;
@@ -112,7 +88,7 @@ public sealed partial class LevelTransition : Component, ICameraModifier
 			MatchMode.Cooperative => Difficulty.CooperativeDestination( nextMap, Skill ),
 			_ => Difficulty.Destination( nextMap, Skill )
 		};
-		if ( exit.IsValid() ) exit.RunDoo( exit.OnExit );
+		if ( exit.IsValid() ) exit.RunDoo( exit.OnExit, c => c.SetArgument( "user", user ) );
 		if ( immediate ) LoadDestination();
 		else
 		{
