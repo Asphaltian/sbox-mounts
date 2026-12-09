@@ -16,6 +16,7 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 		if ( copperCampaign && (flags & (mode == MatchMode.Cooperative ? 8192 : 4096)) != 0 ) return false;
 		if ( arcaneDimensions && (flags & 16) != 0 && entity.TypeName is ("func_wall" or "trigger_once" or "trigger_multiple") ) return false;
 		if ( !deathmatch ) return Difficulty.Includes( skill, flags ) && entity.TypeName != "func_dm_only";
+		if ( stockProgram && entity.TypeName == "air_bubbles" ) return false;
 		return (flags & 2048) == 0 && entity.TypeName?.StartsWith( "monster_", System.StringComparison.Ordinal ) != true;
 	}
 
