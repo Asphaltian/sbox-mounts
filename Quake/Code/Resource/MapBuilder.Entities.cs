@@ -94,7 +94,7 @@ partial class MapBuilder
 			transition = campaign.AddComponent<LevelTransition>();
 			transition.Charset = messages.Charset;
 			transition.CompletionArt = Host.AssetPath( PakDir, deathmatch ? "gfx/ranking.lmp" : "gfx/complete.lmp", "vtex" );
-			if ( !deathmatch ) SetEpisodeEnding( transition );
+			if ( !deathmatch ) SetEpisodeEnding( transition, file );
 			transition.Mode = mode;
 			transition.CopperDamageTraces = copperCampaign;
 			if ( flags.IsValid() ) flags.Score = transition;

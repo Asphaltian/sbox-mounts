@@ -4,14 +4,14 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void SetEpisodeEnding( LevelTransition exit )
+	private void SetEpisodeEnding( LevelTransition exit, BSP.File file )
 	{
 		if ( PakDir.ToLowerInvariant() is "hipnotic" or "rerelease/hipnotic" )
 		{
 			SetHipnoticEnding( exit );
 			return;
 		}
-		if ( PakDir.ToLowerInvariant() is not ("id1" or "rerelease/id1") ) return;
+		if ( !stockProgram && !copperCampaign ) return;
 		var key = FileName.ToLowerInvariant() switch
 		{
 			"maps/e1m7.bsp" => Host.FileExists( PakDir, "gfx/pop.lmp" ) ? "qc_finale_e1" : "qc_finale_e1_shareware",
@@ -20,11 +20,24 @@ partial class MapBuilder
 			"maps/e4m7.bsp" => "qc_finale_e4",
 			_ => null
 		};
-		if ( key is null ) return;
-		exit.EpisodeText = CampaignText( key );
-		exit.RuneText = CampaignText( "qc_finale_all_runes" );
+		bool customEnding = copperCampaign && file.Entities.Any( entity => entity.TypeName is "trigger_changelevel" or "target_changelevel"
+			&& !string.IsNullOrEmpty( entity.GetString( "message" ) ) );
+		if ( key is null && !customEnding ) return;
+		if ( key is not null )
+		{
+			ReadOnlySpan<byte> marker = key switch
+			{
+				"qc_finale_e1" => "totality of the four Runes!"u8,
+				"qc_finale_e1_shareware" => "what awaits you in the Realm of"u8,
+				"qc_finale_e2" => "The Rune of Black Magic throbs"u8,
+				"qc_finale_e3" => "The charred viscera"u8,
+				_ => "Despite the awful might of the Elder"u8
+			};
+			exit.EpisodeText = ReadFinaleText( marker, wholeString: true ) ?? CampaignText( key );
+		}
+		exit.RuneText = ReadFinaleText( "Now, you have all four Runes."u8 ) ?? CampaignText( "qc_finale_all_runes" );
 		exit.FinaleArt = Host.AssetPath( PakDir, "gfx/finale.lmp", "vtex" );
-		if ( exit.EpisodeText is not null && Host.MusicPath( PakDir, 2 ) is { } track )
+		if ( Host.MusicPath( PakDir, 2 ) is { } track )
 			exit.GameObject.GetOrAddComponent<MapMusic>().EpisodeTrack = track;
 	}
 
@@ -47,18 +60,26 @@ partial class MapBuilder
 		return campaignText.GetValueOrDefault( key );
 	}
 
-	private string ReadFinaleText( System.ReadOnlySpan<byte> prefix )
+	private byte[] finaleStrings;
+
+	private byte[] LoadFinaleStrings()
 	{
 		using var stream = Host.GetFileStream( PakDir, "progs.dat" );
-		if ( stream.Length < 48 ) return null;
+		if ( stream.Length < 48 ) return [];
 		using var reader = new BinaryReader( stream );
 		stream.Position = 40;
 		int offset = reader.ReadInt32(), length = reader.ReadInt32();
-		if ( offset < 0 || length <= 0 || length > stream.Length - offset ) return null;
+		if ( offset < 0 || length <= 0 || length > stream.Length - offset ) return [];
 		stream.Position = offset;
-		var strings = reader.ReadBytes( length ).AsSpan();
-		int start = strings.IndexOf( prefix );
+		return reader.ReadBytes( length );
+	}
+
+	private string ReadFinaleText( ReadOnlySpan<byte> marker, bool wholeString = false )
+	{
+		var strings = (finaleStrings ??= LoadFinaleStrings()).AsSpan();
+		int start = strings.IndexOf( marker );
 		if ( start < 0 ) return null;
+		if ( wholeString ) start = strings[..start].LastIndexOf( (byte)0 ) + 1;
 		var story = strings[start..];
 		int end = story.IndexOf( (byte)0 );
 		return end > 0 ? System.Text.Encoding.ASCII.GetString( story[..end] ) : null;
