@@ -169,6 +169,11 @@ public partial class GameMount : BaseGameMount
 				if ( files.ContainsKey( style.Model( true ) ) ) AddPrefab( context, style.Item( true ), new KeyPrefab( game, style, true ) );
 				if ( files.ContainsKey( style.Model( false ) ) ) AddPrefab( context, style.Item( false ), new KeyPrefab( game, style, false ) );
 			}
+			for ( int episode = 1; episode <= 4; episode++ )
+			{
+				if ( files.ContainsKey( RunePrefab.ModelFile( episode ) ) )
+					AddPrefab( context, $"items/rune{episode}.prefab", new RunePrefab( game, episode ) );
+			}
 			foreach ( var item in ArtifactItem.Types.Values )
 			{
 				if ( !files.ContainsKey( item.Model ) ) continue;

@@ -109,9 +109,13 @@ public sealed class Rune : Component, Component.ITriggerListener
 
 	void ITriggerListener.OnTriggerEnter( Collider other )
 	{
-		if ( !Networking.IsHost || taken || !Progress.IsValid() || !other.IsValid()
+		if ( !Networking.IsHost || taken || !other.IsValid()
 			|| other.GetComponentInParent<PlayerController>() is not { } player ) return;
 		if ( player.GetComponents<IDamageable>().Any( target => target.Health <= 0 ) ) return;
+		if ( !Progress.IsValid() )
+			Progress = Scene.GetAll<RuneProgress>().Where( progress => progress.Active && progress.GameObject != Scene )
+				.MinBy( progress => progress.WorldPosition.DistanceSquared( WorldPosition ) )
+				?? Scene.GetOrAddComponent<RuneProgress>();
 		taken = true;
 		Progress.Collect( Mask, RememberPickup );
 		MapSecrets.ShowMessage( "You got the rune!", player.Network.Owner );

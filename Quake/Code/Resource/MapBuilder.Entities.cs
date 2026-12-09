@@ -839,15 +839,9 @@ partial class MapBuilder
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, "Rune" ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
 		RotatingPickupRenderer.Add( go, Host, model );
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Center = Vector3.Up * 4;
-		hull.Scale = new Vector3( 32, 32, 56 );
-		var rune = go.AddComponent<Rune>();
+		var rune = RunePrefab.AddPickup( go, Host, PakDir, machineCampaign ? mask & 31 : mask, 4 );
 		rune.Progress = runes;
-		rune.Mask = machineCampaign ? mask & 31 : mask;
 		rune.RememberPickup = machineCampaign;
-		rune.Sound = Host.AssetPath( PakDir, "sound/misc/runekey.wav", "vsnd" );
 		Wire( entity, action => rune.OnPickup = action );
 	}
 
