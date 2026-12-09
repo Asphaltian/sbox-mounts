@@ -1,5 +1,4 @@
 using System;
-using Door = Sandbox.Mapping.Door;
 
 namespace Quake;
 
@@ -52,12 +51,10 @@ partial class MapBuilder
 		RegisterInput( entity.TargetName, control, "Quake.PlatformTrigger.Activate" );
 	}
 
-	private Door CreatePlatform( GameObject go, BSP.File.ObjectEntry entity, Vector3 travel, bool startAtTop )
+	private PlatformLift CreatePlatform( GameObject go, BSP.File.ObjectEntry entity, Vector3 travel, bool startAtTop )
 	{
 		go.NetworkMode = NetworkMode.Object;
-		var lift = go.AddComponent<Door>();
-		lift.Mode = Door.DoorMode.Sliding;
-		lift.IsUsable = false;
+		var lift = go.AddComponent<PlatformLift>();
 		lift.StartOpen = startAtTop;
 		lift.SlideOffset = travel;
 		go.WorldPosition -= lift.SlideOffset;
@@ -67,15 +64,15 @@ partial class MapBuilder
 		if ( sound is 0 or 1 or 2 )
 		{
 			var prefix = sound == 1 ? "plat" : "medplat";
-			lift.OpenSound = lift.CloseSound = BuildSoundEvent( $"sound/plats/{prefix}1.wav" );
-			lift.OpenFinishedSound = lift.CloseFinishedSound = BuildSoundEvent( $"sound/plats/{prefix}2.wav" );
+			lift.MoveSound = BuildSoundEvent( $"sound/plats/{prefix}1.wav" );
+			lift.StopSound = BuildSoundEvent( $"sound/plats/{prefix}2.wav" );
 		}
 		else if ( copperCampaign && sound == -1 )
 		{
 			if ( entity.GetString( "noise" ) is { Length: > 0 } move )
-				lift.OpenSound = lift.CloseSound = BuildSoundEvent( $"sound/{move}" );
+				lift.MoveSound = BuildSoundEvent( $"sound/{move}" );
 			if ( entity.GetString( "noise1" ) is { Length: > 0 } stop )
-				lift.OpenFinishedSound = lift.CloseFinishedSound = BuildSoundEvent( $"sound/{stop}" );
+				lift.StopSound = BuildSoundEvent( $"sound/{stop}" );
 		}
 		return lift;
 	}

@@ -110,7 +110,8 @@ partial class MapBuilder
 				var contact = new GameObject( member.Door.GameObject, true, "Key contact" );
 				var hull = contact.AddComponent<BoxCollider>();
 				hull.IsTrigger = true;
-				hull.Scale = member.Bounds.Size;
+				// Let a player resting against the solid brush touch the lock.
+				hull.Scale = member.Bounds.Grow( 1 ).Size;
 				var gate = contact.AddComponent<KeyDoor>();
 				gate.Horde = horde;
 				gate.Door = member.Door;
@@ -136,6 +137,7 @@ partial class MapBuilder
 		go.NetworkMode = NetworkMode.Object;
 		var door = go.AddComponent<Door>();
 		door.Mode = Door.DoorMode.Sliding;
+		door.AnimationCurve = Curve.Linear;
 		door.SlideOffset = MoveDistance( entity, model, 8f );
 		door.Speed = entity.GetValue<float>( "speed", 100f );
 		door.IsUsable = false;

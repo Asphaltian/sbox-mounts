@@ -48,7 +48,7 @@ public sealed class TargetState : Component
 		TriggerCounter counter => counter.Progress,
 		Door door => DoorState( door ),
 		DoorLock gate => DoorState( gate.Door ),
-		PlatformTrigger platform => platform.AwaitActivation ? 2 : DoorState( platform.Lift ),
+		PlatformTrigger platform => platform.AwaitActivation ? 2 : (int)platform.Lift.State,
 		LockableButton lockedButton => lockedButton.State,
 		Button button when button.IsAnimating => button.IsOn ? 2 : 3,
 		Button button => button.IsOn ? 0 : 1,

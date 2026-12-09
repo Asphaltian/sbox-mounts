@@ -1,11 +1,9 @@
-using Sandbox.Mapping;
-
 namespace Quake;
 
 [Hide]
 public sealed class PlatformTrigger : Component
 {
-	[Property] public Door Lift { get; set; }
+	[Property] public PlatformLift Lift { get; set; }
 	[Property] public BoxCollider Field { get; set; }
 	[Property] public bool AwaitActivation { get; set; }
 	[Property] public bool Copper { get; set; }
@@ -34,7 +32,7 @@ public sealed class PlatformTrigger : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || AwaitActivation || !Lift.IsValid() ) return;
-		if ( Lift.State is Door.DoorState.Opening or Door.DoorState.Closing )
+		if ( Lift.State is PlatformLift.TravelState.Rising or PlatformLift.TravelState.Descending )
 		{
 			atTop = false;
 			return;
@@ -43,7 +41,7 @@ public sealed class PlatformTrigger : Component
 		touching.Clear();
 		if ( !locked && Field.IsValid() && Field.Enabled ) Field.GetTouching( touching );
 		var occupied = touching.Exists( static c => c.IsValid() && c.GetComponentInParent<PlayerController>().IsValid() );
-		if ( Lift.State == Door.DoorState.Closed )
+		if ( Lift.State == PlatformLift.TravelState.AtBottom )
 		{
 			if ( occupied ) Lift.Open();
 			return;

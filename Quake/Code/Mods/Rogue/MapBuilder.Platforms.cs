@@ -19,7 +19,7 @@ partial class MapBuilder
 		var lift = CreatePlatform( go, entity, Vector3.Up * height, travel > 0 );
 		if ( (flags & 2) != 0 )
 		{
-			RegisterInput( entity.TargetName, lift, "Sandbox.Mapping.Door.Toggle", passUser: true );
+			RegisterInput( entity.TargetName, lift, "Quake.PlatformLift.Toggle", passUser: true );
 			return;
 		}
 		var field = CreatePlatformField( bounds, height );

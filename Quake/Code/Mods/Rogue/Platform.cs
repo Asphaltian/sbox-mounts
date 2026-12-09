@@ -1,11 +1,9 @@
-using Sandbox.Mapping;
-
 namespace Quake.Mods.Rogue;
 
 [Hide]
 public sealed class Platform : Component
 {
-	[Property] public Door Lift { get; set; }
+	[Property] public PlatformLift Lift { get; set; }
 	[Property] public BoxCollider Field { get; set; }
 	[Property] public float ReturnDelay { get; set; }
 	[Property] public bool AwaitActivation { get; set; }
@@ -25,8 +23,8 @@ public sealed class Platform : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || AwaitActivation || !Lift.IsValid() || !Field.IsValid() ) return;
-		if ( Lift.State is Door.DoorState.Opening or Door.DoorState.Closing ) return;
-		bool atTop = Lift.State == Door.DoorState.Open;
+		if ( Lift.State is PlatformLift.TravelState.Rising or PlatformLift.TravelState.Descending ) return;
+		bool atTop = Lift.State == PlatformLift.TravelState.AtTop;
 		if ( moving )
 		{
 			moving = false;
