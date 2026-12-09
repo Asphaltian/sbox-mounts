@@ -164,6 +164,11 @@ public partial class GameMount : BaseGameMount
 				foreach ( var (name, variant) in Mods.Mg3.InfectedPrefab.Types )
 					AddPrefab( context, Mods.Mg3.InfectedPrefab.Item( name ), new Mods.Mg3.InfectedPrefab( game, variant.First, variant.Second, variant.Title ), "npc" );
 			}
+			foreach ( var style in KeyStyle.Types )
+			{
+				if ( files.ContainsKey( style.Model( true ) ) ) AddPrefab( context, style.Item( true ), new KeyPrefab( game, style, true ) );
+				if ( files.ContainsKey( style.Model( false ) ) ) AddPrefab( context, style.Item( false ), new KeyPrefab( game, style, false ) );
+			}
 			foreach ( var item in ArtifactItem.Types.Values )
 			{
 				if ( !files.ContainsKey( item.Model ) ) continue;

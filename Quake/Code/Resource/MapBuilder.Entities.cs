@@ -44,7 +44,7 @@ partial class MapBuilder
 			var keys = campaign.AddComponent<Mods.Copper.CampaignKeys>();
 			keys.Cooperative = mode == MatchMode.Cooperative;
 			keys.Deathmatch = deathmatch;
-			var theme = KeyTheme( file.Entities[0].GetValue<int>( "worldtype" ) );
+			var theme = KeyStyle.FromWorld( file.Entities[0].GetValue<int>( "worldtype" ) );
 			keys.Sound = Host.AssetPath( PakDir, $"sound/misc/{theme.Sound}.wav", "vsnd" );
 			copperDifficulty.Keys = keys;
 			copperDifficulty.Liquids = world.GetComponent<LiquidMap>();
@@ -247,10 +247,10 @@ partial class MapBuilder
 				manager.Cue = Host.AssetPath( PakDir, "sound/misc/talk.wav", "vsnd" );
 				manager.KeyStarts = file.Entities.Where( x => x.TypeName == "info_horde_key" )
 					.Select( x => new Mods.MachineGames.Horde.KeyStart( x.Position, x.GetValue<int>( "spawnflags" ) ) ).ToArray();
-				var (keyPrefix, keySound) = KeyTheme( file.Entities[0].GetValue<int>( "worldtype" ) );
-				if ( Host.AssetPath( PakDir, $"progs/{keyPrefix}_s_key.mdl", "vmdl" ) is { } silverPath ) manager.SilverModel = Model.Load( silverPath );
-				if ( Host.AssetPath( PakDir, $"progs/{keyPrefix}_g_key.mdl", "vmdl" ) is { } goldPath ) manager.GoldModel = Model.Load( goldPath );
-				manager.KeySound = BuildSoundEvent( $"sound/misc/{keySound}.wav" );
+				var keyStyle = KeyStyle.FromWorld( file.Entities[0].GetValue<int>( "worldtype" ) );
+				if ( Host.AssetPath( PakDir, keyStyle.Model( true ), "vmdl" ) is { } silverPath ) manager.SilverModel = Model.Load( silverPath );
+				if ( Host.AssetPath( PakDir, keyStyle.Model( false ), "vmdl" ) is { } goldPath ) manager.GoldModel = Model.Load( goldPath );
+				manager.KeySound = BuildSoundEvent( $"sound/misc/{keyStyle.Sound}.wav" );
 				manager.Level = transition;
 				manager.ItemStarts = file.Entities.Where( x => x.TypeName == "info_horde_item" )
 					.Select( x => x.Position ).ToArray();
@@ -851,26 +851,15 @@ partial class MapBuilder
 		Wire( entity, action => rune.OnPickup = action );
 	}
 
-	private static (string Prefix, string Sound) KeyTheme( int theme ) =>
-		theme switch { 1 => ("m", "runekey"), 2 => ("b", "basekey"), _ => ("w", "medkey") };
-
 	private void SpawnKey( Quake.BSP.File.ObjectEntry entity, int theme )
 	{
-		var (prefix, sound) = KeyTheme( theme );
+		var style = KeyStyle.FromWorld( theme );
 		bool silver = entity.TypeName == "item_key1";
-		var path = Host.AssetPath( PakDir, $"progs/{prefix}_{(silver ? 's' : 'g')}_key.mdl", "vmdl" );
+		var path = Host.AssetPath( PakDir, style.Model( silver ), "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
 		RotatingPickupRenderer.Add( go, Host, model );
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Scale = new Vector3( 32, 32, 56 );
-		hull.Center = Vector3.Up * (stockProgram ? 4 : 28);
-		var pickup = go.AddComponent<MapKey>();
-		pickup.StockPlacement = stockProgram;
-		pickup.Mode = mode;
-		pickup.Color = silver ? KeyRing.KeyColor.Silver : KeyRing.KeyColor.Gold;
-		pickup.PickupSound = BuildSoundEvent( $"sound/misc/{sound}.wav" );
+		var pickup = style.AddPickup( go, Host, PakDir, silver, stockProgram, mode );
 		Wire( entity, action => pickup.OnPickup = action );
 		RegisterRemoval( entity.TargetName, pickup );
 	}
