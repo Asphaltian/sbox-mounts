@@ -815,7 +815,9 @@ partial class MapBuilder
 		var ammo = Ammo.Types[type];
 		bool large = (flags & 8) != 0;
 		var pickup = SpawnAmmo( entity, ammo, large );
-		if ( pickup.IsValid() ) pickup.Amount = (type == 2 ? 5 : 20) * (large ? 2 : 1);
+		if ( !pickup.IsValid() ) return;
+		pickup.Amount = (type == 2 ? 5 : 20) * (large ? 2 : 1);
+		if ( type == 1 ) pickup.PickupMessage = "You got the spikes";
 	}
 
 	private AmmoPickup SpawnAmmo( BSP.File.ObjectEntry entity, Ammo ammo, bool large )

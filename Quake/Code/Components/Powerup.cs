@@ -128,17 +128,11 @@ public sealed class PowerupPickup : BaseInventoryItem
 	[Property] public string WarningSound { get; set; }
 	[Property] public Doo OnPickup { get; set; }
 
-	private static PlayerController Recipient( BaseInventoryComponent inventory )
-	{
-		var player = inventory.GetComponentInParent<PlayerController>();
-		return player.IsValid() && !player.GetComponents<IDamageable>().Any( target => target.MaxHealth > 0 && target.Health <= 0 ) ? player : null;
-	}
-
-	protected override bool OnCanPickup( BaseInventoryComponent inventory ) => Recipient( inventory ).IsValid();
+	protected override bool OnCanPickup( BaseInventoryComponent inventory ) => TouchSupply.LivingPlayer( inventory ).IsValid();
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
-		if ( !Networking.IsHost || Recipient( inventory ) is not { } player ) return false;
+		if ( !Networking.IsHost || TouchSupply.LivingPlayer( inventory ) is not { } player ) return false;
 		Powerup.Grant( player, Kind, WarningSound, HitSound, EyesPath, ShieldPath );
 		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );

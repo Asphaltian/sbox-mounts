@@ -33,6 +33,12 @@ internal sealed class AmmoPrefab( Ammo ammo, string game, string model, int amou
 		pickup.AmmoType = pool;
 		pickup.Amount = amount;
 		pickup.ConsumeWhenFull = backpack;
+		if ( !backpack && System.Array.IndexOf( Ammo.Types, ammo ) >= 0 )
+		{
+			pickup.PickupMessage = $"You got the {ammo.Title.ToLowerInvariant()}";
+			pickup.SelectStockWeapon = directory.Equals( "id1", System.StringComparison.OrdinalIgnoreCase )
+				|| directory.Equals( "rerelease/id1", System.StringComparison.OrdinalIgnoreCase );
+		}
 		pickup.PickupSound = Host.AssetPath( game, "sound/weapons/lock4.wav", "vsnd" );
 		return true;
 	}
