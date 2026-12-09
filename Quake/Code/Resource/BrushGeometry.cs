@@ -15,10 +15,10 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 	private int pageSize;
 
 
-	private float _waterAlpha = 0.5f;
+	private float _waterAlpha = 1.0f;
 	private float _lavaAlpha = 1.0f;
-	private float _slimeAlpha = 0.5f;
-	private float _teleAlpha = 0.5f;
+	private float _slimeAlpha = 1.0f;
+	private float _teleAlpha = 1.0f;
 
 	private const int WaterPage = -1;
 	private const int SkyPage = -2;
@@ -259,7 +259,9 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		var name = file.Textures[texIndex].Name;
 		material = Material.Create( $"{name}_{texIndex}_water", "shaders/quake/water.shader" );
 		material.Set( "Color", Textures[texIndex] );
-		material.Set( "g_flAlpha", LiquidAlpha( name ) );
+		var alpha = Math.Clamp( LiquidAlpha( name ), 0f, 1f );
+		material.SetFeature( "F_TRANSLUCENT", alpha < 1f ? 1 : 0 );
+		material.Set( "g_flAlpha", alpha );
 
 		_materials[key] = material;
 		return material;
@@ -283,10 +285,10 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 			if ( entity.TypeName != "worldspawn" )
 				continue;
 
-			_waterAlpha = entity.GetValue( "wateralpha", 0.5f );
+			_waterAlpha = entity.GetValue( "wateralpha", 1.0f );
 			_lavaAlpha = entity.GetValue( "lavaalpha", 1.0f );
-			_slimeAlpha = entity.GetValue( "slimealpha", 0.5f );
-			_teleAlpha = entity.GetValue( "telealpha", 0.5f );
+			_slimeAlpha = entity.GetValue( "slimealpha", 1.0f );
+			_teleAlpha = entity.GetValue( "telealpha", 1.0f );
 			return;
 		}
 	}
@@ -576,7 +578,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 				var normal = (bspPlane.Normal * (bspFace.PlaneSide == 0 ? 1 : -1)).Normal;
 				var tangent = bspTexInfo.S;
 
-				uv /= new Vector2( tex.Width, tex.Height );
+				uv = isLiquid ? (uv - new Vector2( bspTexInfo.OffsetS, bspTexInfo.OffsetT )) / 64f : uv / new Vector2( tex.Width, tex.Height );
 
 				double ucoord = uv2.x;
 				ucoord -= umin;
