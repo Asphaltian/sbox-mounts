@@ -516,6 +516,7 @@ partial class MapBuilder
 				if ( gun.IsValid() )
 				{
 					gun.CampaignPickup = true;
+					Host.ApplyPickupSpin( gun.PickupRenderer );
 					if ( stockProgram )
 					{
 						string pickupName = weapon == Gun.Double ? "Double-barrelled Shotgun" :
@@ -523,10 +524,6 @@ partial class MapBuilder
 						gun.PickupMessage = $"You got the {pickupName}";
 						gun.StockPickup = deathmatch ? Weapon.StockRules.Deathmatch : mode == MatchMode.Cooperative
 							? Weapon.StockRules.Cooperative : Weapon.StockRules.Campaign;
-						var touch = gun.GameObject.AddComponent<BoxCollider>();
-						touch.IsTrigger = true;
-						touch.Center = Vector3.Up * 28;
-						touch.Scale = new Vector3( 32, 32, 56 );
 						gun.GameObject.AddComponent<TouchSupply>();
 					}
 					gun.StaysInCoop = !deathmatch;
@@ -844,7 +841,7 @@ partial class MapBuilder
 		var path = RuneModel( mask );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, "Rune" ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
-		RotatingPickupRenderer.Add( go, Host, model );
+		Host.AddPickupModel( go, model );
 		var rune = RunePrefab.AddPickup( go, Host, PakDir, machineCampaign ? mask & 31 : mask, 4 );
 		rune.Progress = runes;
 		rune.RememberPickup = machineCampaign;
@@ -858,7 +855,7 @@ partial class MapBuilder
 		var path = Host.AssetPath( PakDir, style.Model( silver ), "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
-		RotatingPickupRenderer.Add( go, Host, model );
+		Host.AddPickupModel( go, model );
 		var pickup = style.AddPickup( go, Host, PakDir, silver, stockProgram, mode );
 		Wire( entity, action => pickup.OnPickup = action );
 		RegisterRemoval( entity.TargetName, pickup );

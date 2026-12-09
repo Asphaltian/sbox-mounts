@@ -73,6 +73,7 @@ public abstract partial class Weapon : BaseCombatWeapon
 
 		WorldPosition = eye.Position;
 		WorldRotation = Rotation.FromYaw( eye.Rotation.Yaw() );
+		Tags.Remove( "nocollide_props" );
 		if ( GetComponent<Rigidbody>( true ) is { } body ) body.Velocity = velocity;
 		return true;
 	}

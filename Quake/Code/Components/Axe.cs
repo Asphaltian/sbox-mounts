@@ -5,7 +5,7 @@ public abstract class MeleeWeapon : ImpactWeapon
 	[Property] public string WallSound { get; set; }
 	protected virtual float ImpactTime => 0.2f;
 	protected virtual float Reach => 64;
-	protected virtual float Damage( GameObject target ) => 20;
+	protected virtual float Damage => 20;
 	protected virtual void Miss( Ray aim ) { }
 	protected TimeUntil NextSwing { get; set; }
 	private bool swinging;
@@ -50,7 +50,7 @@ public abstract class MeleeWeapon : ImpactWeapon
 		bool wall = hit.GameObject?.GetComponentInParent<IDamageable>() is null;
 		ShowImpact( hit.HitPosition - aim.Forward * 4, !wall );
 		if ( wall && WallSound is not null ) MapAudio.Play( WallSound, Attacker.WorldPosition );
-		ShootBullet( hit, Damage( hit.GameObject ), 0, Attacker, GameObject, ["melee"], hitboxTags: false );
+		ShootBullet( hit, Damage, 0, Attacker, GameObject, ["melee"], hitboxTags: false );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

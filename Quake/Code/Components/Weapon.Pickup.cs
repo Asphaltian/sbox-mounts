@@ -60,6 +60,11 @@ public abstract partial class Weapon
 		if ( CampaignPickup && PrimaryAmmoType is { } ammo && inventory.HasAmmo( ammo ) )
 			Mods.Mg3.AmmoUpgrades.Give( inventory, ammo, StartingAmmo );
 
+		if ( PickupRenderer.IsValid() && PickupRenderer.GetComponent<SpinningOrb>( true ) is { } spin )
+		{
+			spin.Destroy();
+			PickupRenderer.LocalRotation = Rotation.Identity;
+		}
 		CampaignPickup = false;
 		StaysInCoop = false;
 		base.OnAdded( inventory );
@@ -69,7 +74,6 @@ public abstract partial class Weapon
 			SelectStockWeapon( inventory, this );
 			StockPickup = StockRules.None;
 			GetComponent<TouchSupply>( true )?.Destroy();
-			GetComponents<BoxCollider>( true ).FirstOrDefault( hull => hull.IsTrigger )?.Destroy();
 		}
 		Collected( inventory );
 	}

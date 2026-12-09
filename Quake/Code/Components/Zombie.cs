@@ -39,6 +39,14 @@ public class Zombie : Monster
 		playedFall = false;
 	}
 
+	protected override void OnDamaging( IDamageable.DamageEvent hit )
+	{
+		base.OnDamaging( hit );
+		var weapon = hit.DamageInfo.Weapon;
+		if ( hit.DamageInfo.Tags.Has( "melee" ) && weapon.IsValid() && weapon.GetComponent<Mods.Hipnotic.Mjolnir>().IsValid() )
+			hit.AcceptedDamage *= 1.4f;
+	}
+
 	protected override void OnPain( float damage )
 	{
 		Health = MaxHealth;

@@ -10,7 +10,7 @@ public abstract class ImpactWeapon : Weapon
 		if ( Application.IsHeadless ) return;
 		if ( palette is null )
 		{
-			var renderer = GetComponent<ModelRenderer>( true ) ?? HolderRenderer;
+			var renderer = PickupRenderer ?? HolderRenderer;
 			if ( renderer?.Model?.ResourcePath is not { } path || Sandbox.Mounting.Directory.Get( "quake" )?.GetByPath( path ) is not AliasModel model ) return;
 			palette = model.Palette;
 		}

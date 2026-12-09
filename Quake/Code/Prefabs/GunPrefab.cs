@@ -29,10 +29,15 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			Game.ActiveScene.Enabled = false;
 			var go = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
 			go.Tags.Add( "nocollide_props" );
-			var pickup = RotatingPickupRenderer.Add( go, Host, model );
-			var hull = go.AddComponent<BoxCollider>();
-			hull.Center = model.Bounds.Center;
-			hull.Scale = model.Bounds.Size;
+			var pickup = new GameObject( go, true, "Pickup model" ).AddComponent<ModelRenderer>();
+			pickup.Model = model;
+			var solid = go.AddComponent<BoxCollider>();
+			solid.Center = model.Bounds.Center;
+			solid.Scale = model.Bounds.Size;
+			var touch = go.AddComponent<BoxCollider>();
+			touch.IsTrigger = true;
+			touch.Center = Vector3.Up * 28;
+			touch.Scale = new Vector3( 32, 32, 56 );
 			go.AddComponent<Rigidbody>();
 			Weapon gun;
 			if ( definition.IsNailgun )
@@ -72,7 +77,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			else if ( definition == Gun.Plasma )
 			{
 				var plasma = go.AddComponent<Mods.Rogue.PlasmaGun>();
-				plasma.Bolt = LoadModel( "plasma" );
+				plasma.Bolt = Model.Load( Host.AssetPath( game, definition.ProjectileModel, "vmdl" ) );
 				plasma.Colors = PaletteBurst.Colors( Host.GetPalette( game ), 244, 4 );
 				plasma.Impact = Host.AssetPath( game, "sound/plasma/explode.wav", "vsnd" );
 				plasma.Arc = LoadModel( "bolt2" );
@@ -121,7 +126,8 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			gun.PickupRenderer = pickup;
 			gun.Charset = Host.HudPicture( game, "conchars" );
 			gun.DisplayName = title;
-			if ( definition.Icon is { } icon ) gun.DisplayIcon = Host.HudPicture( game, definition.IsLavaNail || definition == Gun.MultiRocket || definition == Gun.MultiGrenade || definition == Gun.Plasma ? icon : $"inv2_{icon}" );
+			gun.PreferredSlot = (int)definition.Bucket;
+			gun.DisplayIcon = LoadIcon();
 			gun.ViewModelPrefab = GameObject.GetPrefab( $"{Path}/view.prefab" );
 			gun.WorldModelPrefab = GameObject.GetPrefab( $"{Path}/held.prefab" );
 			gun.UsesAmmo = definition.Ammo is not null;
@@ -135,6 +141,14 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		return builder.Create();
 	}
 
+	private Texture LoadIcon()
+	{
+		var wheel = $"gfx/weapons/{definition.WheelIcon}_2.lmp";
+		var path = Host.AssetPath( game, wheel, "vtex" ) ?? Host.AssetPath( $"rerelease/{System.IO.Path.GetFileName( game )}", wheel, "vtex" );
+		if ( path is not null && Texture.Load( path, false ) is { IsError: false } texture ) return texture;
+		return definition.Icon is { } icon ? Host.HudPicture( game, icon.StartsWith( "r_" ) ? icon : $"inv2_{icon}" ) : null;
+	}
+
 	private Model LoadModel( string name ) => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) is { } path ? Model.Load( path ) : null;
 
 	private sealed class Presentation( string game, Gun definition, bool view ) : ResourceLoader<GameMount>
@@ -143,7 +157,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		{
 			bool axe = definition == Gun.Axe;
 			bool cycling = view && (definition.IsNailgun || definition == Gun.Lightning || definition == Gun.Laser);
-			bool firing = view && (definition == Gun.Shotgun || definition == Gun.Double || definition == Gun.Rocket || definition == Gun.Grenade);
+			int attackFrames = definition == Gun.Mjolnir || definition == Gun.Plasma ? 4 : 6;
 			var path = !view && axe ? $"{Parent.Path}/axe.vmdl" : Host.AssetPath( game, view ? definition.ViewModel : definition.WorldModel, "vmdl" );
 			Graph enhanced = null;
 			if ( view && game.Equals( "rerelease/id1", System.StringComparison.OrdinalIgnoreCase ) )
@@ -177,18 +191,15 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 					var sequence = definition switch
 					{
 						_ when axe => "0-8.frames",
-						_ when firing => "0-6.frames",
 						_ when definition == Gun.Lightning => "0-4.frames",
-						_ when definition == Gun.Nail || definition == Gun.SuperNail => "0-8.frames",
 						_ when definition == Gun.Laser => "0-5.frames",
-						_ when definition == Gun.Mjolnir => "strike.weapon",
-						_ when cycling => "shot.frames",
-						_ => "shot.weapon"
+						_ when definition.IsNailgun => "0-8.frames",
+						_ => $"0-{attackFrames}.frames"
 					};
 					renderer.Animation.Graph = enhanced ?? Graph.Load( $"{path}/{sequence}.ag" );
 				}
-				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : firing ? go.AddComponent<FiringWeaponView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();
-				if ( presentation is AxeView swing ) swing.FrameCount = 4;
+				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : cycling ? go.AddComponent<CyclingWeaponView>() : view ? go.AddComponent<FiringWeaponView>() : go.AddComponent<BaseWeaponModel>();
+				if ( presentation is FiringWeaponView swing ) swing.FrameCount = axe ? 4 : attackFrames;
 				if ( presentation is CyclingWeaponView cycle )
 				{
 					cycle.Frames = definition == Gun.Lightning ? 4 : definition == Gun.Laser ? 2 : 8;

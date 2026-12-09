@@ -93,6 +93,20 @@ public partial class GameMount : BaseGameMount
 		return PrefabPath( game, gun.ViewModel, gun.Item );
 	}
 
+	internal void AddPickupModel( GameObject owner, Model model )
+	{
+		var visual = new GameObject( owner, true, "Pickup model" );
+		var renderer = visual.AddComponent<ModelRenderer>();
+		renderer.Model = model;
+		ApplyPickupSpin( renderer );
+	}
+
+	internal void ApplyPickupSpin( ModelRenderer renderer )
+	{
+		if ( GetByPath( renderer.Model.ResourcePath ) is AliasModel { Rotates: true } )
+			renderer.GameObject.AddComponent<SpinningOrb>().Rate = new Angles( 0, 100, 0 );
+	}
+
 	internal string ProgramDirectory( string game ) => content.Resolve( game, "progs.dat", out _ )?.ToLowerInvariant();
 
 	public bool FileExists( string game, string file ) => content.Resolve( game, file, out _ ) is not null;
@@ -136,6 +150,7 @@ public partial class GameMount : BaseGameMount
 			foreach ( var definition in Gun.Types )
 			{
 				if ( !definition.HasLocalAssets( files ) || !FileExists( game, definition.ViewModel ) || !FileExists( game, definition.WorldModel ) ) continue;
+				if ( definition.ProjectileModel is { } projectile && !FileExists( game, projectile ) ) continue;
 				var gun = new GunPrefab( game, definition );
 				AddPrefab( context, definition.Item, gun, "weapon" );
 			}

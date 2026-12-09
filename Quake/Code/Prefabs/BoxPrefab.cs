@@ -14,7 +14,8 @@ internal abstract class BoxPrefab( string game, string box, string title, bool p
 		{
 			Game.ActiveScene.Enabled = false;
 			var go = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
-			RotatingPickupRenderer.Add( go, Host, model );
+			if ( pickup ) Host.AddPickupModel( go, model );
+			else go.AddComponent<ModelRenderer>().Model = model;
 			// The floor-contact hull ignores players. Keep the pickup's touch trigger on the root.
 			var solid = pickup ? new GameObject( go, true, "Floor contact" ) : go;
 			if ( pickup ) solid.Tags.Add( "nocollide_props" );

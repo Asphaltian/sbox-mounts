@@ -8,7 +8,7 @@ public sealed class Mjolnir : MeleeWeapon
 	[Property] public Model Bolt { get; set; }
 	protected override float ImpactTime => 0.3f;
 	protected override float Reach => 32;
-	protected override float Damage( GameObject target ) => target.GetComponentInParent<Zombie>().IsValid() ? 70 : 50;
+	protected override float Damage => 50;
 	public override bool HasPrimaryAmmo() => true;
 
 	protected override void Miss( Ray aim )

@@ -4,7 +4,7 @@ internal sealed class ArmorPrefab( string game, Armor.Tier grade ) : BoxPickupPr
 {
 	protected override bool Configure( GameObject go, string directory )
 	{
-		go.GetComponent<ModelRenderer>( true ).MaterialGroup = $"Skin {(int)grade}";
+		go.GetComponentInChildren<ModelRenderer>( true ).MaterialGroup = $"Skin {(int)grade}";
 		var item = go.AddComponent<ArmorPickup>();
 		item.DisplayName = go.Name;
 		item.Grade = grade;

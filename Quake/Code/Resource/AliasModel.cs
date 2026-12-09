@@ -5,6 +5,7 @@ namespace Quake;
 
 internal sealed partial class AliasModel( string game, string file, Vector3? partPoint = null ) : ResourceLoader<GameMount>
 {
+	internal bool Rotates => (Effects & 8) != 0;
 	internal int Effects { get; private set; }
 	internal byte[] Palette => Host.GetPalette( game );
 	private struct Vertex

@@ -33,8 +33,28 @@ internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoade
 
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
+		if ( name.EndsWith( ".vmat", StringComparison.OrdinalIgnoreCase ) )
+		{
+			type = ResourceType.Material;
+			return new Skin( pakDir, System.IO.Path.GetDirectoryName( fileName )?.Replace( '\\', '/' ), name[..^5] );
+		}
 		type = ResourceType.AnimationGraph;
 		return name == "frames.ag" ? new FramePlayback() : null;
+	}
+
+	private sealed class Skin( string game, string directory, string shader ) : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			var texture = Host.AssetPath( game, $"{directory}/{shader}.lmp", "vtex" )
+				?? Host.AssetPath( game, $"{directory}/{shader}_00_00.lmp", "vtex" );
+			if ( texture is null ) return null;
+			var material = Material.Create( Path, "simple_color" );
+			material.Attributes.Set( "NeedsLightProbe", true );
+			material.Attributes.Set( "UsesBakedLightingFromProbe", true );
+			material.Set( "g_tColor", Texture.Load( texture ) );
+			return material;
+		}
 	}
 
 	private sealed class FramePlayback : ResourceLoader<GameMount>
@@ -325,18 +345,7 @@ internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoade
 			builder.AddBone( j.Name, j.Position, j.Orientation, boneBounds[i], j.Parent >= 0 ? joints[j.Parent].Name : null );
 		}
 
-		var material = Material.Create( $"{Path}/skin.vmat", "simple_color" );
-		material.Attributes.Set( "NeedsLightProbe", true );
-		material.Attributes.Set( "UsesBakedLightingFromProbe", true );
-
-		string texturePath = null;
-		if ( !string.IsNullOrWhiteSpace( shaderName ) )
-		{
-			var directory = System.IO.Path.GetDirectoryName( fileName )?.Replace( '\\', '/' );
-			texturePath = Host.AssetPath( pakDir, $"{directory}/{shaderName}.lmp", "vtex" )
-				?? Host.AssetPath( pakDir, $"{directory}/{shaderName}_00_00.lmp", "vtex" );
-		}
-		material.Set( "g_tColor", texturePath is null ? Texture.White : Texture.Load( texturePath ) );
+		var material = Material.Load( $"{Path}/{shaderName}.vmat" );
 
 		var mesh = new Mesh( material );
 		mesh.CreateVertexBuffer<SkinnedVertex>( verts.Length, verts );
