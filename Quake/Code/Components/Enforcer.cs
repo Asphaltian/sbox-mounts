@@ -43,7 +43,7 @@ public sealed class Enforcer : Monster
 				var direction = enemy.WorldPosition - WorldPosition;
 				if ( direction.IsNearlyZero() ) continue;
 				PlayVoice( FireSound );
-				Nail.Launch( GameObject, GameObject, Bolt, new Transform( origin, Rotation.LookAt( direction ) ), 15, 600, 5, ImpactSound );
+				Nail.Launch( GameObject, GameObject, Bolt, new Transform( origin, Rotation.LookAt( direction ) ), 15, 600, 5, ImpactSound, impact: Nail.ImpactKind.Laser );
 			}
 			if ( finish <= 0 ) Action = IsTravelling ? Activity.Run : Activity.Idle;
 		}

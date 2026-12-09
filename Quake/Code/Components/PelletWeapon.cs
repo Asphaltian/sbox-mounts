@@ -24,21 +24,24 @@ public abstract class PelletWeapon : ImpactWeapon
 			var trace = BulletTrace( new Ray( origin, direction.Normal ), direction.Length * 2048f, 0 ).Run();
 			if ( trace.GameObject.IsValid() && trace.GameObject.GetComponentInParent<IDamageable>() is not null )
 			{
-				if ( pellets > 0 && (pending.GameObject != trace.GameObject || pending.Hitbox != trace.Hitbox) )
+				if ( pellets > 0 && pending.GameObject != trace.GameObject )
 				{
-					ShootBullet( pending, pellets * 4, pellets * Ballistics.Force );
+					ApplyPellets( pending, pellets );
 					pellets = 0;
 				}
 				pending = trace;
 				pellets++;
 			}
-			else if ( trace.Hit ) ShootBullet( trace, 4, Ballistics.Force );
+			else if ( trace.Hit ) ApplyPellets( trace, 1 );
 			volley[i] = new( trace.EndPosition, trace.Hit, trace.Normal, trace.GameObject, trace.Surface, Origin: origin, NoEvents: i > 0 );
 		}
 		TimeSinceShoot = 0;
 		ShootEffects( volley );
-		if ( pellets > 0 ) ShootBullet( pending, pellets * 4, pellets * Ballistics.Force );
+		if ( pellets > 0 ) ApplyPellets( pending, pellets );
 	}
+
+	private void ApplyPellets( SceneTraceResult hit, int count ) =>
+		ShootBullet( hit, count * 4, count * Ballistics.Force, hitboxTags: false );
 
 	protected override void OnShootImpact( in ShotEffect shot )
 	{

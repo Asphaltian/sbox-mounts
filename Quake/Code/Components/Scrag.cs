@@ -47,7 +47,7 @@ public sealed class Scrag : Monster
 				var direction = enemy.WorldPosition + Vector3.Up * 24 - side * 13 - start;
 				if ( direction.IsNearlyZero() ) continue;
 				PlayVoice( AttackSound );
-				Nail.Launch( GameObject, GameObject, Spike, new Transform( start, Rotation.LookAt( direction ) ), 9, 600, 6, HitSound );
+				Nail.Launch( GameObject, GameObject, Spike, new Transform( start, Rotation.LookAt( direction ) ), 9, 600, 6, HitSound, impact: Nail.ImpactKind.Scrag );
 			}
 			if ( finish <= 0 ) Action = IsTravelling ? Activity.Fly : Activity.Hover;
 		}

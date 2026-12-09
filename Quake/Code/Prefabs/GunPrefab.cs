@@ -41,6 +41,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 				var nailgun = go.AddComponent<Nailgun>();
 				nailgun.Super = definition == Gun.SuperNail || definition == Gun.SuperLavaNail;
 				nailgun.Lava = definition.IsLavaNail;
+				nailgun.Ricochets = Nail.RicochetSounds( Host, game );
 				nailgun.Spike = LoadModel( nailgun.Lava ? "lspike" : "spike" );
 				if ( nailgun.Super ) nailgun.SuperSpike = nailgun.Lava ? nailgun.Spike : LoadModel( "s_spike" );
 				nailgun.HoldType = WeaponHolds.Rifle;

@@ -6,6 +6,7 @@ public sealed class Nailgun : Weapon
 	[Property] public bool Lava { get; set; }
 	[Property] public Model Spike { get; set; }
 	[Property] public Model SuperSpike { get; set; }
+	[Property] public string[] Ricochets { get; set; }
 	private float side = 4;
 	private TimeUntil nextShot;
 
@@ -24,7 +25,9 @@ public sealed class Nailgun : Weapon
 		var position = Holder is PlayerController player ? player.WorldPosition + Vector3.Up * 40 : AimRay.Position + Vector3.Down * 6;
 		if ( !heavy ) position += rotation.Right * side;
 		side = -side;
-		Nail.Launch( Attacker, GameObject, model, new Transform( position, rotation ), heavy ? 18 : 9, lava: Lava );
+		Nail.Launch( Attacker, GameObject, model, new Transform( position, rotation ), heavy ? 18 : 9,
+			impactSound: Nail.Ricochet( Ricochets ), lava: Lava, immuneTag: Lava ? "quake_lava_man" : null,
+			impact: heavy ? Nail.ImpactKind.SuperSpike : Nail.ImpactKind.Spike );
 		ReportShot();
 	}
 }
