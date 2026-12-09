@@ -24,18 +24,21 @@ public class Dog : Monster
 		if ( !Networking.IsHost || finish > 0 || Leaping || !Senses.IsValid() ) return;
 		var target = Senses.FindBestTarget();
 		if ( !target.IsValid() ) return;
-		var delta = target.WorldPosition - WorldPosition;
-		var distance = delta.WithZ( 0 ).Length;
-		bool jump = distance >= 80;
+		var player = target.GetComponent<PlayerController>();
+		var targetEye = player?.EyePosition ?? target.GetComponent<Sandbox.Npcs.BaseNpc>()?.EyePosition
+			?? target.GetComponent<Collider>()?.GetWorldBounds().Center ?? target.WorldPosition;
+		bool jump = EyePosition.DistanceSquared( targetEye ) >= 120 * 120;
 		if ( jump )
 		{
-			var bounds = target.GetComponent<PlayerController>() is { } player
+			var distance = (target.WorldPosition - WorldPosition).WithZ( 0 ).Length;
+			var bounds = player.IsValid()
 				? new BBox( player.WorldPosition, player.WorldPosition + Vector3.Up * player.CurrentHeight )
 				: target.GetComponent<Collider>()?.GetWorldBounds();
-			if ( distance > 150 || !IsOnGround || bounds is not { } hull
+			if ( distance is < 80 or > 150 || !IsOnGround || bounds is not { } hull
 				|| WorldPosition.z > hull.Maxs.z - hull.Size.z * 0.25f
 				|| WorldPosition.z + 64 < hull.Mins.z + hull.Size.z * 0.25f ) return;
 		}
+		else Movement?.MoveTo( target.WorldPosition, 35, 100, target );
 		enemy = target;
 		Action = jump ? Activity.Leap : Activity.Bite;
 		strike = jump ? 0.1f : 0.3f;

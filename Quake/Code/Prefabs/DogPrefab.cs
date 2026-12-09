@@ -15,6 +15,7 @@ internal class DogPrefab( string game, string model = "progs/dog.mdl", string ti
 		dog.Renderer = renderer;
 		dog.DisplayName = title;
 		dog.Health = dog.MaxHealth = 25;
+		dog.EyeHeight = 49;
 		Graph Clip( string name ) => Graph.Load( $"{path}/{Sequence( name )}.ag" );
 		dog.Idle = renderer.Animation.Graph = Clip( "stand.loop" );
 		dog.Walk = Clip( "walk.loop" );
@@ -34,7 +35,8 @@ internal class DogPrefab( string game, string model = "progs/dog.mdl", string ti
 		var jaws = new GameObject( go, true, "Jaws" ).AddComponent<DogJaws>();
 		jaws.UsesAmmo = jaws.UsesClips = false;
 		jaws.PrimaryDelay = 0.8f;
-		jaws.Npc = new() { MaxRange = 150, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
+		// Combat movement closes to 80% of this range before choosing an attack.
+		jaws.Npc = new() { MaxRange = 150 / 0.8f, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
 		dog.Weapon = jaws;
 		dog.Contact = CreateContact( go );
 		dog.Contact.Monster = dog;
