@@ -8,7 +8,12 @@ public sealed class CampaignLoadout : Component
 	private const string Setting = "quake.player_arrival";
 	[ConVar( Setting )] private static string Arrival { get; set; } = "";
 	[Property] public FlagMatch FlagMatch { get; set; }
+	[Property] public MatchMode Mode { get; set; }
+	[Property] public string Backpack { get; set; }
+	[Property] public bool Rerelease { get; set; }
+	[Property] public bool UsesStockArsenal { get; set; }
 	[Property] public bool UsesCapacityUpgrades { get; set; }
+	[Property] public Mods.Copper.CampaignDifficulty CopperDifficulty { get; set; }
 	[Property] public Mods.MachineGames.CoopSpawns CoopSpawns { get; set; }
 	[Property] public string[] Weapons { get; set; }
 	[Property] public BaseAmmoResource[] AmmoPools { get; set; }
@@ -102,6 +107,12 @@ public sealed class CampaignLoadout : Component
 
 	private void Equip( PlayerController player, BaseInventoryComponent inventory, PlayerState state )
 	{
+		if ( UsesStockArsenal ) inventory.GetOrAddComponent<StockArsenal>().Loadout = this;
+		if ( CopperDifficulty.IsValid() )
+		{
+			CopperDifficulty.ApplyHealth( player );
+			CopperDifficulty.Keys?.Restore( player );
+		}
 		// The first two entries in the Quake arsenal are the axe and shotgun.
 		if ( UsesCapacityUpgrades )
 		{
@@ -137,7 +148,7 @@ public sealed class CampaignLoadout : Component
 		if ( state is not null && Vitals( player ) is { } vitals )
 		{
 			vitals.Health = Math.Clamp( state.Health, 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) );
-			if ( state.Armor > 0 ) player.GetOrAddComponent<Armor>().Equip( state.Grade, state.Armor );
+			if ( state.Armor > 0 ) player.GetOrAddComponent<Armor>().Equip( state.Grade, state.Armor, CopperDifficulty.IsValid() ? 500 : 200 );
 		}
 		if ( selected.IsValid() ) inventory.Switch( selected );
 	}

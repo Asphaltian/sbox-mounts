@@ -21,16 +21,30 @@ public sealed class MapKey : Component, Component.ITriggerListener
 {
 	[Property] public KeyRing.KeyColor Color { get; set; }
 	[Property] public Mods.MachineGames.Horde Horde { get; set; }
+	[Property] public bool StockPlacement { get; set; }
+	[Property] public MatchMode Mode { get; set; }
 	[Property] public SoundEvent PickupSound { get; set; }
 	[Property] public Doo OnPickup { get; set; }
+
+	protected override void OnStart()
+	{
+		if ( !Networking.IsHost || !StockPlacement ) return;
+		var hull = GetComponent<BoxCollider>();
+		var bounds = BBox.FromPositionAndSize( hull.Center, hull.Scale );
+		var start = WorldPosition + Vector3.Up * 6;
+		var ground = Scene.Trace.Box( bounds, start, start + Vector3.Down * 256 )
+			.IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger" ).Run();
+		if ( ground.Hit && !ground.StartedSolid ) WorldPosition = ground.EndPosition;
+		else GameObject.Destroy();
+	}
 
 	void ITriggerListener.OnTriggerEnter( Collider other )
 	{
 		if ( !Networking.IsHost || GameObject.IsDestroyed || !other.IsValid() ) return;
 		if ( other.GetComponentInParent<PlayerController>() is not { } player ) return;
+		if ( player.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) ) return;
 		if ( Horde.IsValid() )
 		{
-			if ( player.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) ) return;
 			Horde.CollectKey( Color );
 		}
 		else
@@ -41,7 +55,8 @@ public sealed class MapKey : Component, Component.ITriggerListener
 		}
 		if ( PickupSound is not null ) PlayPickup( PickupSound, WorldPosition );
 		player.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
-		GameObject.Destroy();
+		bool persistent = StockPlacement && (Mode == MatchMode.Cooperative || (Mode == MatchMode.Campaign && Mods.MachineGames.CoopSpawns.IsMultiplayer));
+		if ( !persistent ) GameObject.Destroy();
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
@@ -54,6 +69,8 @@ public sealed class KeyDoor : Component, Component.ITriggerListener
 	[Property] public KeyRing.KeyColor Requires { get; set; }
 	[Property] public Mods.MachineGames.Horde Horde { get; set; }
 	[Property] public Door Door { get; set; }
+	[Property] public Mods.Copper.CampaignKeys CopperKeys { get; set; }
+	[Property] public Mods.Copper.DoorLock ExternalLock { get; set; }
 	[Property] public string Message { get; set; }
 	[Property] public string LockedSound { get; set; }
 	[Property] public string UnlockSound { get; set; }
@@ -62,10 +79,13 @@ public sealed class KeyDoor : Component, Component.ITriggerListener
 	void ITriggerListener.OnTriggerEnter( Collider other )
 	{
 		if ( !Networking.IsHost || !Door.IsValid() || !Door.IsLocked || !other.IsValid() ) return;
+		if ( ExternalLock.IsValid() && ExternalLock.Locked ) return;
 		var player = other.GetComponentInParent<PlayerController>();
 		if ( !player.IsValid() ) return;
 		var ring = player.GetComponent<KeyRing>();
-		if ( Horde.IsValid() ? !Horde.SpendKeys( Requires ) : !ring.IsValid() || (ring.Keys & Requires) != Requires )
+		bool unlocked = CopperKeys.IsValid() ? CopperKeys.Spend( player, Requires ) :
+			Horde.IsValid() ? Horde.SpendKeys( Requires ) : ring.IsValid() && (ring.Keys & Requires) == Requires;
+		if ( !unlocked )
 		{
 			if ( nextMessage > 0 ) return;
 			nextMessage = 2;
@@ -73,7 +93,7 @@ public sealed class KeyDoor : Component, Component.ITriggerListener
 			if ( LockedSound is not null ) MapAudio.Play( LockedSound, WorldPosition );
 			return;
 		}
-		if ( !Horde.IsValid() ) ring.Keys &= ~Requires;
+		if ( !CopperKeys.IsValid() && !Horde.IsValid() ) ring.Keys &= ~Requires;
 		if ( UnlockSound is not null ) MapAudio.Play( UnlockSound, WorldPosition );
 		var leaf = Door;
 		while ( leaf.IsValid() && leaf.IsLocked )

@@ -53,6 +53,7 @@ public sealed partial class LiquidMap
 
 		foreach ( var player in Scene.GetAll<PlayerController>() )
 		{
+			if ( player.GetComponent<Mods.Copper.PlayerHealth>()?.Difficulty?.Liquids == this ) continue;
 			var feet = player.WorldPosition + Vector3.Up;
 			if ( player.Body.IsValid() && player.Body.Tags.Has( "noclip" ) || CampaignLoadout.Vitals( player ) is not { Health: > 0 } actor )
 			{

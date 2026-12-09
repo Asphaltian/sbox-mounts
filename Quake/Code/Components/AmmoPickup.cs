@@ -3,6 +3,7 @@ namespace Quake;
 public class AmmoPickup : BaseAmmoPickup
 {
 	[Property] public bool ShareWithPlayers { get; set; }
+	[Property] public bool SelectStockWeapon { get; set; }
 	[Property] public bool ConsumeWhenFull { get; set; }
 	[Property] public string PickupSound { get; set; }
 	[Property] public Doo OnPickup { get; set; }
@@ -12,8 +13,12 @@ public class AmmoPickup : BaseAmmoPickup
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
+		bool updateWeapon = SelectStockWeapon && AmmoType is not null && inventory.GetAmmo( AmmoType ) < 2
+			&& inventory.ActiveItem is Weapon current && current == StockArsenal.BestWeapon( inventory );
 		if ( Mods.Mg3.AmmoUpgrades.Give( inventory, AmmoType, Amount ) || ConsumeWhenFull )
 		{
+			if ( updateWeapon && StockArsenal.BestWeapon( inventory ) is { } best && inventory.ActiveItem != best )
+				inventory.Switch( best );
 			if ( ShareWithPlayers )
 				foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 					if ( player.GetComponentInChildren<BaseInventoryComponent>() is { } ally && ally != inventory

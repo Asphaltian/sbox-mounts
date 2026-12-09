@@ -23,16 +23,27 @@ public sealed class Armor : Component
 
 	internal bool CanReplace( Armor.Tier grade ) => Grade.Absorption() * Points < grade.Absorption() * grade.Capacity();
 
-	internal void Equip( Armor.Tier grade, int? points = null )
+	internal void Equip( Armor.Tier grade, int? points = null, int limit = 200 )
 	{
 		Grade = grade;
-		Points = System.Math.Clamp( points ?? grade.Capacity(), 0, Armor.Tier.Red.Capacity() );
+		Points = System.Math.Clamp( points ?? grade.Capacity(), 0, limit );
 	}
 
-	internal void Absorb( IDamageable.DamageEvent hit )
+	internal void Absorb( IDamageable.DamageEvent hit, bool copper )
 	{
-		if ( Points <= 0 || hit.DamageInfo.Tags.Has( Nail.LavaDamageTag ) ) return;
-		int saved = System.Math.Min( Points, (int)System.MathF.Ceiling( hit.AcceptedDamage * Grade.Absorption() ) );
+		if ( Points <= 0 ) return;
+		if ( copper )
+		{
+			if ( hit.DamageInfo.Tags.Has( "drown" ) || hit.DamageInfo.Tags.Has( "noarmor" ) ) return;
+			int absorbed = System.Math.Min( Points, Mods.Copper.ArmorSuit.SavedDamage( Grade, hit.AcceptedDamage ) );
+			Points -= absorbed;
+			hit.AcceptedDamage -= absorbed;
+			return;
+		}
+		float absorption = Grade.Absorption();
+		if ( hit.DamageInfo.Tags.Has( Nail.SuperLavaDamageTag ) ) absorption *= 0.5f;
+		else if ( hit.DamageInfo.Tags.Has( Nail.LavaDamageTag ) ) return;
+		int saved = System.Math.Min( Points, (int)System.MathF.Ceiling( hit.AcceptedDamage * absorption ) );
 		Points -= saved;
 		hit.AcceptedDamage = System.MathF.Ceiling( hit.AcceptedDamage - saved );
 	}

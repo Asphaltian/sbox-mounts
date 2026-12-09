@@ -27,6 +27,38 @@ public abstract class Powerup : Component
 		warning = sound;
 	}
 
+	internal static void Grant( PlayerController player, Artifact kind, string warningSound, string hitSound, string eyesPath, string shieldPath = null )
+	{
+		Powerup effect = kind switch
+		{
+			Artifact.LavaSuit => player.GetOrAddComponent<Mods.Mg3.LavaSuit>(),
+			Artifact.AntiGravBelt => player.GetOrAddComponent<Mods.Rogue.AntiGravBelt>(),
+			Artifact.PowerShield => player.GetOrAddComponent<Mods.Rogue.PowerShield>(),
+			Artifact.Wetsuit => player.GetOrAddComponent<Mods.Hipnotic.Wetsuit>(),
+			Artifact.EmpathyShield => player.GetOrAddComponent<Mods.Hipnotic.EmpathyShield>(),
+			Artifact.Ring => player.GetOrAddComponent<RingOfShadows>(),
+			Artifact.QuadDamage => player.GetOrAddComponent<QuadDamage>(),
+			Artifact.Pentagram => player.GetOrAddComponent<Pentagram>(),
+			_ => player.GetOrAddComponent<Biosuit>()
+		};
+		effect.Equip( warningSound );
+		if ( effect is RingOfShadows ring )
+		{
+			ring.EyesPath = eyesPath;
+			ring.IdleSound = hitSound;
+		}
+		if ( effect is Mods.Rogue.AntiGravBelt belt ) belt.UseSound = hitSound;
+		if ( effect is Mods.Rogue.PowerShield powerShield )
+		{
+			powerShield.ModelPath = shieldPath;
+			powerShield.HitSound = hitSound;
+		}
+		if ( effect is Mods.Hipnotic.Wetsuit wetsuit ) wetsuit.BreathSound = hitSound;
+		if ( effect is Mods.Hipnotic.EmpathyShield shield ) shield.HitSound = hitSound;
+		if ( effect is Pentagram protection ) protection.HitSound = hitSound;
+		if ( effect is QuadDamage quad ) quad.AttackSound = hitSound;
+	}
+
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost ) return;
@@ -88,34 +120,7 @@ public sealed class PowerupPickup : BaseInventoryItem
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
 		if ( !Networking.IsHost || inventory.GetComponentInParent<PlayerController>() is not { } player ) return false;
-		Powerup effect = Kind switch
-		{
-			Artifact.LavaSuit => player.GetOrAddComponent<Mods.Mg3.LavaSuit>(),
-			Artifact.AntiGravBelt => player.GetOrAddComponent<Mods.Rogue.AntiGravBelt>(),
-			Artifact.PowerShield => player.GetOrAddComponent<Mods.Rogue.PowerShield>(),
-			Artifact.Wetsuit => player.GetOrAddComponent<Mods.Hipnotic.Wetsuit>(),
-			Artifact.EmpathyShield => player.GetOrAddComponent<Mods.Hipnotic.EmpathyShield>(),
-			Artifact.Ring => player.GetOrAddComponent<RingOfShadows>(),
-			Artifact.QuadDamage => player.GetOrAddComponent<QuadDamage>(),
-			Artifact.Pentagram => player.GetOrAddComponent<Pentagram>(),
-			_ => player.GetOrAddComponent<Biosuit>()
-		};
-		effect.Equip( WarningSound );
-		if ( effect is RingOfShadows ring )
-		{
-			ring.EyesPath = EyesPath;
-			ring.IdleSound = HitSound;
-		}
-		if ( effect is Mods.Rogue.AntiGravBelt belt ) belt.UseSound = HitSound;
-		if ( effect is Mods.Rogue.PowerShield powerShield )
-		{
-			powerShield.ModelPath = ShieldPath;
-			powerShield.HitSound = HitSound;
-		}
-		if ( effect is Mods.Hipnotic.Wetsuit wetsuit ) wetsuit.BreathSound = HitSound;
-		if ( effect is Mods.Hipnotic.EmpathyShield shield ) shield.HitSound = HitSound;
-		if ( effect is Pentagram protection ) protection.HitSound = HitSound;
-		if ( effect is QuadDamage quad ) quad.AttackSound = HitSound;
+		Powerup.Grant( player, Kind, WarningSound, HitSound, EyesPath, ShieldPath );
 		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );

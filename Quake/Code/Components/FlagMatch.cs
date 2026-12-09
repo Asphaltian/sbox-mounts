@@ -1,6 +1,12 @@
 namespace Quake;
 
-public enum MatchMode { Campaign, Deathmatch, CaptureTheFlag, OneFlag }
+public enum MatchMode { Campaign, Deathmatch, CaptureTheFlag, OneFlag, Cooperative }
+
+internal static class MatchModes
+{
+	internal static bool IsDeathmatch( this MatchMode mode ) =>
+		mode is MatchMode.Deathmatch or MatchMode.CaptureTheFlag or MatchMode.OneFlag;
+}
 
 [Hide]
 public sealed class FlagMatch : Component

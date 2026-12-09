@@ -10,20 +10,28 @@ public sealed class LevelExit : Component, Component.ITriggerListener
 	[Property] public string AlternateDestination { get; set; }
 	[Property] public int RequiredFlags { get; set; }
 	[Property] public bool Immediate { get; set; }
+	[Property] public string IntermissionText { get; set; }
+	[Property] public bool ResetInventory { get; set; }
 	[Property] public Doo OnExit { get; set; }
 
 	void ITriggerListener.OnTriggerEnter( Collider other )
 	{
 		if ( !Networking.IsHost || !Transition.IsValid() || !other.IsValid() || !other.GetComponentInParent<PlayerController>().IsValid() ) return;
-		Transition.Begin( this );
+		Activate();
+	}
+
+	public void Activate()
+	{
+		if ( Networking.IsHost && Transition.IsValid() ) Transition.Begin( this );
 	}
 }
 
 [Hide]
 public sealed partial class LevelTransition : Component, ICameraModifier
 {
+	[Property] public bool CopperDamageTraces { get; set; }
 	[Property] public MatchMode Mode { get; set; }
-	public bool Deathmatch => Mode != MatchMode.Campaign;
+	public bool Deathmatch => Mode.IsDeathmatch();
 	[Property, Sync( SyncFlags.FromHost )] public Skill Skill { get; set; } = Skill.Normal;
 	[Property] public RuneProgress Runes { get; set; }
 	[Property] public MapSecrets Secrets { get; set; }
@@ -92,14 +100,16 @@ public sealed partial class LevelTransition : Component, ICameraModifier
 	{
 		if ( Intermission || destination is not null || nextMap is null
 			|| GetComponentInParent<MapInstance>() is not { IsLoaded: true, UseMapFromLaunch: true } map ) return;
-		EndingOverride = ending;
+		EndingOverride = ending ?? (exit.IsValid() ? exit.IntermissionText : null);
 		newGamePlus = restartCampaign;
-		resetLoadout = ending is not null || Runes.IsValid() && Runes.Collected != 0 && nextMap.EndsWith( "/start.bsp.scene", System.StringComparison.OrdinalIgnoreCase );
+		resetLoadout = (exit.IsValid() && exit.ResetInventory) || ending is not null
+			|| Runes.IsValid() && Runes.Collected != 0 && nextMap.EndsWith( "/start.bsp.scene", System.StringComparison.OrdinalIgnoreCase );
 		destination = Mode switch
 		{
 			MatchMode.OneFlag => nextMap + "/oneflag.scene",
 			MatchMode.CaptureTheFlag => nextMap + "/ctf.scene",
 			MatchMode.Deathmatch => nextMap + "/deathmatch.scene",
+			MatchMode.Cooperative => Difficulty.CooperativeDestination( nextMap, Skill ),
 			_ => Difficulty.Destination( nextMap, Skill )
 		};
 		if ( exit.IsValid() ) exit.RunDoo( exit.OnExit );
@@ -193,8 +203,8 @@ public sealed partial class LevelTransition : Component, ICameraModifier
 		}
 		if ( destination is null ) return;
 		SinceExit = 0;
-		if ( Phase == Stage.Score && !string.IsNullOrEmpty( Story ) ) Phase = Stage.Episode;
-		else if ( Phase == Stage.Episode && Runes.IsValid() && Runes.Collected == 15 && !string.IsNullOrEmpty( RuneText ) ) Phase = Stage.Runes;
+		if ( Phase == Stage.Score && !Deathmatch && !string.IsNullOrEmpty( Story ) ) Phase = Stage.Episode;
+		else if ( Phase == Stage.Episode && Runes.IsValid() && (Runes.Collected & 15) == 15 && !string.IsNullOrEmpty( RuneText ) ) Phase = Stage.Runes;
 		else
 		{
 			Phase = Stage.Playing;

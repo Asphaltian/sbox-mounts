@@ -85,6 +85,9 @@ public partial class GameMount : BaseGameMount
 		return PrefabPath( game, gun.ViewModel, gun.Item );
 	}
 
+	internal bool UsesStockProgram( string game ) =>
+		content.Resolve( game, "progs.dat", out _ )?.ToLowerInvariant() is "id1" or "rerelease/id1";
+
 	public bool FileExists( string game, string file ) => content.Resolve( game, file, out _ ) is not null;
 
 	private static int SpawnMenuPriority( string game ) =>
@@ -131,6 +134,7 @@ public partial class GameMount : BaseGameMount
 			}
 			if ( files.ContainsKey( GruntPrefab.BackpackModel ) )
 			{
+				context.Add( ResourceType.PrefabFile, $"{game}/{PlayerBackpackPrefab.Item}", new PlayerBackpackPrefab( game ) );
 				var pack = new AmmoPrefab( Ammo.Types[0], game, GruntPrefab.BackpackModel, 5, "Grunt backpack", backpack: true );
 				AddPrefab( context, GruntPrefab.Backpack, pack );
 				if ( files.ContainsKey( "progs/ogre.mdl" ) )
@@ -231,7 +235,8 @@ public partial class GameMount : BaseGameMount
 			case ".lmp": context.Add( ResourceType.Texture, fullpath, new TextureLoader( pakDir, path ) ); break;
 			case ".ogg" when path.StartsWith( "music/", System.StringComparison.OrdinalIgnoreCase ):
 			case ".wav": context.Add( ResourceType.Sound, fullpath, new SoundLoader( pakDir, path ) ); break;
-			case ".bsp" when PickupModels.Contains( path ) || path.StartsWith( "maps/bmodel/", System.StringComparison.OrdinalIgnoreCase ): context.Add( ResourceType.Model, fullpath, new BrushModel( pakDir, path ) ); break;
+			case ".bsp" when PickupModels.Contains( path ) || path.StartsWith( "maps/bmodel/", System.StringComparison.OrdinalIgnoreCase )
+				|| path.StartsWith( "maps/bmodels/", System.StringComparison.OrdinalIgnoreCase ): context.Add( ResourceType.Model, fullpath, new BrushModel( pakDir, path ) ); break;
 			case ".bsp": context.Add( ResourceType.Scene, fullpath, new MapLoader( pakDir, path ) ); break;
 		}
 	}

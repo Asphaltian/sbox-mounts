@@ -7,6 +7,7 @@ public sealed class RuneProgress : Component
 {
 	private const string CarrySetting = "quake.rune_arrival";
 	[ConVar( CarrySetting )] private static string Arrival { get; set; } = "";
+	[Property] public bool CopperFlags { get; set; }
 	[Property] public RuneGate[] Gates { get; set; } = [];
 	[Property] public SpawnPoint[] HubSpawns { get; set; } = [];
 	[Property] public SpawnPoint ReturnSpawn { get; set; }
@@ -19,10 +20,8 @@ public sealed class RuneProgress : Component
 		if ( Networking.IsHost && GetComponentInParent<MapInstance>() is { UseMapFromLaunch: true } )
 		{
 			var arrival = LaunchArguments.GameSettings?.GetValueOrDefault( CarrySetting ) ?? Arrival;
-			int flags = ReadArrival( arrival, LaunchArguments.Map );
-			AtEntry = flags & 63;
-			Collected = AtEntry | ((flags >> 5) & 960);
-			lastPickup = (flags >> 6) & 31;
+			(Collected, lastPickup) = ReadArrival( arrival, LaunchArguments.Map );
+			AtEntry = CopperFlags ? Collected : Collected & 63;
 			for ( int i = 0; i < HubSpawns.Length; i++ )
 			{
 				if ( (lastPickup & (1 << i)) == 0 || !HubSpawns[i].IsValid() ) continue;
@@ -37,11 +36,19 @@ public sealed class RuneProgress : Component
 		ApplyGates( 0, AtEntry );
 	}
 
-	internal static int ReadArrival( string arrival, string destination )
+	internal static (int Collected, int LastPickup) ReadArrival( string arrival, string destination )
 	{
 		int split = arrival?.IndexOf( '|' ) ?? -1;
-		return split > 0 && arrival.AsSpan( split + 1 ).Equals( destination, StringComparison.OrdinalIgnoreCase )
-			&& int.TryParse( arrival.AsSpan( 0, split ), out int mask ) && mask is >= 0 and <= 32767 ? mask : 0;
+		if ( split <= 0 || !arrival.AsSpan( split + 1 ).Equals( destination, StringComparison.OrdinalIgnoreCase ) ) return default;
+		var fields = arrival.AsSpan( 0, split );
+		int comma = fields.IndexOf( ',' );
+		if ( comma >= 0 )
+			return int.TryParse( fields[..comma], out int flags ) && int.TryParse( fields[(comma + 1)..], out int last ) && last is >= 0 and <= 31
+				? (flags, last) : default;
+
+		// Older handoffs packed six episode flags, the hub spawn selection, and four expansion flags into one integer.
+		if ( !int.TryParse( fields, out int packed ) || packed is < 0 or > 32767 ) return default;
+		return ((packed & 63) | ((packed >> 5) & 960), (packed >> 6) & 31);
 	}
 
 	internal void Collect( int mask, bool remember )
@@ -62,7 +69,7 @@ public sealed class RuneProgress : Component
 	{
 		if ( Collected == 0 ) return;
 		LaunchArguments.GameSettings ??= new();
-		LaunchArguments.GameSettings[CarrySetting] = $"{(Collected & 63) | (lastPickup << 6) | ((Collected & 960) << 5)}|{destination}";
+		LaunchArguments.GameSettings[CarrySetting] = $"{Collected},{lastPickup}|{destination}";
 	}
 
 	private void ApplyGates( int previous, int current )
