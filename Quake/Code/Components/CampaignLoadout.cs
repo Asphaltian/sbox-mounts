@@ -53,7 +53,7 @@ public sealed class CampaignLoadout : Component
 	}
 
 	private static Guid Owner( PlayerController player ) => player.Network.Owner?.Id ?? Guid.Empty;
-	private static IDamageable Vitals( PlayerController player ) =>
+	internal static IDamageable Vitals( PlayerController player ) =>
 		player.GetComponents<IDamageable>().FirstOrDefault( target => target.MaxHealth > 0 );
 
 	protected override void OnFixedUpdate()

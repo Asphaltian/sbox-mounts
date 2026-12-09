@@ -10,6 +10,7 @@ internal static class Blast
 		foreach ( var target in targets )
 		{
 			if ( !target.IsValid() || ReferenceEquals( target, ignore ) ) continue;
+			if ( source is Thunderbolt && target.GetComponent<Mods.Hipnotic.Wetsuit>() is { Effective: true } ) continue;
 			var player = target.GetComponent<PlayerController>();
 			var center = player.IsValid() ? player.WorldPosition + Vector3.Up * 28
 				: target.GetComponent<Collider>()?.GetWorldBounds().Center ?? target.WorldPosition;

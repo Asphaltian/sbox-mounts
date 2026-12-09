@@ -109,6 +109,12 @@ partial class MapBuilder
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
+			case "func_rotate_entity" or "func_rotate_door":
+				AddHipnoticRotator( entity, world );
+				return;
+			case "play_sound_triggered":
+				AddHipnoticSound( entity, world );
+				return;
 			case "func_ctf_wall":
 				// Rogue only spawns these solid brushes in capture-the-flag modes.
 				return;
@@ -609,7 +615,7 @@ partial class MapBuilder
 		Wire( entity, action => trigger.OnTriggered = action );
 	}
 
-	private static Doo.Block Invoke( Component component, string member, bool passUser = false ) => new Doo.InvokeBlock
+	private static Doo.InvokeBlock Invoke( Component component, string member, bool passUser = false ) => new Doo.InvokeBlock
 	{
 		InvokeType = Doo.InvokeType.Member,
 		TargetComponent = new Doo.TargetComponent
@@ -725,11 +731,22 @@ partial class MapBuilder
 
 		var go = new GameObject( true, entity.TypeName ?? $"*{modelIndex}" );
 		go.WorldPosition = entity.Position + center;
-		var brush = go.AddComponent<ModelRenderer>();
-		brush.Model = model;
-		if ( entity.TypeName == "func_illusionary" )
+		var moveWall = entity.TypeName == "func_movewall";
+		if ( (moveWall || entity.TypeName == "rotate_object") && !string.IsNullOrEmpty( entity.TargetName ) )
+			rotatingParts.Add( (entity.TargetName, go, moveWall) );
+		var flags = entity.GetValue<int>( "spawnflags" );
+		ModelRenderer brush = null;
+		if ( !moveWall || (flags & 1) != 0 )
 		{
-			RegisterRemoval( entity.TargetName, brush );
+			brush = go.AddComponent<ModelRenderer>();
+			brush.Model = model;
+		}
+		var hazard = moveWall && (flags & 2) != 0 ? Mods.Hipnotic.WallContact.Create( go, model, entity.GetValue<float>( "dmg" ) ) : null;
+		if ( entity.TypeName is "func_illusionary" or "rotate_object" || (moveWall && (flags & 4) != 0) )
+		{
+			if ( hazard.IsValid() ) RegisterRemoval( entity.TargetName, hazard );
+			else if ( brush.IsValid() ) RegisterRemoval( entity.TargetName, brush );
+			else go.Destroy();
 			return;
 		}
 		go.Tags.Add( "world" );
@@ -758,6 +775,10 @@ partial class MapBuilder
 				runes.Gates = [.. runes.Gates, gate];
 				break;
 
+			case "func_new_plat":
+				AddRoguePlatform( go, entity, bspModel );
+				break;
+
 			case "func_plat":
 				AddPlatform( go, entity, bspModel );
 				break;
@@ -774,7 +795,7 @@ partial class MapBuilder
 				AddDoor( go, entity, bspModel );
 				break;
 
-			case "func_button":
+			case "func_button" or "func_elvtr_button":
 				AddButton( go, entity, bspModel );
 				break;
 		}
@@ -787,10 +808,21 @@ partial class MapBuilder
 		if ( height == 0 ) height = bounds.Size.z - 8;
 		if ( height <= 0 ) return;
 
+		var lift = CreatePlatform( go, entity, height, !string.IsNullOrEmpty( entity.TargetName ) );
+		var field = CreatePlatformField( bounds, height, (entity.GetValue<int>( "spawnflags" ) & 1) != 0 );
+		var control = field.GameObject.AddComponent<PlatformTrigger>();
+		control.Lift = lift;
+		control.Field = field;
+		control.AwaitActivation = lift.StartOpen;
+		RegisterInput( entity.TargetName, control, "Quake.PlatformTrigger.Activate" );
+	}
+
+	private Door CreatePlatform( GameObject go, BSP.File.ObjectEntry entity, float height, bool startAtTop )
+	{
 		var lift = go.AddComponent<Door>();
 		lift.Mode = Door.DoorMode.Sliding;
 		lift.IsUsable = false;
-		lift.StartOpen = !string.IsNullOrEmpty( entity.TargetName );
+		lift.StartOpen = startAtTop;
 		lift.SlideOffset = Vector3.Up * height;
 		go.WorldPosition -= lift.SlideOffset;
 		var speed = entity.GetValue<float>( "speed" );
@@ -802,19 +834,18 @@ partial class MapBuilder
 			lift.OpenSound = lift.CloseSound = BuildSoundEvent( $"sound/plats/{prefix}1.wav" );
 			lift.OpenFinishedSound = lift.CloseFinishedSound = BuildSoundEvent( $"sound/plats/{prefix}2.wav" );
 		}
+		return lift;
+	}
 
-		var lowTrigger = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+	private static BoxCollider CreatePlatformField( BBox bounds, float height, bool lowTrigger = false )
+	{
 		var size = new Vector3( MathF.Max( 1, bounds.Size.x - 50 ), MathF.Max( 1, bounds.Size.y - 50 ), lowTrigger ? 8 : height + 8 );
 		var trigger = new GameObject( true, "Platform trigger" );
 		trigger.WorldPosition = bounds.Center.WithZ( bounds.Maxs.z - height + size.z * 0.5f );
 		var field = trigger.AddComponent<BoxCollider>();
 		field.IsTrigger = true;
 		field.Scale = size;
-		var control = trigger.AddComponent<PlatformTrigger>();
-		control.Lift = lift;
-		control.Field = field;
-		control.AwaitActivation = lift.StartOpen;
-		RegisterInput( entity.TargetName, control, "Quake.PlatformTrigger.Activate" );
+		return field;
 	}
 
 	private Model GetBrushModel( Quake.BSP.File file, Quake.BSP.Model bspModel, int modelIndex, Vector3 center )
@@ -923,6 +954,7 @@ partial class MapBuilder
 			button.OnSound = BuildSoundEvent( wav );
 
 		Wire( entity, action => button.OnTurnedOn = action );
+		if ( entity.TypeName == "func_elvtr_button" ) WireElevatorButton( button, entity, go.WorldPosition.z + button.MoveDelta.z );
 	}
 
 	private static GameObject TriggerBox( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, Vector3 center )

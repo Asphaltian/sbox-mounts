@@ -491,6 +491,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		var meshes = new Dictionary<(int Tex, int Page), (Mesh, List<MapVertex>, List<int>)>();
 		var collisionVertices = new List<Vector3>();
 		var collisionIndices = new List<int>();
+		List<byte> collisionMaterials = null;
 
 		var bounds = new BBox
 		{
@@ -509,11 +510,29 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 			var isSky = _skyLayers.ContainsKey( texIndex );
 			var isLiquid = texName.Length > 0 && texName[0] == '*';
 
-			if ( isSky && hasSkybox )
-				continue;
-
 			if ( !isSky && !isLiquid && (bspTexInfo.Flags & 1) != 0 )
 				continue;
+
+			var faceVertices = new Vector3[bspFace.EdgeCount];
+			for ( int i = 0; i < faceVertices.Length; i++ )
+			{
+				int edge = file.SurfEdges[(int)bspFace.FirstEdge + i];
+				faceVertices[i] = file.Vertices[edge > 0 ? file.Edges[edge].Vertex0 : file.Edges[-edge].Vertex1] - origin;
+			}
+			var faceIndices = Mesh.TriangulatePolygon( faceVertices );
+			if ( !isLiquid )
+			{
+				if ( isSky && collisionMaterials is null )
+					collisionMaterials = new List<byte>( new byte[collisionIndices.Count / 3] );
+				int start = collisionVertices.Count;
+				collisionVertices.AddRange( faceVertices );
+				for ( int i = faceIndices.Length - 1; i >= 0; i-- )
+					collisionIndices.Add( start + faceIndices[i] );
+				if ( collisionMaterials is not null )
+					for ( int i = 0; i < faceIndices.Length; i += 3 ) collisionMaterials.Add( isSky ? (byte)1 : (byte)0 );
+			}
+
+			if ( isSky && hasSkybox ) continue;
 
 			var surface = Surfaces[bspModel.FirstFace + faceIndex];
 			var page = isLiquid ? WaterPage : isSky ? SkyPage : surface.page;
@@ -536,7 +555,6 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 
 			var bspPlane = file.Planes[bspFace.Plane];
 			var indexOffset = vertices.Count;
-			var collisionIndexOffset = collisionVertices.Count;
 
 			var umin = surface.umin;
 			var vmin = surface.vmin;
@@ -545,19 +563,16 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 			var lwidth = surface.size.x;
 			var lheight = surface.size.y;
 
-			var faceVertices = new Vector3[bspFace.EdgeCount];
-
-			for ( var edgeIndex = 0; edgeIndex < bspFace.EdgeCount; ++edgeIndex )
+			for ( var edgeIndex = 0; edgeIndex < faceVertices.Length; ++edgeIndex )
 			{
-				var bspSurfEdge = file.SurfEdges[(int)(bspFace.FirstEdge + edgeIndex)];
-				var vertex = file.Vertices[bspSurfEdge > 0 ? file.Edges[bspSurfEdge].Vertex0 : file.Edges[-bspSurfEdge].Vertex1];
+				var position = faceVertices[edgeIndex];
+				var vertex = position + origin;
 
 				var u = (vertex.x * bspTexInfo.S.x) + (vertex.y * bspTexInfo.S.y) + (vertex.z * bspTexInfo.S.z) + bspTexInfo.OffsetS;
 				var v = (vertex.x * bspTexInfo.T.x) + (vertex.y * bspTexInfo.T.y) + (vertex.z * bspTexInfo.T.z) + bspTexInfo.OffsetT;
 
 				var uv = new Vector2( u, v );
 				var uv2 = uv;
-				var position = vertex - origin;
 				var normal = (bspPlane.Normal * (bspFace.PlaneSide == 0 ? 1 : -1)).Normal;
 				var tangent = bspTexInfo.S;
 
@@ -588,22 +603,11 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 					LightStyles = new Color32( bspFace.Style0, bspFace.Style1, bspFace.Style2, bspFace.Style3 ),
 				} );
 
-				if ( !isLiquid )
-					collisionVertices.Add( position );
-
 				bounds = bounds.AddPoint( position );
-
-				faceVertices[edgeIndex] = position;
 			}
 
-			var faceIndices = Mesh.TriangulatePolygon( faceVertices );
-			for ( var i = 0; i < faceIndices.Length; ++i )
-			{
-				var index = faceIndices[faceIndices.Length - 1 - i];
-				indices.Add( indexOffset + index );
-				if ( !isLiquid )
-					collisionIndices.Add( collisionIndexOffset + index );
-			}
+			for ( int i = faceIndices.Length - 1; i >= 0; i-- )
+				indices.Add( indexOffset + faceIndices[i] );
 		}
 
 		var builder = Model.Builder.WithName( modelName );
@@ -647,7 +651,12 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		}
 		if ( collisionVertices.Count > 0 && collisionIndices.Count > 0 )
 		{
-			builder.AddCollisionMesh( collisionVertices.ToArray(), collisionIndices.ToArray() );
+			if ( collisionMaterials is not null )
+			{
+				builder.AddSurface( null ).AddSurface( GameResource.Load<Surface>( SkySurface.MountedPath ) );
+				builder.AddCollisionMesh( collisionVertices, collisionIndices, collisionMaterials );
+			}
+			else builder.AddCollisionMesh( collisionVertices, collisionIndices );
 			builder.AddTraceMesh( collisionVertices, collisionIndices );
 		}
 

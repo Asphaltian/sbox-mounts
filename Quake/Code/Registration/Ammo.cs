@@ -16,13 +16,11 @@ internal sealed record Ammo( string Entity, string Title, string Box, int Small,
 	internal string Model( bool large ) => $"maps/b_{Box}{(large ? 1 : 0)}.bsp";
 	internal string Prefab( bool large ) => $"items/{Box}{(large ? 1 : 0)}.prefab";
 
-	internal void Register( MountContext context, string game, bool large )
+	internal AmmoPrefab CreatePickup( string game, bool large )
 	{
 		var model = Model( large );
 		int amount = Small * (large ? 2 : 1);
-		var pickup = new AmmoPrefab( this, game, model, amount, $"{Title} ({amount})" );
-		pickup.Tags.Add( "entity" );
-		context.Add( ResourceType.PrefabFile, $"{game}/{Prefab( large )}", pickup );
+		return new AmmoPrefab( this, game, model, amount, $"{Title} ({amount})" );
 	}
 }
 

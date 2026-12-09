@@ -88,12 +88,9 @@ public sealed class LauncherProjectile : Component, Component.ICollisionListener
 			return;
 		}
 		if ( age >= Lifetime ) { GameObject.Destroy(); return; }
-		var trace = Scene.Trace.Ray( WorldPosition, WorldPosition + WorldRotation.Forward * (Speed * Time.Delta) )
-			.WithoutTags( "projectile", "trigger" ).UseHitboxes();
-		if ( Attacker.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( Attacker );
-		var hit = trace.Run();
-		WorldPosition = hit.EndPosition;
+		var hit = ProjectileTrace.Move( this, WorldRotation.Forward, Speed * Time.Delta, Attacker, ignoreProjectiles: true );
 		if ( !hit.Hit && !hit.StartedSolid ) return;
+		if ( hit.Surface?.HasTag( "sky" ) == true ) { GameObject.Destroy(); return; }
 		var target = hit.GameObject?.GetComponentInParent<IDamageable>();
 		var position = WorldPosition - WorldRotation.Forward * 0.5f;
 		if ( target is Component actor )

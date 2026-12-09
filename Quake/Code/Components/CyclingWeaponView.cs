@@ -3,6 +3,7 @@ namespace Quake;
 public sealed class CyclingWeaponView : BaseWeaponModel
 {
 	[Property] public int Frames { get; set; } = 8;
+	[Property] public int FrameStride { get; set; } = 1;
 	private int frame;
 	private TimeSince lastShot;
 
@@ -11,7 +12,7 @@ public sealed class CyclingWeaponView : BaseWeaponModel
 		base.OnAttack( hitPoint, origin );
 		frame = frame % Frames + 1;
 		lastShot = 0;
-		Renderer.Animation.Parameters.TrySet( "frame", (float)frame );
+		Renderer.Animation.Parameters.TrySet( "frame", (float)(1 + (frame - 1) * FrameStride) );
 	}
 
 	protected override void OnUpdate()

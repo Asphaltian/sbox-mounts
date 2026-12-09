@@ -7,9 +7,11 @@ public abstract class Powerup : Component
 	internal bool Effective => Expires > 0;
 	private string warning;
 
+	protected virtual float Duration => 30;
+
 	internal void Equip( string sound )
 	{
-		Expires = 30;
+		Expires = Duration;
 		warning = sound;
 	}
 
@@ -57,12 +59,13 @@ public sealed class Pentagram : Powerup
 	}
 }
 
-public enum Artifact { Biosuit, QuadDamage, Pentagram, Ring }
+public enum Artifact { Biosuit, QuadDamage, Pentagram, Ring, EmpathyShield, Wetsuit, PowerShield, AntiGravBelt }
 
 public sealed class PowerupPickup : BaseInventoryItem
 {
 	[Property] public Artifact Kind { get; set; }
 	[Property] public string HitSound { get; set; }
+	[Property] public string ShieldPath { get; set; }
 	[Property] public string EyesPath { get; set; }
 	[Property] public string PickupSound { get; set; }
 	[Property] public string WarningSound { get; set; }
@@ -75,6 +78,10 @@ public sealed class PowerupPickup : BaseInventoryItem
 		if ( !Networking.IsHost || inventory.GetComponentInParent<PlayerController>() is not { } player ) return false;
 		Powerup effect = Kind switch
 		{
+			Artifact.AntiGravBelt => player.GetOrAddComponent<Mods.Rogue.AntiGravBelt>(),
+			Artifact.PowerShield => player.GetOrAddComponent<Mods.Rogue.PowerShield>(),
+			Artifact.Wetsuit => player.GetOrAddComponent<Mods.Hipnotic.Wetsuit>(),
+			Artifact.EmpathyShield => player.GetOrAddComponent<Mods.Hipnotic.EmpathyShield>(),
 			Artifact.Ring => player.GetOrAddComponent<RingOfShadows>(),
 			Artifact.QuadDamage => player.GetOrAddComponent<QuadDamage>(),
 			Artifact.Pentagram => player.GetOrAddComponent<Pentagram>(),
@@ -86,6 +93,14 @@ public sealed class PowerupPickup : BaseInventoryItem
 			ring.EyesPath = EyesPath;
 			ring.IdleSound = HitSound;
 		}
+		if ( effect is Mods.Rogue.AntiGravBelt belt ) belt.UseSound = HitSound;
+		if ( effect is Mods.Rogue.PowerShield powerShield )
+		{
+			powerShield.ModelPath = ShieldPath;
+			powerShield.HitSound = HitSound;
+		}
+		if ( effect is Mods.Hipnotic.Wetsuit wetsuit ) wetsuit.BreathSound = HitSound;
+		if ( effect is Mods.Hipnotic.EmpathyShield shield ) shield.HitSound = HitSound;
 		if ( effect is Pentagram protection ) protection.HitSound = HitSound;
 		if ( effect is QuadDamage quad ) quad.AttackSound = HitSound;
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );

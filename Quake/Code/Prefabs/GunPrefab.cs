@@ -56,6 +56,15 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 				launcher.HoldType = WeaponHolds.Shoulder;
 				gun = launcher;
 			}
+			else if ( definition == Gun.Laser )
+			{
+				var laser = go.AddComponent<Mods.Hipnotic.LaserCannon>();
+				laser.Bolt = LoadModel( "lasrspik" );
+				laser.Ricochet = Host.AssetPath( game, "sound/hipweap/laserric.wav", "vsnd" );
+				laser.Impact = Host.AssetPath( game, "sound/enforcer/enfstop.wav", "vsnd" );
+				laser.HoldType = WeaponHolds.Rifle;
+				gun = laser;
+			}
 			else if ( definition == Gun.Lightning )
 			{
 				var lightning = go.AddComponent<Thunderbolt>();
@@ -102,7 +111,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		protected override object Load()
 		{
 			bool axe = definition == Gun.Axe;
-			bool cycling = view && (definition == Gun.Nail || definition == Gun.SuperNail || definition == Gun.Lightning);
+			bool cycling = view && (definition == Gun.Nail || definition == Gun.SuperNail || definition == Gun.Lightning || definition == Gun.Laser);
 			var path = !view && axe ? $"{Parent.Path}/axe.vmdl" : Host.AssetPath( game, view ? definition.ViewModel : definition.WorldModel, "vmdl" );
 			if ( path is null || Model.Load( path ) is not { IsError: false } model ) return null;
 			var builder = new PrefabBuilder().WithName( Path );
@@ -123,11 +132,15 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 					renderer.RenderOptions.Game = false;
 					renderer.RenderOptions.Overlay = true;
 					renderer.UseAnimGraph = true;
-					var sequence = axe ? "frame.frames" : cycling ? "shot.frames" : "shot.weapon";
+					var sequence = axe ? "frame.frames" : definition == Gun.Laser ? "fire.frames" : cycling ? "shot.frames" : "shot.weapon";
 					renderer.Animation.Graph = Graph.Load( $"{path}/{sequence}.ag" );
 				}
 				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();
-				if ( presentation is CyclingWeaponView cycle ) cycle.Frames = definition == Gun.Lightning ? 4 : 8;
+				if ( presentation is CyclingWeaponView cycle )
+				{
+					cycle.Frames = definition == Gun.Lightning ? 4 : definition == Gun.Laser ? 2 : 8;
+					if ( definition == Gun.Laser ) cycle.FrameStride = 3;
+				}
 				presentation.Renderer = renderer;
 				presentation.TracerEffect = null;
 			}

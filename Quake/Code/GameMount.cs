@@ -100,6 +100,7 @@ public partial class GameMount : BaseGameMount
 	{
 		Shutdown();
 		content.Index( _fileSystem, context );
+		context.Add( ResourceType.GameResource, SkySurface.Asset, new SkySurface() );
 
 		var pools = new HashSet<Ammo>( Ammo.Types );
 		var baseGame = content.Games.ContainsKey( "id1" ) ? "id1" : "rerelease/id1";
@@ -107,27 +108,31 @@ public partial class GameMount : BaseGameMount
 		var menuPrefabs = new HashSet<string>( System.StringComparer.OrdinalIgnoreCase );
 		foreach ( var (game, files) in content.Games.OrderBy( entry => SpawnMenuPriority( entry.Key ) ) )
 		{
+			void AddPrefab( MountContext registry, string path, ResourceLoader<GameMount> loader, string tag = "entity" )
+			{
+				if ( menuPrefabs.Add( path ) ) loader.Tags.Add( tag );
+				registry.Add( ResourceType.PrefabFile, $"{game}/{path}", loader );
+			}
+
 			_palettes[game] = GetFileBytes( game, "gfx/palette.lmp" );
 			foreach ( var ammo in Ammo.All )
 			{
 				bool small = files.ContainsKey( ammo.Model( false ) ), large = files.ContainsKey( ammo.Model( true ) );
 				if ( !small && !large ) continue;
 				if ( pools.Add( ammo ) ) context.Add( ResourceType.GameResource, ammo.Pool, new AmmoPool( ammo, game ) );
-				if ( small ) ammo.Register( context, game, false );
-				if ( large ) ammo.Register( context, game, true );
+				if ( small ) AddPrefab( context, ammo.Prefab( false ), ammo.CreatePickup( game, false ) );
+				if ( large ) AddPrefab( context, ammo.Prefab( true ), ammo.CreatePickup( game, true ) );
 			}
 			foreach ( var definition in Gun.Types )
 			{
 				if ( !definition.HasLocalAssets( files ) || !FileExists( game, definition.ViewModel ) || !FileExists( game, definition.WorldModel ) ) continue;
 				var gun = new GunPrefab( game, definition );
-				if ( menuPrefabs.Add( definition.Item ) ) gun.Tags.Add( "weapon" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{definition.Item}", gun );
+				AddPrefab( context, definition.Item, gun, "weapon" );
 			}
 			if ( files.ContainsKey( GruntPrefab.BackpackModel ) )
 			{
 				var pack = new AmmoPrefab( Ammo.Types[0], game, GruntPrefab.BackpackModel, 5, "Grunt backpack", backpack: true );
-				pack.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{GruntPrefab.Backpack}", pack );
+				AddPrefab( context, GruntPrefab.Backpack, pack );
 				if ( files.ContainsKey( "progs/ogre.mdl" ) )
 					context.Add( ResourceType.PrefabFile, $"{game}/{OgrePrefab.Backpack}", new AmmoPrefab( Ammo.Types[2], game, GruntPrefab.BackpackModel, 2, "Ogre backpack", backpack: true ) );
 				if ( files.ContainsKey( "progs/enforcer.mdl" ) )
@@ -136,51 +141,44 @@ public partial class GameMount : BaseGameMount
 			if ( files.ContainsKey( Mods.Hipnotic.SpikeMinePrefab.ModelFile ) )
 			{
 				var mine = new Mods.Hipnotic.SpikeMinePrefab( game );
-				if ( menuPrefabs.Add( Mods.Hipnotic.SpikeMinePrefab.Item ) ) mine.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{Mods.Hipnotic.SpikeMinePrefab.Item}", mine );
+				AddPrefab( context, Mods.Hipnotic.SpikeMinePrefab.Item, mine );
 			}
 			foreach ( var npc in MonsterPrefab.Types.Values )
 			{
 				if ( !files.ContainsKey( npc.Model ) ) continue;
 				var loader = npc.Create( game );
-				if ( menuPrefabs.Add( npc.Path ) ) loader.Tags.Add( "npc" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{npc.Path}", loader );
+				AddPrefab( context, npc.Path, loader, "npc" );
 			}
 			foreach ( var item in ArtifactItem.Types.Values )
 			{
 				if ( !files.ContainsKey( item.Model ) ) continue;
 				var prefab = new PowerupPrefab( game, item );
-				prefab.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{item.Item}", prefab );
+				AddPrefab( context, item.Item, prefab );
 			}
 			if ( files.ContainsKey( ArmorGrades.Model ) )
 			{
 				foreach ( var grade in System.Enum.GetValues<ArmorGrade>() )
 				{
 					var armor = new ArmorPrefab( game, grade );
-					armor.Tags.Add( "entity" );
-					context.Add( ResourceType.PrefabFile, $"{game}/{grade.Item()}", armor );
+					AddPrefab( context, grade.Item(), armor );
 				}
 			}
 			if ( files.ContainsKey( Mods.Mg3.ArmorShardPrefab.ModelFile ) )
 			{
 				var shard = new Mods.Mg3.ArmorShardPrefab( game );
-				if ( menuPrefabs.Add( Mods.Mg3.ArmorShardPrefab.Item ) ) shard.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{Mods.Mg3.ArmorShardPrefab.Item}", shard );
+				AddPrefab( context, Mods.Mg3.ArmorShardPrefab.Item, shard );
 			}
 			foreach ( var box in ExplosiveBoxPrefab.Types )
 			{
 				if ( !files.ContainsKey( box.Model ) ) continue;
 				var prefab = new ExplosiveBoxPrefab( game, box.Model, box.Title );
-				prefab.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{box.Prefab}", prefab );
+				AddPrefab( context, box.Prefab, prefab );
 			}
 			foreach ( var box in HealthBox.Types )
 			{
 				if ( !files.ContainsKey( box.Model ) ) continue;
 				var pickup = new HealthPrefab( box, game );
-				pickup.Tags.Add( "entity" );
-				context.Add( ResourceType.PrefabFile, $"{game}/{box.Prefab}", pickup );
+				AddPrefab( context, box.Prefab, pickup );
 			}
 			foreach ( var file in files.Keys ) Register( context, game, file );
 		}

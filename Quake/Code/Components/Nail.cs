@@ -32,11 +32,9 @@ public sealed class Nail : Component
 		if ( !Networking.IsHost ) return;
 		if ( age >= lifetime ) { GameObject.Destroy(); return; }
 		var start = WorldPosition;
-		var trace = Scene.Trace.Ray( start, start + WorldRotation.Forward * (speed * Time.Delta) ).WithoutTags( "trigger" ).UseHitboxes();
-		if ( source.IsValid() ) trace = trace.IgnoreGameObjectHierarchy( source );
-		var hit = trace.Run();
-		WorldPosition = hit.EndPosition;
+		var hit = ProjectileTrace.Move( this, WorldRotation.Forward, speed * Time.Delta, source );
 		if ( !hit.Hit && !hit.StartedSolid ) return;
+		if ( hit.Surface?.HasTag( "sky" ) == true ) { GameObject.Destroy(); return; }
 		if ( impactSound is not null ) MapAudio.Play( impactSound, hit.EndPosition );
 		hit.GameObject?.GetComponentInParent<IDamageable>()?.OnDamage( new DamageInfo
 		{
