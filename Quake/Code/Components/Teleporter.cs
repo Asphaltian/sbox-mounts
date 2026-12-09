@@ -12,6 +12,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 	[Property] public string[] Sounds { get; set; }
 	[Property] public Color32[] Colors { get; set; }
 	private TimeUntil activeUntil;
+	private readonly HashSet<PlayerController> pendingPlayers = [];
 
 	public void Activate()
 	{
@@ -30,11 +31,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		if ( player.IsValid() )
 		{
 			if ( player.GetComponents<IDamageable>().Any( v => v.MaxHealth > 0 && v.Health <= 0 ) ) return;
-			RunDoo( OnTeleport, c => c.SetArgument( "user", player.GameObject ) );
-			if ( !Destination.IsValid() || !player.IsValid() ) return;
-			var arrival = Destination.WorldTransform;
-			PlayEffects( player.WorldPosition, arrival );
-			PlacePlayer( player, arrival.Position, arrival.Rotation, ExitSpeed );
+			if ( pendingPlayers.Add( player ) ) _ = TeleportPlayer( player );
 			return;
 		}
 
@@ -50,6 +47,19 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		npc.WorldRotation = npcArrival.Rotation;
 		npc.GetComponent<NavMeshAgent>()?.SetAgentPosition( npc.WorldPosition );
 		npc.Transform.ClearInterpolation();
+	}
+
+	private async Task TeleportPlayer( PlayerController player )
+	{
+		// Finish the contact step before moving. The walking controller still resolves motion from the entrance this tick.
+		await Task.FixedUpdate();
+		pendingPlayers.Remove( player );
+		if ( !player.IsValid() || !Destination.IsValid() ) return;
+		RunDoo( OnTeleport, c => c.SetArgument( "user", player.GameObject ) );
+		if ( !player.IsValid() || !Destination.IsValid() ) return;
+		var arrival = Destination.WorldTransform;
+		PlayEffects( player.WorldPosition, arrival );
+		PlacePlayer( player, arrival.Position, arrival.Rotation, ExitSpeed );
 	}
 
 	private void PlayEffects( Vector3 feet, Transform arrival )
@@ -102,7 +112,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		{
 			player.EyeAngles = direction.Angles();
 			player.PreventGrounding( Time.Delta );
-			if ( player.GetComponent<Rigidbody>() is { } body ) body.Velocity = velocity.GetValueOrDefault();
+			if ( player.Body.IsValid() ) player.Body.Velocity = velocity.GetValueOrDefault();
 		}
 		player.Transform.ClearInterpolation();
 	}
