@@ -46,7 +46,7 @@ public sealed partial class MapTrigger
 			return true;
 		}
 		if ( MonstersOnly || (TouchDirection != Vector3.Zero && Vector3.Dot( player.EyeAngles.Forward, TouchDirection ) < MinimumFacingDot) ) return false;
-		if ( CopperTouch && player.GetComponents<IDamageable>().Any( actor => actor.MaxHealth > 0 && actor.Health <= 0 ) ) return false;
+		if ( CopperTouch && DamageRules.IsDead( player ) ) return false;
 		if ( AllClients )
 		{
 			bool sameTick = touchTime == Time.NowDouble;

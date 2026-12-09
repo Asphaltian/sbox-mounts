@@ -116,8 +116,8 @@ public sealed class Chthon : Component
 	private void FaceEnemy()
 	{
 		nextFace = 0.1f;
-		if ( !enemy.IsValid() || enemy.GetComponents<IDamageable>().Any( d => d.MaxHealth > 0 && d.Health <= 0 ) )
-			enemy = Scene.GetAll<PlayerController>().FirstOrDefault( p => p.Active && !p.GetComponents<IDamageable>().Any( d => d.MaxHealth > 0 && d.Health <= 0 ) );
+		if ( !enemy.IsValid() || DamageRules.IsDead( enemy ) )
+			enemy = Scene.GetAll<PlayerController>().FirstOrDefault( p => p.Active && !DamageRules.IsDead( p ) );
 		if ( !enemy.IsValid() ) return;
 		var offset = (enemy.WorldPosition - WorldPosition).WithZ( 0 );
 		if ( offset.IsNearlyZero() ) return;

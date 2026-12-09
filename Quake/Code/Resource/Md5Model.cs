@@ -5,29 +5,26 @@ using System.Runtime.InteropServices;
 
 namespace Quake;
 
-class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
+internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 {
 	private Transform[][] viewFrames;
 
-	public string PakDir { get; set; } = pakDir;
-	public string FileName { get; set; } = fileName;
-
 	protected override object Load()
 	{
-		using var reader = new StreamReader( Host.GetFileStream( PakDir, FileName ) );
+		using var reader = new StreamReader( Host.GetFileStream( pakDir, fileName ) );
 		var builder = Model.Builder;
 		var text = reader.ReadToEnd();
 		var mesh = ParseMd5Mesh( text, builder );
 
-		var animFile = System.IO.Path.ChangeExtension( FileName, ".md5anim" );
-		if ( Host.FileExists( PakDir, animFile ) )
+		var animFile = System.IO.Path.ChangeExtension( fileName, ".md5anim" );
+		if ( Host.FileExists( pakDir, animFile ) )
 		{
-			using var animReader = new StreamReader( Host.GetFileStream( PakDir, animFile ) );
+			using var animReader = new StreamReader( Host.GetFileStream( pakDir, animFile ) );
 			var animText = animReader.ReadToEnd();
 			var frames = ParseMd5Anim( animText, out int frameRate );
 			var animation = builder.AddAnimation( "default", frameRate );
 			foreach ( var frame in frames ) animation.AddFrame( frame );
-			if ( System.IO.Path.GetFileName( FileName ).StartsWith( "v_", StringComparison.OrdinalIgnoreCase ) )
+			if ( System.IO.Path.GetFileName( fileName ).StartsWith( "v_", StringComparison.OrdinalIgnoreCase ) )
 				viewFrames = frames;
 		}
 
@@ -285,49 +282,37 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		}
 		for ( int i = 0; i < normals.Length; i++ ) normals[i] = normals[i].Normal;
 
-		var verts = new List<SkinnedVertex>( vertices.Count );
+		var verts = new SkinnedVertex[vertices.Count];
+		Span<byte> bones = stackalloc byte[4];
+		Span<int> fractions = stackalloc int[4];
 		for ( int i = 0; i < vertices.Count; i++ )
 		{
-			var v = vertices[i];
-
-			var boneIndices = new int[4];
-			var weightValues = new float[4];
-
-			for ( int j = 0; j < Math.Min( 4, v.WeightCount ); j++ )
+			var vertex = vertices[i];
+			bones.Clear();
+			fractions.Clear();
+			int sum = 0, strongest = 0;
+			for ( int j = 0; j < Math.Min( 4, vertex.WeightCount ); j++ )
 			{
-				var w = weights[v.StartWeight + j];
-				boneIndices[j] = w.Joint;
-				weightValues[j] = w.Bias;
+				var weight = weights[vertex.StartWeight + j];
+				bones[j] = (byte)weight.Joint;
+				fractions[j] = (int)(weight.Bias * 255f + 0.5f);
+				sum += fractions[j];
+				if ( fractions[j] > fractions[strongest] ) strongest = j;
 			}
+			fractions[strongest] += 255 - sum;
 
-			var w0 = (int)(weightValues[0] * 255.0f + 0.5f);
-			var w1 = (int)(weightValues[1] * 255.0f + 0.5f);
-			var w2 = (int)(weightValues[2] * 255.0f + 0.5f);
-			var w3 = (int)(weightValues[3] * 255.0f + 0.5f);
-
-			var sum = w0 + w1 + w2 + w3;
-			if ( sum != 255 )
-			{
-				var diff = 255 - sum;
-				var max = Math.Max( Math.Max( w0, w1 ), Math.Max( w2, w3 ) );
-				if ( w0 == max ) w0 += diff;
-				else if ( w1 == max ) w1 += diff;
-				else if ( w2 == max ) w2 += diff;
-				else w3 += diff;
-			}
-
-			var blendIndices = new Color32( (byte)boneIndices[0], (byte)boneIndices[1], (byte)boneIndices[2], (byte)boneIndices[3] );
-			var blendWeights = new Color32( (byte)w0, (byte)w1, (byte)w2, (byte)w3 );
-
-			verts.Add( new SkinnedVertex( positions[i], normals[i], Vector3.Zero, vertices[i].UV, blendIndices, blendWeights ) );
+			var blendIndices = new Color32( bones[0], bones[1], bones[2], bones[3] );
+			var blendWeights = new Color32( (byte)fractions[0], (byte)fractions[1], (byte)fractions[2], (byte)fractions[3] );
+			verts[i] = new SkinnedVertex( positions[i], normals[i], Vector3.Zero, vertex.UV, blendIndices, blendWeights );
 		}
 
-		var indices = new List<int>();
-		foreach ( var tri in triangles )
+		var indices = new int[triangles.Count * 3];
+		for ( int i = 0; i < triangles.Count; i++ )
 		{
-			indices.Add( tri.Index2 );
-			indices.Add( tri.Index1 );
-			indices.Add( tri.Index0 );
+			var tri = triangles[i];
+			indices[i * 3] = tri.Index2;
+			indices[i * 3 + 1] = tri.Index1;
+			indices[i * 3 + 2] = tri.Index0;
 		}
 
 		var boneBounds = new BBox[joints.Count];
@@ -344,27 +329,18 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		material.Attributes.Set( "NeedsLightProbe", true );
 		material.Attributes.Set( "UsesBakedLightingFromProbe", true );
 
+		string texturePath = null;
 		if ( !string.IsNullOrWhiteSpace( shaderName ) )
 		{
-			var directoryPath = System.IO.Path.GetDirectoryName( FileName )?.Replace( '\\', '/' );
-			var texturePath = Host.AssetPath( PakDir, $"{directoryPath}/{shaderName}.lmp", "vtex" );
-			texturePath ??= Host.AssetPath( PakDir, $"{directoryPath}/{shaderName}_00_00.lmp", "vtex" );
-
-			var texture = texturePath != null
-				? Texture.Load( texturePath )
-				: Texture.White;
-
-			material?.Set( "g_tColor", texture );
-
+			var directory = System.IO.Path.GetDirectoryName( fileName )?.Replace( '\\', '/' );
+			texturePath = Host.AssetPath( pakDir, $"{directory}/{shaderName}.lmp", "vtex" )
+				?? Host.AssetPath( pakDir, $"{directory}/{shaderName}_00_00.lmp", "vtex" );
 		}
-		else
-		{
-			material?.Set( "g_tColor", Texture.White );
-		}
+		material.Set( "g_tColor", texturePath is null ? Texture.White : Texture.Load( texturePath ) );
 
 		var mesh = new Mesh( material );
-		mesh.CreateVertexBuffer( verts.Count, verts );
-		mesh.CreateIndexBuffer( indices.Count, indices.ToArray() );
+		mesh.CreateVertexBuffer<SkinnedVertex>( verts.Length, verts );
+		mesh.CreateIndexBuffer( indices.Length, indices );
 		mesh.Bounds = BBox.FromPoints( positions );
 		return mesh;
 	}
@@ -401,14 +377,4 @@ file struct SkinnedVertex( Vector3 position, Vector3 normal, Vector3 tangent, Ve
 
 	[VertexLayout.BlendWeight]
 	public Color32 blendWeights = blendWeights;
-
-	public static readonly VertexAttribute[] Layout =
-	[
-		new ( VertexAttributeType.Position, VertexAttributeFormat.Float32, 3 ),
-			new ( VertexAttributeType.Normal, VertexAttributeFormat.Float32, 3 ),
-			new ( VertexAttributeType.Tangent, VertexAttributeFormat.Float32, 3 ),
-			new ( VertexAttributeType.TexCoord, VertexAttributeFormat.Float32, 2 ),
-			new ( VertexAttributeType.BlendIndices, VertexAttributeFormat.UInt8, 4 ),
-			new ( VertexAttributeType.BlendWeights, VertexAttributeFormat.UInt8, 4 )
-	];
 }

@@ -43,7 +43,7 @@ public sealed class MapKey : Component, Component.ITriggerListener
 	{
 		if ( !Networking.IsHost || GameObject.IsDestroyed || !other.IsValid() ) return;
 		if ( other.GetComponentInParent<PlayerController>() is not { } player ) return;
-		if ( player.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) ) return;
+		if ( DamageRules.IsDead( player ) ) return;
 		if ( Horde.IsValid() )
 		{
 			Horde.CollectKey( Color );

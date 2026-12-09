@@ -4,6 +4,9 @@ internal sealed partial class DamageRules( Scene scene ) : GameObjectSystem<Dama
 {
 	internal LevelTransition Intermission { get; set; }
 
+	internal static bool IsDead( PlayerController player ) =>
+		player.GetComponents<Component.IDamageable>().Any( target => target.MaxHealth > 0 && target.Health <= 0 );
+
 	internal static float FromAttacker( float damage, GameObject attacker ) =>
 		attacker.IsValid() && attacker.GetComponent<QuadDamage>()?.Effective == true ? damage * 4 : damage;
 

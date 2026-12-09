@@ -5,24 +5,6 @@ using System.Text;
 
 namespace Quake.BSP;
 
-[Flags]
-internal enum SurfaceFlags
-{
-	PlaneBack = 2,
-	DrawSky = 4,
-	DrawSprite = 8,
-	DrawTurb = 0x10,
-	DrawTiled = 0x20,
-	DrawBackground = 0x40,
-	Underwater = 0x80,
-	NoTexture = 0x100,
-	DrawFence = 0x200,
-	DrawLava = 0x400,
-	DrawSlime = 0x800,
-	DrawTele = 0x1000,
-	DrawWater = 0x2000
-}
-
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
 internal readonly struct Plane
 {
@@ -142,97 +124,39 @@ internal readonly struct Header
 	public readonly Lump Planes;
 	public readonly Lump Textures;
 	public readonly Lump Vertices;
-	public readonly Lump Visibility;
 	public readonly Lump Nodes;
 	public readonly Lump TexInfo;
 	public readonly Lump Faces;
 	public readonly Lump Lighting;
-	public readonly Lump ClipNodes;
 	public readonly Lump Leafs;
-	public readonly Lump MarkSurfaces;
 	public readonly Lump Edges;
 	public readonly Lump SurfEdges;
 	public readonly Lump Models;
 
-	public Header(
-		int version,
-		Lump entities,
-		Lump planes,
-		Lump textures,
-		Lump vertices,
-		Lump visibility,
-		Lump nodes,
-		Lump texInfo,
-		Lump faces,
-		Lump lighting,
-		Lump clipNodes,
-		Lump leafs,
-		Lump markSurfaces,
-		Lump edges,
-		Lump surfEdges,
-		Lump models )
+	public Header( BinaryReader reader )
 	{
-		Version = version;
-		Entities = entities;
-		Planes = planes;
-		Textures = textures;
-		Vertices = vertices;
-		Visibility = visibility;
-		Nodes = nodes;
-		TexInfo = texInfo;
-		Faces = faces;
-		Lighting = lighting;
-		ClipNodes = clipNodes;
-		Leafs = leafs;
-		MarkSurfaces = markSurfaces;
-		Edges = edges;
-		SurfEdges = surfEdges;
-		Models = models;
-	}
-
-	public static Header ReadFromStream( BinaryReader reader )
-	{
-		int version = reader.ReadInt32();
-
-		var entities = Lump.ReadFromStream( reader );
-		var planes = Lump.ReadFromStream( reader );
-		var textures = Lump.ReadFromStream( reader );
-		var vertices = Lump.ReadFromStream( reader );
-		var visibility = Lump.ReadFromStream( reader );
-		var nodes = Lump.ReadFromStream( reader );
-		var texInfo = Lump.ReadFromStream( reader );
-		var faces = Lump.ReadFromStream( reader );
-		var lighting = Lump.ReadFromStream( reader );
-		var clipNodes = Lump.ReadFromStream( reader );
-		var leafs = Lump.ReadFromStream( reader );
-		var markSurfaces = Lump.ReadFromStream( reader );
-		var edges = Lump.ReadFromStream( reader );
-		var surfEdges = Lump.ReadFromStream( reader );
-		var models = Lump.ReadFromStream( reader );
-
-		return new Header(
-			version,
-			entities,
-			planes,
-			textures,
-			vertices,
-			visibility,
-			nodes,
-			texInfo,
-			faces,
-			lighting,
-			clipNodes,
-			leafs,
-			markSurfaces,
-			edges,
-			surfEdges,
-			models );
+		Version = reader.ReadInt32();
+		Entities = Lump.ReadFromStream( reader );
+		Planes = Lump.ReadFromStream( reader );
+		Textures = Lump.ReadFromStream( reader );
+		Vertices = Lump.ReadFromStream( reader );
+		Lump.ReadFromStream( reader ); // Visibility
+		Nodes = Lump.ReadFromStream( reader );
+		TexInfo = Lump.ReadFromStream( reader );
+		Faces = Lump.ReadFromStream( reader );
+		Lighting = Lump.ReadFromStream( reader );
+		Lump.ReadFromStream( reader ); // ClipNodes
+		Leafs = Lump.ReadFromStream( reader );
+		Lump.ReadFromStream( reader ); // MarkSurfaces
+		Edges = Lump.ReadFromStream( reader );
+		SurfEdges = Lump.ReadFromStream( reader );
+		Models = Lump.ReadFromStream( reader );
 	}
 }
 
 internal partial class File
 {
-	public Header Header { get; private set; }
+	private Header Header { get; }
 	public Plane[] Planes { get; private set; }
 	public MipTexture[] Textures { get; private set; }
 	public Vector3[] Vertices { get; private set; }
@@ -249,7 +173,7 @@ internal partial class File
 		stream.Seek( 0, SeekOrigin.Begin );
 		using var reader = new BinaryReader( stream );
 
-		Header = Header.ReadFromStream( reader );
+		Header = new Header( reader );
 
 		bool bsp2;
 		switch ( Header.Version )
@@ -268,27 +192,23 @@ internal partial class File
 		Planes = ReadLump<Plane>( stream, Header.Planes );
 		Vertices = ReadLump<Vector3>( stream, Header.Vertices );
 		TexInfos = ReadLump<TexInfo>( stream, Header.TexInfo );
-		Faces = ReadFaces( stream, bsp2 );
-		Edges = ReadEdges( stream, bsp2 );
+		Faces = bsp2 ? ReadLump<Face>( stream, Header.Faces ) : ReadClassicFaces( stream );
+		Edges = bsp2 ? ReadLump<Edge>( stream, Header.Edges ) : ReadClassicEdges( stream );
 		SurfEdges = ReadLump<int>( stream, Header.SurfEdges );
 		Models = ReadLump<Model>( stream, Header.Models );
-		if ( readLiquids && Models.Length > 0 ) ReadLiquids( reader );
+		if ( readLiquids && Models.Length > 0 ) ReadLiquids( stream );
 
 		LoadTextures( reader );
-		LoadLightmaps( stream );
-
-		var entityData = new byte[Header.Entities.Length];
-		stream.Seek( Header.Entities.Offset, SeekOrigin.Begin );
-		stream.ReadExactly( entityData );
-		ParseEntities( Encoding.UTF8.GetString( entityData ) );
+		LightmapData = ReadBytes( stream, Header.Lighting );
+		ParseEntities( Encoding.UTF8.GetString( ReadBytes( stream, Header.Entities ) ) );
 	}
 
-	private void LoadLightmaps( Stream stream )
+	private static byte[] ReadBytes( Stream stream, Lump lump )
 	{
-		var lumpInfo = Header.Lighting;
-		LightmapData = new byte[lumpInfo.Length];
-		stream.Seek( lumpInfo.Offset, SeekOrigin.Begin );
-		stream.ReadExactly( LightmapData, 0, lumpInfo.Length );
+		var bytes = new byte[lump.Length];
+		stream.Position = lump.Offset;
+		stream.ReadExactly( bytes );
+		return bytes;
 	}
 
 	private void LoadTextures( BinaryReader reader )
@@ -337,60 +257,37 @@ internal partial class File
 	private const int Bsp2Magic = 0x32505342;   // "BSP2"
 	private const int Bsp2psbMagic = 0x42535032; // "2PSB"
 
-	private Edge[] ReadEdges( Stream stream, bool bsp2 )
+	private Edge[] ReadClassicEdges( Stream stream )
 	{
 		var lump = Header.Edges;
-		var stride = bsp2 ? 8 : 4;
-		var count = lump.Count( stride );
+		var count = lump.Count( 4 );
 		var edges = new Edge[count];
 
-		var buffer = new byte[lump.Length];
-		stream.Seek( lump.Offset, SeekOrigin.Begin );
-		stream.ReadExactly( buffer );
-		using var bs = ByteStream.CreateReader( buffer );
+		using var bs = ByteStream.CreateReader( ReadBytes( stream, lump ) );
 
 		for ( var i = 0; i < count; ++i )
 		{
-			edges[i] = bsp2
-				? new Edge( bs.Read<uint>(), bs.Read<uint>() )
-				: new Edge( bs.Read<ushort>(), bs.Read<ushort>() );
+			edges[i] = new Edge( bs.Read<ushort>(), bs.Read<ushort>() );
 		}
 
 		return edges;
 	}
 
-	private Face[] ReadFaces( Stream stream, bool bsp2 )
+	private Face[] ReadClassicFaces( Stream stream )
 	{
 		var lump = Header.Faces;
-		var stride = bsp2 ? 28 : 20;
-		var count = lump.Count( stride );
+		var count = lump.Count( 20 );
 		var faces = new Face[count];
 
-		var buffer = new byte[lump.Length];
-		stream.Seek( lump.Offset, SeekOrigin.Begin );
-		stream.ReadExactly( buffer );
-		using var bs = ByteStream.CreateReader( buffer );
+		using var bs = ByteStream.CreateReader( ReadBytes( stream, lump ) );
 
 		for ( var i = 0; i < count; ++i )
 		{
-			uint plane, side, firstEdge, edgeCount, texInfo;
-
-			if ( bsp2 )
-			{
-				plane = bs.Read<uint>();
-				side = bs.Read<uint>();
-				firstEdge = bs.Read<uint>();
-				edgeCount = bs.Read<uint>();
-				texInfo = bs.Read<uint>();
-			}
-			else
-			{
-				plane = bs.Read<ushort>();
-				side = bs.Read<ushort>();
-				firstEdge = bs.Read<uint>();
-				edgeCount = bs.Read<ushort>();
-				texInfo = bs.Read<ushort>();
-			}
+			var plane = bs.Read<ushort>();
+			var side = bs.Read<ushort>();
+			var firstEdge = bs.Read<uint>();
+			var edgeCount = bs.Read<ushort>();
+			var texInfo = bs.Read<ushort>();
 
 			var style0 = bs.Read<byte>();
 			var style1 = bs.Read<byte>();
@@ -409,10 +306,7 @@ internal partial class File
 		var count = lumpInfo.Count( Unsafe.SizeOf<T>() );
 		var items = new T[count];
 
-		var buffer = new byte[lumpInfo.Length];
-		stream.Seek( lumpInfo.Offset, SeekOrigin.Begin );
-		stream.ReadExactly( buffer );
-		using var bs = ByteStream.CreateReader( buffer );
+		using var bs = ByteStream.CreateReader( ReadBytes( stream, lumpInfo ) );
 
 		for ( var i = 0; i < count; ++i )
 		{

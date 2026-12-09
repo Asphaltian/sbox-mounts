@@ -11,6 +11,8 @@ public sealed partial class Horde : Component
 	[Property] public Doo OnWave { get; set; }
 	[Sync( SyncFlags.FromHost )] public int Wave { get; private set; }
 	private readonly List<Monster> spawned = [];
+	private readonly List<PlayerController> players = [];
+	private readonly List<HordeStart> candidates = [];
 	private int fodder, elites, bosses;
 	[Property] public CenterMessage Display { get; set; }
 	[Property] public string Fight { get; set; }
@@ -33,16 +35,17 @@ public sealed partial class Horde : Component
 	{
 		if ( !Networking.IsHost || next > 0 ) return;
 		next = 1;
-		var players = Scene.GetAllComponents<PlayerController>().Where( p =>
-			!p.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) ).ToArray();
-		if ( players.Length == 0 ) return;
+		players.Clear();
+		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
+			if ( !DamageRules.IsDead( player ) ) players.Add( player );
+		if ( players.Count == 0 ) return;
 		var skill = Level.IsValid() ? Level.Skill : Skill.Normal;
 		if ( stage == Stage.Prepare )
 		{
 			Wave++;
 			RestockItems();
 			int difficulty = Wave + (skill == Skill.Nightmare ? 6 : skill == Skill.Hard ? 3 : 0);
-			float scalar = players.Length switch { 1 => 1, 2 => 1.25f, 3 => 1.5f, _ => 2 };
+			float scalar = players.Count switch { 1 => 1, 2 => 1.25f, 3 => 1.5f, _ => 2 };
 			army = difficulty % 3 == 1;
 			bosses = difficulty % 3 == 0 ? (difficulty + 1) / 4 : skill > Skill.Normal && !army && difficulty > 9 ? (difficulty + 1) / 8 : 0;
 			elites = (int)(((difficulty + 1) / 3 - bosses / 2) * scalar);
@@ -77,11 +80,9 @@ public sealed partial class Horde : Component
 		}
 
 		var (kind, squad) = ChooseSquad( skill );
-		var starts = Scene.GetAllComponents<HordeStart>().Where( x => x.Available( players ) ).ToArray();
-		var options = starts.Where( x => x.Group == kind ).ToArray();
-		if ( options.Length == 0 ) options = starts.Where( x => x.Group == Kind.Ground ).ToArray();
-		if ( options.Length == 0 ) return;
-		var spot = Game.Random.FromArray( options );
+		var spot = ChooseStart( kind );
+		if ( spot is null && kind != Kind.Ground ) spot = ChooseStart( Kind.Ground );
+		if ( spot is null ) return;
 		spot.Use();
 		ShowSpawn( spot.WorldPosition );
 		foreach ( var member in squad )
@@ -99,13 +100,21 @@ public sealed partial class Horde : Component
 			if ( Networking.IsActive ) go.NetworkSpawn();
 			if ( npc.GetComponent<BoxCollider>() is { } hull )
 				Telefrag.Place( go, go.WorldPosition, BBox.FromPositionAndSize( hull.Center, hull.Scale ), false, duration: 0.01f );
-			if ( npc.IsValid() && npc.Health > 0 ) npc.Wake( Game.Random.FromArray( players ).GameObject );
+			if ( npc.IsValid() && npc.Health > 0 ) npc.Wake( Game.Random.FromList( players ).GameObject );
 		}
 		if ( fodder > 0 ) fodder--;
 		else if ( elites > 0 ) elites--;
 		else bosses--;
 		if ( fodder + elites + bosses <= 0 ) { stage = Stage.Check; next = 30; }
 		else next = Game.Random.Float( 2, 3 );
+	}
+
+	private HordeStart ChooseStart( Kind group )
+	{
+		candidates.Clear();
+		foreach ( var start in Scene.GetAllComponents<HordeStart>() )
+			if ( start.Group == group && start.Available( players ) ) candidates.Add( start );
+		return Game.Random.FromList( candidates );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

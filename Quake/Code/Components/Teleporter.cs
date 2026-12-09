@@ -30,7 +30,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		var player = other.GetComponentInParent<PlayerController>();
 		if ( player.IsValid() )
 		{
-			if ( player.GetComponents<IDamageable>().Any( v => v.MaxHealth > 0 && v.Health <= 0 ) ) return;
+			if ( DamageRules.IsDead( player ) ) return;
 			arrivals ??= new();
 			if ( !arrivals.Contains( player ) ) arrivals.Enqueue( player );
 			return;

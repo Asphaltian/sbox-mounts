@@ -37,7 +37,7 @@ public sealed class MultiTouch : Component, Component.ITriggerListener
 	private bool Touch( Collider other )
 	{
 		if ( !other.IsValid() || other.GetComponentInParent<PlayerController>() is not { } player
-			|| (GroundedOnly && !player.IsOnGround) || player.GetComponents<IDamageable>().Any( d => d.MaxHealth > 0 && d.Health <= 0 ) ) return false;
+			|| (GroundedOnly && !player.IsOnGround) || DamageRules.IsDead( player ) ) return false;
 		user = player.GameObject;
 		release = 0.2f;
 		if ( active ) return true;

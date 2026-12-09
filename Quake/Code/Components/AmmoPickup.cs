@@ -25,7 +25,7 @@ public class AmmoPickup : BaseAmmoPickup
 			if ( ShareWithPlayers )
 				foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 					if ( player.GetComponentInChildren<BaseInventoryComponent>() is { } ally && ally != inventory
-						&& !player.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) )
+						&& !DamageRules.IsDead( player ) )
 						Mods.Mg3.AmmoUpgrades.Give( ally, AmmoType, Amount );
 			GetComponent<SupplyOrigin>()?.Collected( inventory );
 			if ( PickupMessage is not null ) PickupFeedback.Show( recipient, PickupMessage );

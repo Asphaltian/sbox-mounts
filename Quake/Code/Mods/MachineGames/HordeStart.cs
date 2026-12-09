@@ -12,7 +12,7 @@ public sealed class HordeStart : Component
 
 	public void Toggle() => Closed = !Closed;
 
-	internal bool Available( PlayerController[] players )
+	internal bool Available( List<PlayerController> players )
 	{
 		if ( Closed || ready > 0 ) return false;
 		if ( AllowOccupied ) return true;

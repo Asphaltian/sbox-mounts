@@ -110,7 +110,7 @@ public sealed class LockableButton : Component, Component.IDamageable, Component
 	{
 		if ( locked || motion is Motion.Pressing or Motion.Held || !other.IsValid() ) return false;
 		if ( other.GetComponentInParent<PlayerController>() is not { } player ) return false;
-		if ( player.GetComponents<IDamageable>().Any( actor => actor.MaxHealth > 0 && actor.Health <= 0 ) ) return false;
+		if ( DamageRules.IsDead( player ) ) return false;
 		Press( player.GameObject );
 		return true;
 	}

@@ -41,14 +41,14 @@ public partial class GameMount : BaseGameMount
 	{
 		var dir = content.Resolve( game, file, out var entry );
 		if ( dir is null ) return Stream.Null;
-		return entry.Archive is null ? _fileSystem.OpenRead( entry.LoosePath ) : new MemoryStream( entry.Archive.GetFileBytes( file ), false );
+		return entry.Archive is null ? _fileSystem.OpenRead( entry.LoosePath ) : new MemoryStream( entry.ReadArchiveBytes(), false );
 	}
 
 	public byte[] GetFileBytes( string game, string file, int maxLength = -1 )
 	{
 		var dir = content.Resolve( game, file, out var entry );
 		if ( dir is null ) return null;
-		if ( entry.Archive is { } pak ) return pak.GetFileBytes( file, maxLength );
+		if ( entry.Archive is not null ) return entry.ReadArchiveBytes( maxLength );
 		using var stream = _fileSystem.OpenRead( entry.LoosePath );
 		var data = new byte[maxLength < 0 ? stream.Length : System.Math.Min( maxLength, stream.Length )];
 		stream.ReadExactly( data );

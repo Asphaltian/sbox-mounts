@@ -5,9 +5,22 @@ namespace Quake;
 
 internal sealed class GameFiles : IDisposable
 {
-	internal readonly record struct Entry( Pack Archive, string LoosePath );
+	internal readonly record struct Entry( Stream Archive, string LoosePath, int Offset = 0, int Length = 0 )
+	{
+		internal byte[] ReadArchiveBytes( int maxLength = -1 )
+		{
+			var bytes = new byte[maxLength < 0 ? Length : Math.Min( Length, maxLength )];
+			lock ( Archive )
+			{
+				Archive.Position = Offset;
+				Archive.ReadExactly( bytes );
+			}
+			return bytes;
+		}
+	}
+
 	private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
-	private readonly List<Pack> archives = [];
+	private readonly List<Stream> archives = [];
 	internal Dictionary<string, Dictionary<string, Entry>> Games { get; } = new( Comparer );
 
 	internal void Index( BaseFileSystem fs, MountContext context )
@@ -38,16 +51,23 @@ internal sealed class GameFiles : IDisposable
 
 	private void IndexArchive( BaseFileSystem fs, MountContext context, string path, string game )
 	{
+		Stream stream = null;
 		try
 		{
-			var pack = new Pack( fs, path );
-			archives.Add( pack );
+			stream = fs.OpenRead( path );
+			var entries = Pack.ReadDirectory( stream, path );
 			var files = Directory( game );
-			foreach ( var name in pack.Files ) files.TryAdd( name, new( pack, null ) );
+			foreach ( var (name, entry) in entries ) files.TryAdd( name, entry );
+			archives.Add( stream );
+			stream = null;
 		}
 		catch ( Exception ex ) when ( ex is IOException or InvalidDataException )
 		{
 			context.AddError( $"Failed to index {path}: {ex.Message}" );
+		}
+		finally
+		{
+			stream?.Dispose();
 		}
 	}
 
