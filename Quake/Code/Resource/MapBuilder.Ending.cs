@@ -43,21 +43,39 @@ partial class MapBuilder
 
 	private Dictionary<string, string> campaignText;
 
+	private string MapMessage( BSP.File.ObjectEntry entity )
+	{
+		var message = entity.GetString( "message" );
+		return message is { Length: > 1 } && message[0] == '$' ? CampaignText( message[1..] ) ?? message : message;
+	}
+
 	private string CampaignText( string key )
 	{
 		if ( campaignText is null )
 		{
-			campaignText = [];
-			using var reader = new StreamReader( Host.GetFileStream( "rerelease/id1", "localization/loc_english.txt" ) );
-			while ( reader.ReadLine() is { } line )
-			{
-				if ( !line.StartsWith( "mg3_", StringComparison.Ordinal ) && !line.StartsWith( "map_", StringComparison.Ordinal )
-					&& !line.StartsWith( "qc_horde_", StringComparison.Ordinal ) && !line.StartsWith( "qc_finale_", StringComparison.Ordinal ) ) continue;
-				int split = line.IndexOf( '=' );
-				if ( split > 0 ) campaignText[line[..split].TrimEnd()] = line[(split + 1)..].Trim().Trim( '"' ).Replace( "\\n", "\n" );
-			}
+			campaignText = new( StringComparer.OrdinalIgnoreCase );
+			const string english = "localization/loc_english.txt";
+			var game = Host.FileExists( PakDir, english ) ? PakDir : "rerelease/id1";
+			ReadTable( game, english );
+			ReadTable( PakDir, "localization/loc_english_mod.txt" );
 		}
 		return campaignText.GetValueOrDefault( key );
+
+		void ReadTable( string game, string path )
+		{
+			using var reader = new StreamReader( Host.GetFileStream( game, path ) );
+			while ( reader.ReadLine() is { } line )
+			{
+				int split = line.IndexOf( '=' );
+				if ( split < 1 ) continue;
+				var name = line[..split].Trim();
+				if ( name.StartsWith( "//", StringComparison.Ordinal ) ) continue;
+				var value = line[(split + 1)..].Trim();
+				int end = value.LastIndexOf( '"' );
+				if ( end > 0 && value[0] == '"' )
+					campaignText[name] = value[1..end].Replace( "\\n", "\n" );
+			}
+		}
 	}
 
 	private byte[] finaleStrings;

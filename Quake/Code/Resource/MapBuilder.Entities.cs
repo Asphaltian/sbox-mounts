@@ -162,7 +162,7 @@ partial class MapBuilder
 					levelExit.Destination = exitPath;
 					levelExit.Transition = transition;
 					levelExit.Immediate = !deathmatch && (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
-					levelExit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
+					levelExit.IntermissionText = MapMessage( entity )?.Replace( "\\n", "\n" );
 					RegisterInput( entity.TargetName, levelExit, "Quake.LevelExit.Activate" );
 					RegisterRemoval( entity.TargetName, levelExit );
 				}

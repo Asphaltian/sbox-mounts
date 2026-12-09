@@ -39,7 +39,7 @@ partial class MapBuilder
 		};
 		trigger.ShootHealth = entity.GetValue<float>( "health" );
 		if ( trigger.ShootHealth > 0 && trigger.Wait < 0 ) go.NetworkMode = NetworkMode.Object;
-		trigger.Message = entity.GetString( "message" );
+		trigger.Message = MapMessage( entity );
 		if ( entity.TypeName == "trigger_secret" )
 		{
 			trigger.Secrets = secrets;
@@ -190,7 +190,7 @@ partial class MapBuilder
 				exit.Immediate = (entity.GetValue<int>( "spawnflags" ) & 1) != 0 && (!copperCampaign || !deathmatch);
 				if ( copperCampaign )
 				{
-					exit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
+					exit.IntermissionText = MapMessage( entity )?.Replace( "\\n", "\n" );
 					exit.CopperField = exit.GetComponent<Collider>();
 					exit.AwaitingUse = (entity.GetValue<int>( "spawnflags" ) & 4) != 0;
 					exit.CopperField.Enabled = !exit.AwaitingUse;
@@ -210,7 +210,7 @@ partial class MapBuilder
 				else
 				{
 					gate.Wait = 2;
-					gate.Message = entity.GetString( "message" );
+					gate.Message = MapMessage( entity );
 					if ( !string.IsNullOrEmpty( gate.Message ) )
 						gate.Sound = Host.AssetPath( PakDir, "sound/misc/talk.wav", "vsnd" );
 				}
