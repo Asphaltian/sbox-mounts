@@ -19,6 +19,7 @@ public class Zombie : Monster
 	private GameObject enemy;
 	private TimeUntil finish;
 	private bool playedFall;
+	private bool resumeMovement;
 	internal virtual float ThrowDamage() => 10;
 
 	internal void BeginThrow()
@@ -107,6 +108,12 @@ public class Zombie : Monster
 		if ( Action is Activity.PainB or Activity.Fall && !playedFall && ActionTime >= (Action == Activity.Fall ? 0.9f : 0.8f) )
 		{
 			playedFall = true;
+			if ( Action == Activity.Fall && GetComponent<BoxCollider>() is { } hull )
+			{
+				resumeMovement = Movement is { Enabled: true };
+				if ( resumeMovement ) Movement.Enabled = false;
+				hull.IsTrigger = true;
+			}
 			PlayVoice( FallSound );
 		}
 		if ( Action is >= Activity.ThrowA and <= Activity.ThrowC && enemy.IsValid() && finish <= 0.1f )
@@ -131,6 +138,8 @@ public class Zombie : Monster
 			}
 			SetHeight( 64 );
 			if ( GetComponent<BoxCollider>() is { } hull ) hull.IsTrigger = false;
+			if ( resumeMovement && Movement.IsValid() ) Movement.Enabled = true;
+			resumeMovement = false;
 			PlayVoice( RiseSound );
 			Begin( Activity.Rise );
 			finish = 1.9f;
