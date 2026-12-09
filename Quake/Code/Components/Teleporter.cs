@@ -12,6 +12,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 	[Property] public string[] Sounds { get; set; }
 	[Property] public Color32[] Colors { get; set; }
 	private TimeUntil activeUntil;
+	private Queue<PlayerController> arrivals;
 
 	public void Activate()
 	{
@@ -30,7 +31,8 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		if ( player.IsValid() )
 		{
 			if ( player.GetComponents<IDamageable>().Any( v => v.MaxHealth > 0 && v.Health <= 0 ) ) return;
-			PlayerTeleports.Get( Scene ).Queue( this, player );
+			arrivals ??= new();
+			if ( !arrivals.Contains( player ) ) arrivals.Enqueue( player );
 			return;
 		}
 
@@ -48,7 +50,17 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		npc.Transform.ClearInterpolation();
 	}
 
-	internal void TeleportPlayer( PlayerController player )
+	protected override void OnDisabled() => arrivals?.Clear();
+
+	protected override void OnFixedUpdate()
+	{
+		// Touches arrive during physics. Move the player before the next simulation starts.
+		int count = arrivals?.Count ?? 0;
+		for ( int i = 0; i < count && arrivals.TryDequeue( out var player ); i++ )
+			TeleportPlayer( player );
+	}
+
+	private void TeleportPlayer( PlayerController player )
 	{
 		if ( !player.IsValid() || !Destination.IsValid() ) return;
 		RunDoo( OnTeleport, c => c.SetArgument( "user", player.GameObject ) );
@@ -111,33 +123,5 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 			if ( player.Body.IsValid() ) player.Body.Velocity = velocity.GetValueOrDefault();
 		}
 		player.Transform.ClearInterpolation();
-	}
-}
-
-internal sealed class PlayerTeleports : GameObjectSystem<PlayerTeleports>
-{
-	private readonly List<(Teleporter Portal, PlayerController Player)> contacts = [];
-
-	public PlayerTeleports( Scene scene ) : base( scene )
-	{
-		// The walking controller finishes resolving movement during PhysicsStep.
-		Listen( Stage.FinishFixedUpdate, 0, ApplyContacts, "Quake portal travel" );
-	}
-
-	internal void Queue( Teleporter portal, PlayerController player )
-	{
-		var contact = (portal, player);
-		if ( !contacts.Contains( contact ) ) contacts.Add( contact );
-	}
-
-	private void ApplyContacts()
-	{
-		int count = contacts.Count;
-		for ( int i = 0; i < count; i++ )
-		{
-			var (portal, player) = contacts[i];
-			if ( portal.IsValid() && portal.Active ) portal.TeleportPlayer( player );
-		}
-		if ( count > 0 ) contacts.RemoveRange( 0, count );
 	}
 }
