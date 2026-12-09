@@ -447,7 +447,8 @@ partial class MapBuilder
 					var vent = new GameObject( true, "Lava vent" ) { WorldPosition = entity.Position };
 					var emitter = vent.AddComponent<LavaVent>();
 					emitter.Ball = modelBall;
-					emitter.Speed = entity.GetValue<float>( "speed" );
+					var speed = entity.GetValue<float>( "speed" );
+					emitter.Speed = speed == 0 && programDirectory == "rerelease/id1" ? 1000 : speed;
 				}
 				return;
 			case "item_weapon":
