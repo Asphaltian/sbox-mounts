@@ -19,6 +19,7 @@ public class AmmoPickup : BaseAmmoPickup
 					if ( player.GetComponentInChildren<BaseInventoryComponent>() is { } ally && ally != inventory
 						&& !player.GetComponents<IDamageable>().Any( x => x.MaxHealth > 0 && x.Health <= 0 ) )
 						Mods.Mg3.AmmoUpgrades.Give( ally, AmmoType, Amount );
+			GetComponent<SupplyOrigin>()?.Collected( inventory );
 			GameObject.Destroy();
 			if ( PickupSound is { } sound ) MapAudio.Play( sound, inventory.WorldPosition );
 			inventory.RunDoo( OnPickup, c => c.SetArgument( "user", inventory.GameObject ) );

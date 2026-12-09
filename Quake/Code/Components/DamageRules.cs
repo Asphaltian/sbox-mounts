@@ -33,6 +33,11 @@ internal sealed class DamageRules( Scene scene ) : GameObjectSystem<DamageRules>
 	void Component.IDamageable.IEvents.OnDied( Component.IDamageable.DeathEvent death )
 	{
 		if ( !Networking.IsHost || !death.Victim.IsValid() ) return;
+		if ( death.Victim.GetComponent<PlayerController>().IsValid() )
+		{
+			var match = Scene.GetAllComponents<LevelTransition>().FirstOrDefault( level => level.Deathmatch && level.GetComponentInParent<MapInstance>() is { UseMapFromLaunch: true } );
+			match?.ScoreDeath( death.Victim, death.Instigator );
+		}
 		foreach ( var effect in death.Victim.GetComponents<Powerup>() ) effect.Remove();
 	}
 }

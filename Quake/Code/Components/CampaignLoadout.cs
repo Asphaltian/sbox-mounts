@@ -7,6 +7,7 @@ public sealed class CampaignLoadout : Component
 {
 	private const string Setting = "quake.player_arrival";
 	[ConVar( Setting )] private static string Arrival { get; set; } = "";
+	[Property] public FlagMatch FlagMatch { get; set; }
 	[Property] public bool UsesCapacityUpgrades { get; set; }
 	[Property] public Mods.MachineGames.CoopSpawns CoopSpawns { get; set; }
 	[Property] public string[] Weapons { get; set; }
@@ -94,6 +95,7 @@ public sealed class CampaignLoadout : Component
 			if ( !inventory.IsValid() || !equipped.Add( inventory ) ) continue;
 			PlayerState state = null;
 			arrivals?.Remove( Owner( player ), out state );
+			if ( FlagMatch.IsValid() ) FlagMatch.SpawnPlayer( player );
 			Equip( player, inventory, state );
 		}
 	}

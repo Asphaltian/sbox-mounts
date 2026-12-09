@@ -20,8 +20,10 @@ public sealed class LevelExit : Component, Component.ITriggerListener
 }
 
 [Hide]
-public sealed class LevelTransition : Component, ICameraModifier
+public sealed partial class LevelTransition : Component, ICameraModifier
 {
+	[Property] public MatchMode Mode { get; set; }
+	public bool Deathmatch => Mode != MatchMode.Campaign;
 	[Property, Sync( SyncFlags.FromHost )] public Skill Skill { get; set; } = Skill.Normal;
 	[Property] public RuneProgress Runes { get; set; }
 	[Property] public MapSecrets Secrets { get; set; }
@@ -93,7 +95,13 @@ public sealed class LevelTransition : Component, ICameraModifier
 		EndingOverride = ending;
 		newGamePlus = restartCampaign;
 		resetLoadout = ending is not null || Runes.IsValid() && Runes.Collected != 0 && nextMap.EndsWith( "/start.bsp.scene", System.StringComparison.OrdinalIgnoreCase );
-		destination = Difficulty.Destination( nextMap, Skill );
+		destination = Mode switch
+		{
+			MatchMode.OneFlag => nextMap + "/oneflag.scene",
+			MatchMode.CaptureTheFlag => nextMap + "/ctf.scene",
+			MatchMode.Deathmatch => nextMap + "/deathmatch.scene",
+			_ => Difficulty.Destination( nextMap, Skill )
+		};
 		if ( exit.IsValid() ) exit.RunDoo( exit.OnExit );
 		if ( immediate ) LoadDestination();
 		else
@@ -101,6 +109,7 @@ public sealed class LevelTransition : Component, ICameraModifier
 			var views = map.GameObject.GetAllObjects( false ).Where( go => go.Tags.Has( "map_preview" ) ).ToArray();
 			Viewpoint = views.Length > 0 ? views[Game.Random.Int( 0, views.Length - 1 )]
 				: map.GetComponentsInChildren<SpawnPoint>().FirstOrDefault( spawn => spawn.GameObject.Name == "info_player_start" )?.GameObject;
+			if ( Deathmatch ) CollectRankings();
 			ElapsedSeconds = (int)levelAge.Relative;
 			SinceExit = 0;
 			Phase = Stage.Score;
@@ -140,12 +149,16 @@ public sealed class LevelTransition : Component, ICameraModifier
 		}
 		if ( CompletionArt is not null ) title ??= Texture.Load( CompletionArt, false );
 		if ( title is { IsError: false } )
-			painter.Texture( title, new Rect( bounds.Center.x - 96 * scale, bounds.Top + 24 * scale, 192 * scale, 24 * scale ), Color.White, FilterMode.Point );
+			painter.Texture( title, new Rect( bounds.Center.x - title.Width * scale / 2, bounds.Top + 24 * scale, title.Width * scale, title.Height * scale ), Color.White, FilterMode.Point );
 
-		Glyphs.Draw( painter, Charset, $"Time  {ElapsedSeconds / 60}:{ElapsedSeconds % 60:00}", new Rect( bounds.Left, bounds.Center.y - 18 * scale, bounds.Width, 16 * scale ), scale, centered: true );
-		if ( Secrets.IsValid() )
-			Glyphs.Draw( painter, Charset, $"Secrets  {Secrets.Found} / {Secrets.Total}", new Rect( bounds.Left, bounds.Center.y, bounds.Width, 16 * scale ), scale, centered: true );
-		Glyphs.Draw( painter, Charset, $"Monsters  {KilledMonsters} / {TotalMonsters}", new Rect( bounds.Left, bounds.Center.y + 18 * scale, bounds.Width, 16 * scale ), scale, centered: true );
+		if ( Deathmatch ) DrawRankings( painter, bounds, scale );
+		else
+		{
+			Glyphs.Draw( painter, Charset, $"Time  {ElapsedSeconds / 60}:{ElapsedSeconds % 60:00}", new Rect( bounds.Left, bounds.Center.y - 18 * scale, bounds.Width, 16 * scale ), scale, centered: true );
+			if ( Secrets.IsValid() )
+				Glyphs.Draw( painter, Charset, $"Secrets  {Secrets.Found} / {Secrets.Total}", new Rect( bounds.Left, bounds.Center.y, bounds.Width, 16 * scale ), scale, centered: true );
+			Glyphs.Draw( painter, Charset, $"Monsters  {KilledMonsters} / {TotalMonsters}", new Rect( bounds.Left, bounds.Center.y + 18 * scale, bounds.Width, 16 * scale ), scale, centered: true );
+		}
 		if ( SinceExit < 2 ) return;
 		Glyphs.Draw( painter, Charset, "Press jump or fire to continue", new Rect( bounds.Left, bounds.Bottom - 34 * scale, bounds.Width, 16 * scale ), scale, centered: true );
 	}
@@ -191,8 +204,8 @@ public sealed class LevelTransition : Component, ICameraModifier
 
 	private void LoadDestination()
 	{
-		if ( !resetLoadout || newGamePlus ) GetComponent<CampaignLoadout>()?.CarryTo( destination, newGamePlus );
-		if ( Runes.IsValid() ) Runes.CarryTo( destination );
+		if ( !Deathmatch && (!resetLoadout || newGamePlus) ) GetComponent<CampaignLoadout>()?.CarryTo( destination, newGamePlus );
+		if ( !Deathmatch && Runes.IsValid() ) Runes.CarryTo( destination );
 		LaunchArguments.Map = destination;
 		Game.Load( Game.Ident, keepClients: true );
 	}

@@ -58,6 +58,7 @@ public class ArmorPickup : BaseInventoryItem
 		if ( !Networking.IsHost || Recipient( inventory ) is not { } player ) return false;
 		var armor = player.GetOrAddComponent<Armor>();
 		if ( !CanEquip( armor ) ) return false;
+		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		Equip( armor );
 		if ( SoundPath is not null ) MapAudio.Play( SoundPath, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", inventory.GameObject ) );

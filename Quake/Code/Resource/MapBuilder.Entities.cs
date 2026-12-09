@@ -36,7 +36,7 @@ partial class MapBuilder
 		var messages = campaign.AddComponent<CenterMessage>();
 		messages.Charset = Host.HudPicture( PakDir, "conchars" );
 		runes = campaign.AddComponent<RuneProgress>();
-		if ( file.Entities.Any( e => e.TypeName == "info_player_start" ) )
+		if ( deathmatch || file.Entities.Any( e => e.TypeName == "info_player_start" ) )
 		{
 			var loadout = campaign.AddComponent<CampaignLoadout>();
 			if ( (machineCampaign || mg3Campaign) && file.Entities.Any( e => e.TypeName == "trigger_activate_coop_spawns" ) )
@@ -45,6 +45,11 @@ partial class MapBuilder
 				coopSpawns.Loadout = loadout;
 				loadout.CoopSpawns = coopSpawns;
 			}
+			if ( mode is MatchMode.CaptureTheFlag or MatchMode.OneFlag )
+			{
+				flags = campaign.AddComponent<FlagMatch>();
+				loadout.FlagMatch = flags;
+			}
 			loadout.UsesCapacityUpgrades = mg3Campaign;
 			loadout.Weapons = Gun.Types.Select( gun => Host.WeaponPath( PakDir, gun ) ).ToArray();
 			loadout.AmmoPools = Ammo.All.Select( ammo => $"mount://{Host.Ident}/{ammo.Pool}" )
@@ -52,12 +57,14 @@ partial class MapBuilder
 		}
 		if ( file.Entities.Any( e => e.TypeName == "trigger_secret" ) )
 			secrets = campaign.AddComponent<MapSecrets>();
-		if ( file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone_new" ) )
+		if ( deathmatch || file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone_new" ) )
 		{
 			transition = campaign.AddComponent<LevelTransition>();
 			transition.Charset = messages.Charset;
-			transition.CompletionArt = Host.AssetPath( PakDir, "gfx/complete.lmp", "vtex" );
-			SetEpisodeEnding( transition );
+			transition.CompletionArt = Host.AssetPath( PakDir, deathmatch ? "gfx/ranking.lmp" : "gfx/complete.lmp", "vtex" );
+			if ( !deathmatch ) SetEpisodeEnding( transition );
+			transition.Mode = mode;
+			if ( flags.IsValid() ) flags.Score = transition;
 			if ( Host.MusicPath( PakDir, 3 ) is { } track )
 				campaign.GetOrAddComponent<MapMusic>().IntermissionTrack = track;
 			transition.Skill = skill;
@@ -65,7 +72,7 @@ partial class MapBuilder
 			transition.Runes = runes;
 		}
 		foreach ( var corner in file.Entities )
-			if ( (corner.TypeName is "path_corner" or "dragon_corner" or "path_rotate") && !string.IsNullOrEmpty( corner.TargetName ) && Difficulty.Includes( skill, corner.GetValue<int>( "spawnflags" ) ) )
+			if ( (corner.TypeName is "path_corner" or "dragon_corner" or "path_rotate") && !string.IsNullOrEmpty( corner.TargetName ) )
 				corners.TryAdd( corner.TargetName, corner );
 
 		foreach ( var entity in file.Entities )
@@ -81,8 +88,6 @@ partial class MapBuilder
 
 	private void SpawnEntity( Quake.BSP.File file, Quake.BSP.File.ObjectEntry entity, GameObject world )
 	{
-		if ( !Difficulty.Includes( skill, entity.GetValue<int>( "spawnflags" ) ) ) return;
-
 		if ( Ammo.All.FirstOrDefault( a => a.Entity == entity.TypeName ) is { } ammo )
 		{
 			var large = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
@@ -122,14 +127,14 @@ partial class MapBuilder
 				manager.Fight = CampaignText( "qc_horde_fight" );
 				manager.BossWave = CampaignText( "qc_horde_boss_wave" );
 				manager.Cue = Host.AssetPath( PakDir, "sound/misc/talk.wav", "vsnd" );
-				manager.KeyStarts = file.Entities.Where( x => x.TypeName == "info_horde_key" && Difficulty.Includes( skill, x.GetValue<int>( "spawnflags" ) ) )
+				manager.KeyStarts = file.Entities.Where( x => x.TypeName == "info_horde_key" )
 					.Select( x => new Mods.MachineGames.Horde.KeyStart( x.Position, x.GetValue<int>( "spawnflags" ) ) ).ToArray();
 				var (keyPrefix, keySound) = KeyTheme( file.Entities[0].GetValue<int>( "worldtype" ) );
 				if ( Host.AssetPath( PakDir, $"progs/{keyPrefix}_s_key.mdl", "vmdl" ) is { } silverPath ) manager.SilverModel = Model.Load( silverPath );
 				if ( Host.AssetPath( PakDir, $"progs/{keyPrefix}_g_key.mdl", "vmdl" ) is { } goldPath ) manager.GoldModel = Model.Load( goldPath );
 				manager.KeySound = BuildSoundEvent( $"sound/misc/{keySound}.wav" );
 				manager.Level = transition;
-				manager.ItemStarts = file.Entities.Where( x => x.TypeName == "info_horde_item" && Difficulty.Includes( skill, x.GetValue<int>( "spawnflags" ) ) )
+				manager.ItemStarts = file.Entities.Where( x => x.TypeName == "info_horde_item" )
 					.Select( x => x.Position ).ToArray();
 				var rewardHealth = HealthBox.FromFlags( 0 );
 				manager.HealthBoxPath = Host.PrefabPath( PakDir, rewardHealth.Model, rewardHealth.Prefab );
@@ -258,7 +263,17 @@ partial class MapBuilder
 				AddHipnoticSound( entity, world );
 				return;
 			case "func_ctf_wall":
-				// Rogue only spawns these solid brushes in capture-the-flag modes.
+				if ( flags.IsValid() ) SpawnBrushModel( file, entity );
+				return;
+			case "info_player_team1" or "info_player_team2" when flags.IsValid():
+				AddTeamStart( entity, world );
+				return;
+			case "item_flag_team1" or "item_flag_team2" when mode == MatchMode.OneFlag:
+				AddFlagGoal( entity, world );
+				return;
+			case "item_flag" when mode == MatchMode.OneFlag:
+			case "item_flag_team1" or "item_flag_team2" when flags.IsValid():
+				AddTeamFlag( entity, world );
 				return;
 			case "func_counter" or "func_oncount":
 				AddHipnoticCounter( entity, world );
@@ -378,8 +393,9 @@ partial class MapBuilder
 				if ( gun.IsValid() )
 				{
 					gun.CampaignPickup = true;
+					gun.StaysInCoop = !deathmatch;
 					gun.PickupSound = Host.AssetPath( PakDir, "sound/weapons/pkup.wav", "vsnd" );
-					RegisterRemoval( entity.TargetName, gun );
+					RegisterSupply( entity.TargetName, gun );
 					Wire( entity, action => gun.OnPickup = action );
 				}
 				return;
@@ -439,7 +455,7 @@ partial class MapBuilder
 				var armor = SpawnPrefab( entity.Transform, armorModel, armorItem )?.GetComponent<ArmorPickup>();
 				if ( armor.IsValid() )
 				{
-					RegisterRemoval( entity.TargetName, armor );
+					RegisterSupply( entity.TargetName, armor );
 					Wire( entity, action => armor.OnPickup = action );
 				}
 				return;
@@ -449,7 +465,11 @@ partial class MapBuilder
 				return;
 			case { } artifactClass when ArtifactItem.Types.TryGetValue( artifactClass, out var item ):
 				var powerup = SpawnPrefab( entity.Transform, item.Model, item.Item )?.GetComponent<PowerupPickup>();
-				if ( powerup.IsValid() ) Wire( entity, action => powerup.OnPickup = action );
+				if ( powerup.IsValid() )
+				{
+					RegisterSupply( entity.TargetName, powerup );
+					Wire( entity, action => powerup.OnPickup = action );
+				}
 				return;
 			case "item_hornofconjuring":
 				var horn = SpawnPrefab( entity.Transform, Mods.Hipnotic.HornPrefab.ModelFile, Mods.Hipnotic.HornPrefab.Item )?.GetComponent<Mods.Hipnotic.Horn>();
@@ -460,7 +480,7 @@ partial class MapBuilder
 				var health = SpawnPrefab( entity.Transform, box.Model, box.Prefab )?.GetComponent<HealthPickup>();
 				if ( health.IsValid() )
 				{
-					RegisterRemoval( entity.TargetName, health );
+					RegisterSupply( entity.TargetName, health );
 					Wire( entity, action => health.OnPickup = action );
 				}
 				return;
@@ -652,7 +672,7 @@ partial class MapBuilder
 		var pickup = SpawnPrefab( entity.Transform, ammo.Model( large ), ammo.Prefab( large ) )?.GetComponent<AmmoPickup>();
 		if ( pickup.IsValid() )
 		{
-			RegisterRemoval( entity.TargetName, pickup );
+			RegisterSupply( entity.TargetName, pickup );
 			Wire( entity, action => pickup.OnPickup = action );
 		}
 		return pickup;
@@ -772,6 +792,7 @@ partial class MapBuilder
 		if ( entity.TypeName == "info_player_start2" ) runes.ReturnSpawn = spawn;
 		spawn.Priority = entity.TypeName switch
 		{
+			"info_player_deathmatch" when deathmatch => 4,
 			"info_player_start" => 3,
 			"info_player_coop" => 2,
 			"info_player_start2" => 1,

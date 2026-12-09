@@ -116,6 +116,7 @@ public sealed class PowerupPickup : BaseInventoryItem
 		if ( effect is Mods.Hipnotic.EmpathyShield shield ) shield.HitSound = HitSound;
 		if ( effect is Pentagram protection ) protection.HitSound = HitSound;
 		if ( effect is QuadDamage quad ) quad.AttackSound = HitSound;
+		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
 		GameObject.Destroy();

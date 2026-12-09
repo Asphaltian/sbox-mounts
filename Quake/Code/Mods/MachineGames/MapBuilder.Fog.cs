@@ -12,7 +12,6 @@ partial class MapBuilder
 		var profiles = new Dictionary<string, Vector4>( StringComparer.Ordinal );
 		foreach ( var entity in file.Entities )
 		{
-			if ( !Difficulty.Includes( skill, entity.GetValue<int>( "spawnflags" ) ) ) continue;
 			if ( entity.TypeName != "info_fog" || string.IsNullOrEmpty( entity.TargetName ) ) continue;
 			float density = entity.GetValue<float>( "fog_density" );
 			var color = entity.GetValue<Vector3>( "fog_color" );
@@ -29,7 +28,6 @@ partial class MapBuilder
 		{
 			if ( entity.TypeName is not ("trigger_fog" or "trigger_fog_transition") ) continue;
 			int flags = entity.GetValue<int>( "spawnflags" );
-			if ( !Difficulty.Includes( skill, flags ) ) continue;
 			string model = entity.GetString( "model" );
 			int axis = entity.GetValue<int>( "style" );
 			if ( model is not { Length: > 1 } || model[0] != '*'

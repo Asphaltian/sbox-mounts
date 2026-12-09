@@ -5,6 +5,7 @@ public abstract class Weapon : BaseCombatWeapon
 	[Property] public ModelRenderer PickupRenderer { get; set; }
 	[Property] public string PickupSound { get; set; }
 	[Property] public bool CampaignPickup { get; set; }
+	[Property] public bool StaysInCoop { get; set; }
 	[Property] public Doo OnPickup { get; set; }
 
 	protected override void OnEnabled()
@@ -39,10 +40,27 @@ public abstract class Weapon : BaseCombatWeapon
 		return true;
 	}
 
+	private bool AlreadyOwned( BaseInventoryComponent inventory ) => inventory.Items.Any( item =>
+		item != this && item.Inventory == inventory && item.GetType() == GetType()
+		&& item.GameObject.PrefabInstanceSource == GameObject.PrefabInstanceSource );
+
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
+		if ( StaysInCoop && Mods.MachineGames.CoopSpawns.IsMultiplayer )
+		{
+			if ( AlreadyOwned( inventory ) ) return false;
+			bool hadAmmo = PrimaryAmmoType is { } poolBefore && inventory.HasAmmo( poolBefore );
+			if ( inventory.Pickup( GameObject.PrefabInstanceSource ) is Weapon copy )
+			{
+				if ( hadAmmo ) Mods.Mg3.AmmoUpgrades.Give( inventory, PrimaryAmmoType, StartingAmmo );
+				if ( PickupSound is not null ) MapAudio.Play( PickupSound, inventory.WorldPosition );
+				inventory.Switch( copy );
+			}
+			return false;
+		}
+
 		if ( UsesAmmo && PrimaryAmmoType is { } pool && Mods.Mg3.AmmoUpgrades.Limit( inventory, pool ) != pool.MaxReserve
-			&& inventory.Items.Any( item => item != this && item.Inventory == inventory && item.GetType() == GetType() && item.GameObject.PrefabInstanceSource == GameObject.PrefabInstanceSource ) )
+			&& AlreadyOwned( inventory ) )
 		{
 			if ( Mods.Mg3.AmmoUpgrades.Give( inventory, pool, StartingAmmo ) )
 			{
@@ -63,6 +81,7 @@ public abstract class Weapon : BaseCombatWeapon
 			Mods.Mg3.AmmoUpgrades.Give( inventory, ammo, StartingAmmo );
 
 		CampaignPickup = false;
+		StaysInCoop = false;
 		base.OnAdded( inventory );
 		inventory.GetComponent<Mods.Rogue.AlternateLoadout>()?.Unlock( inventory, this );
 		Collected( inventory );
@@ -73,6 +92,7 @@ public abstract class Weapon : BaseCombatWeapon
 
 	private void Collected( BaseInventoryComponent inventory )
 	{
+		GetComponent<SupplyOrigin>( true )?.Collected( inventory );
 		if ( PickupSound is { } sound ) MapAudio.Play( sound, inventory.WorldPosition );
 		PickupSound = null;
 		var action = OnPickup;

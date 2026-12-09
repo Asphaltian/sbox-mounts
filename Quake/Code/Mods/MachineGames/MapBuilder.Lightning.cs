@@ -48,7 +48,7 @@ partial class MapBuilder
 		var endpoints = new List<LightningEndpoint>();
 		foreach ( var target in file.Entities )
 		{
-			if ( target.TargetName != name || !Difficulty.Includes( skill, target.GetValue<int>( "spawnflags" ) ) ) continue;
+			if ( target.TargetName != name ) continue;
 			var point = new GameObject( go, true, name ) { WorldPosition = target.Position };
 			var endpoint = point.AddComponent<LightningEndpoint>();
 			if ( (flags & 4) == 0 && target.GetString( "target" ) is { Length: > 0 } )

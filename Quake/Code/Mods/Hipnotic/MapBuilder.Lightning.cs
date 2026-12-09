@@ -10,7 +10,7 @@ partial class MapBuilder
 			{ WorldPosition = entity.Position, WorldRotation = entity.Rotation, NetworkMode = NetworkMode.Object };
 		var trap = go.AddComponent<LightningTrap>();
 		if ( entity.GetString( "target" ) is { Length: > 0 } name )
-			trap.Endpoint = file.Entities.FirstOrDefault( e => e.TargetName == name && Difficulty.Includes( skill, e.GetValue<int>( "spawnflags" ) ) ).Position;
+			trap.Endpoint = file.Entities.FirstOrDefault( e => e.TargetName == name ).Position;
 		int flags = entity.GetValue<int>( "spawnflags" );
 		trap.RandomInterval = (flags & 1) != 0;
 		trap.Sound = Host.AssetPath( PakDir, (flags & 2) != 0 ? "sound/weapons/lstart.wav" : "sound/weapons/lhit.wav", "vsnd" );

@@ -1,7 +1,8 @@
 namespace Quake;
 
-internal sealed partial class MapBuilder( GameMount Host, string PakDir, string FileName, Skill skill )
+internal sealed partial class MapBuilder( GameMount Host, string PakDir, string FileName, Skill skill, MatchMode mode )
 {
+	private bool deathmatch => mode != MatchMode.Campaign;
 	private BrushGeometry geometry;
 	private GameObject campaign;
 	private Model _worldModel;
@@ -9,9 +10,19 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 
 	private readonly List<PendingDoor> _doors = [];
 
+	private bool IncludesEntity( BSP.File.ObjectEntry entity )
+	{
+		int flags = entity.GetValue<int>( "spawnflags" );
+		if ( !deathmatch ) return Difficulty.Includes( skill, flags ) && entity.TypeName != "func_dm_only";
+		return (flags & 2048) == 0 && entity.TypeName?.StartsWith( "monster_", System.StringComparison.Ordinal ) != true;
+	}
+
 	internal void Build()
 	{
 		var file = new Quake.BSP.File( Host.GetFileStream( PakDir, FileName ), readLiquids: true );
+
+		// Filter once so target lookups and auxiliary passes see the same entities as spawning.
+		file.Entities.RemoveAll( entity => entity.TypeName != "worldspawn" && !IncludesEntity( entity ) );
 
 		var world = new GameObject( true, "worldspawn" );
 		campaign = new GameObject( world, true, "Campaign" ) { NetworkMode = NetworkMode.Object };
