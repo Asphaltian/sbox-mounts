@@ -65,6 +65,8 @@ partial class MapBuilder
 			Wire( entity, action => chthon.OnKilled = action );
 		}
 		if ( instance.GetComponent<Shambler>() is { } shambler ) shambler.Nightmare = skill == Skill.Nightmare && programDirectory != "rerelease/id1";
+		if ( skill == Skill.Nightmare && programDirectory == "id1" && instance.GetComponent<Vore>()?.Weapon is VoreSpike spike )
+			spike.HomingSpeed = 350;
 		if ( instance.GetComponent<Mods.Rogue.PhantomSwordsman>() is { } phantom
 			&& entity.TryGetValue<float>( "delay", out var wakeDelay ) && wakeDelay != 0 ) phantom.WakeDelay = wakeDelay;
 		if ( instance.GetComponent<Mods.Rogue.Mummy>() is { } mummy )
