@@ -8,6 +8,7 @@ public sealed class Grunt : Monster
 	[Property] public Graph Pain { get; set; }
 	[Property] public Graph PainB { get; set; }
 	[Property] public Graph PainC { get; set; }
+	[Property] public string FireSound { get; set; }
 	[Property] public string PainSound { get; set; }
 	[Property] public string PainSound2 { get; set; }
 	public enum Activity { Idle, Run, Attack, Pain, PainB, PainC }
@@ -34,7 +35,11 @@ public sealed class Grunt : Monster
 			if ( pending && fire <= 0 )
 			{
 				pending = false;
-				if ( Weapon is GruntGun gun ) gun.Discharge();
+				if ( Weapon is GruntGun gun )
+				{
+					PlayVoice( FireSound );
+					gun.Discharge();
+				}
 			}
 			if ( finish <= 0 )
 				Action = IsTravelling ? Activity.Run : Activity.Idle;

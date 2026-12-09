@@ -174,7 +174,7 @@ public abstract partial class Monster : BaseCombatNpc
 
 	protected void PlayVoice( string path )
 	{
-		if ( path is not null ) MapAudio.Play( path, WorldPosition );
+		if ( path is not null ) MapAudio.Play( path, Renderer.IsValid() ? Renderer.WorldPosition : WorldPosition );
 	}
 
 	private static async Task DropBackpack( GameObject corpse, string path, Vector3 feet )

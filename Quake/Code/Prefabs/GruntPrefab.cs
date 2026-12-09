@@ -34,7 +34,7 @@ internal sealed class GruntPrefab( string game ) : MonsterPrefab( game, ModelFil
 		gun.UsesAmmo = gun.UsesClips = false;
 		gun.PrimaryDelay = 0.9f;
 		gun.Npc = new() { MaxRange = 2048, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 1 };
-		gun.AttackSound = Host.SoundEvent( game, "sound/soldier/sattck1.wav" );
+		grunt.FireSound = Host.AssetPath( game, "sound/soldier/sattck1.wav", "vsnd" );
 		grunt.Weapon = gun;
 	}
 }

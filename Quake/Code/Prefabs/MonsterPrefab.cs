@@ -50,6 +50,7 @@ internal abstract class MonsterPrefab( string game, string modelFile, string tit
 		{
 			Game.ActiveScene.Enabled = false;
 			var go = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
+			go.Tags.Add( "passaudio" );
 			var hull = go.AddComponent<BoxCollider>();
 			hull.Center = Vector3.Up * (height * 0.5f);
 			hull.Scale = new Vector3( radius * 2, radius * 2, height );
