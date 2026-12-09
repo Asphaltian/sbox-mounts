@@ -24,6 +24,7 @@ public sealed class MapKey : Component, Component.ITriggerListener
 	[Property] public bool StockPlacement { get; set; }
 	[Property] public MatchMode Mode { get; set; }
 	[Property] public SoundEvent PickupSound { get; set; }
+	[Property] public string PickupMessage { get; set; }
 	[Property] public Doo OnPickup { get; set; }
 
 	protected override void OnStart()
@@ -53,7 +54,8 @@ public sealed class MapKey : Component, Component.ITriggerListener
 			if ( (ring.Keys & Color) == Color ) return;
 			ring.Keys |= Color;
 		}
-		if ( PickupSound is not null ) PlayPickup( PickupSound, WorldPosition );
+		if ( PickupSound is not null ) PlayPickup( PickupSound, player.WorldPosition );
+		if ( PickupMessage is not null ) PickupFeedback.Show( player, PickupMessage );
 		player.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
 		bool persistent = StockPlacement && (Mode == MatchMode.Cooperative || (Mode == MatchMode.Campaign && Mods.MachineGames.CoopSpawns.IsMultiplayer));
 		if ( !persistent ) GameObject.Destroy();
