@@ -17,7 +17,7 @@ public sealed class PickupFeedback : Component
 	private static void Notify( string message )
 	{
 		if ( Application.IsHeadless || Game.ActiveScene?.Camera is not { } camera ) return;
-		Sandbox.Platform.Chat.AddText( message );
+		if ( message is not null ) Sandbox.Platform.Chat.AddText( message );
 		camera.GetOrAddComponent<PickupFeedback>().fade = 0.5f;
 	}
 

@@ -6,8 +6,11 @@ public abstract class Powerup : Component
 	[Sync( SyncFlags.FromHost )] public TimeUntil Expires { get; private set; }
 	internal bool Effective => Expires > 0;
 	private string warning;
+	private bool warned;
+	private TimeUntil nextWarning;
 
 	protected virtual float Duration => 30;
+	protected virtual string WarningMessage => null;
 
 	protected override void OnStart()
 	{
@@ -25,6 +28,8 @@ public abstract class Powerup : Component
 	{
 		Expires = Duration;
 		warning = sound;
+		warned = false;
+		nextWarning = 0;
 	}
 
 	internal static void Grant( PlayerController player, Artifact kind, string warningSound, string hitSound, string eyesPath, string shieldPath = null )
@@ -63,20 +68,27 @@ public abstract class Powerup : Component
 	{
 		if ( !Networking.IsHost ) return;
 		if ( Expires <= 0 ) Remove();
-		else if ( Expires <= 3 && warning is not null )
+		else if ( Expires <= 3 && nextWarning <= 0 && (!warned || WarningMessage is not null) )
 		{
-			MapAudio.Play( warning, WorldPosition );
-			warning = null;
+			if ( !warned && warning is not null ) MapAudio.Play( warning, WorldPosition );
+			if ( WarningMessage is not null && GetComponent<PlayerController>() is { } player )
+				PickupFeedback.Show( player, warned ? null : WarningMessage );
+			warned = true;
+			nextWarning = 1;
 		}
 	}
 }
 
 [Hide]
-public sealed class Biosuit : Powerup { }
+public sealed class Biosuit : Powerup
+{
+	protected override string WarningMessage => "Air supply in Biosuit expiring";
+}
 
 [Hide]
 public sealed class QuadDamage : Powerup, BaseCombatWeapon.IEvents
 {
+	protected override string WarningMessage => "Quad Damage is wearing off";
 	internal string AttackSound { get; set; }
 	private TimeUntil nextSound;
 
@@ -91,6 +103,7 @@ public sealed class QuadDamage : Powerup, BaseCombatWeapon.IEvents
 [Hide]
 public sealed class Pentagram : Powerup
 {
+	protected override string WarningMessage => "Protection is almost burned out";
 	internal string HitSound { get; set; }
 	private TimeUntil nextSound;
 
@@ -115,14 +128,22 @@ public sealed class PowerupPickup : BaseInventoryItem
 	[Property] public string WarningSound { get; set; }
 	[Property] public Doo OnPickup { get; set; }
 
-	protected override bool OnCanPickup( BaseInventoryComponent inventory ) => inventory.GetComponentInParent<PlayerController>().IsValid();
+	private static PlayerController Recipient( BaseInventoryComponent inventory )
+	{
+		var player = inventory.GetComponentInParent<PlayerController>();
+		return player.IsValid() && !player.GetComponents<IDamageable>().Any( target => target.MaxHealth > 0 && target.Health <= 0 ) ? player : null;
+	}
+
+	protected override bool OnCanPickup( BaseInventoryComponent inventory ) => Recipient( inventory ).IsValid();
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
-		if ( !Networking.IsHost || inventory.GetComponentInParent<PlayerController>() is not { } player ) return false;
+		if ( !Networking.IsHost || Recipient( inventory ) is not { } player ) return false;
 		Powerup.Grant( player, Kind, WarningSound, HitSound, EyesPath, ShieldPath );
 		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		if ( PickupSound is not null ) MapAudio.Play( PickupSound, player.WorldPosition );
+		if ( Kind is Artifact.Biosuit or Artifact.QuadDamage or Artifact.Pentagram or Artifact.Ring )
+			PickupFeedback.Show( player, $"You got the {DisplayName}" );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
 		GameObject.Destroy();
 		return false;

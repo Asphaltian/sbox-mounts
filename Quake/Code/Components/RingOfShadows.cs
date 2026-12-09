@@ -3,6 +3,7 @@ namespace Quake;
 [Hide]
 public sealed class RingOfShadows : Powerup
 {
+	protected override string WarningMessage => "Ring of Shadows magic is fading";
 	[Sync( SyncFlags.FromHost )] public string EyesPath { get; set; }
 	internal string IdleSound { get; set; }
 	private TimeUntil nextSound, nextRefresh;
