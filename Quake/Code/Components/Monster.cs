@@ -135,7 +135,20 @@ public abstract partial class Monster : BaseCombatNpc
 		return corpse;
 	}
 
-	protected virtual void ConfigureCorpse( GameObject corpse ) { }
+	protected virtual void ConfigureCorpse( GameObject corpse )
+	{
+		if ( GetComponent<BoxCollider>() is not { } liveHull ) return;
+		corpse.Tags.Add( "nocollide_props" );
+		var support = corpse.AddComponent<BoxCollider>();
+		support.Scale = liveHull.Scale.WithZ( 2 );
+		var center = liveHull.Center + Vector3.Up * (1 - liveHull.Scale.z * 0.5f);
+		support.Center = corpse.WorldTransform.PointToLocal( liveHull.WorldTransform.PointToWorld( center ) );
+		support.ColliderFlags |= ColliderFlags.IgnoreTraces;
+		var body = corpse.AddComponent<Rigidbody>();
+		body.Locking = new() { Pitch = true, Yaw = true, Roll = true };
+		body.EnableImpactDamage = false;
+		if ( GetComponent<Rigidbody>() is { } liveBody ) body.Velocity = liveBody.Velocity;
+	}
 
 	protected void SwordStep( GameObject target, int distance, bool sideStep = false )
 	{
