@@ -137,9 +137,9 @@ public partial class GameMount : BaseGameMount
 				var pack = new AmmoPrefab( Ammo.Types[0], game, GruntPrefab.BackpackModel, 5, "Grunt backpack", backpack: true );
 				AddPrefab( context, GruntPrefab.Backpack, pack );
 				if ( files.ContainsKey( "progs/ogre.mdl" ) )
-					context.Add( ResourceType.PrefabFile, $"{game}/{OgrePrefab.Backpack}", new AmmoPrefab( Ammo.Types[2], game, GruntPrefab.BackpackModel, 2, "Ogre backpack", backpack: true ) );
+					AddPrefab( context, OgrePrefab.Backpack, new AmmoPrefab( Ammo.Types[2], game, GruntPrefab.BackpackModel, 2, "Ogre backpack", backpack: true ) );
 				if ( files.ContainsKey( "progs/enforcer.mdl" ) )
-					context.Add( ResourceType.PrefabFile, $"{game}/{EnforcerPrefab.Backpack}", new AmmoPrefab( Ammo.Types[3], game, GruntPrefab.BackpackModel, 5, "Enforcer backpack", backpack: true ) );
+					AddPrefab( context, EnforcerPrefab.Backpack, new AmmoPrefab( Ammo.Types[3], game, GruntPrefab.BackpackModel, 5, "Enforcer backpack", backpack: true ) );
 			}
 			if ( files.ContainsKey( Mods.Hipnotic.SpikeMinePrefab.ModelFile ) )
 			{
