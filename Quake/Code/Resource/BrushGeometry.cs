@@ -285,10 +285,15 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 			if ( entity.TypeName != "worldspawn" )
 				continue;
 
-			_waterAlpha = entity.GetValue( "wateralpha", 1.0f );
-			_lavaAlpha = entity.GetValue( "lavaalpha", 1.0f );
-			_slimeAlpha = entity.GetValue( "slimealpha", 1.0f );
-			_teleAlpha = entity.GetValue( "telealpha", 1.0f );
+			bool stock = string.Equals( pakDir, "id1", StringComparison.OrdinalIgnoreCase )
+				|| string.Equals( pakDir, "rerelease/id1", StringComparison.OrdinalIgnoreCase );
+			float Alpha( string key, float stockDefault ) => entity.TryGetValue<float>( $"_{key}", out var alpha )
+				? alpha : entity.GetValue( key, stock ? stockDefault : 1f );
+
+			_waterAlpha = Alpha( "wateralpha", 0.666f );
+			_lavaAlpha = Alpha( "lavaalpha", 0.85f );
+			_slimeAlpha = Alpha( "slimealpha", 0.75f );
+			_teleAlpha = Alpha( "telealpha", 0.666f );
 			return;
 		}
 	}
