@@ -71,6 +71,8 @@ public class ArmorPickup : BaseInventoryItem
 		if ( !CanEquip( armor ) ) return false;
 		GetComponent<SupplyOrigin>()?.Collected( inventory );
 		Equip( armor );
+		if ( player.GetComponent<PlayerController>() is { } controller )
+			PickupFeedback.Show( controller, "You got armor" );
 		if ( SoundPath is not null ) MapAudio.Play( SoundPath, player.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", inventory.GameObject ) );
 		GameObject.Destroy();

@@ -23,6 +23,8 @@ public sealed class HealthPickup : BaseInventoryItem
 		if ( Amount == 100 && target.Health > Mods.Mg3.HealthUpgrades.Limit( target ) && target is Component owner )
 			owner.GameObject.AddComponent<MegahealthDecay>().Target = owner;
 		GetComponent<SupplyOrigin>()?.Collected( inventory );
+		if ( inventory.GetComponentInParent<PlayerController>() is { } player )
+			PickupFeedback.Show( player, $"You receive {Amount} health" );
 		if ( SoundPath is not null ) MapAudio.Play( SoundPath, inventory.WorldPosition );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", inventory.GameObject ) );
 		GameObject.Destroy();
