@@ -152,7 +152,7 @@ internal sealed class SourceModel( SourceGameMount mount, string path, (MdlFile 
 			}
 		}
 		Rotation? heading = null;
-		if ( mount is Hl2.Mount && !mdl.IsStaticProp && mdl.TotalVertices > 0
+		if ( !mdl.IsStaticProp && mdl.TotalVertices > 0
 			&& (referencePose is null || (mdl.QuaternionBones.Length > 0 && animations?.Clips.Count > 0)) )
 		{
 			try
