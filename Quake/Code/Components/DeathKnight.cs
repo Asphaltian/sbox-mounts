@@ -26,7 +26,8 @@ public sealed class DeathKnight : Monster
 	private GameObject enemy;
 	private TimeSince elapsed;
 	private TimeUntil finish, nextCharge;
-	private int nextFrame, combo;
+	private int nextFrame;
+	private DeathKnightMeleeSequence meleeSequence;
 
 	internal void BeginAttack()
 	{
@@ -36,8 +37,13 @@ public sealed class DeathKnight : Monster
 		var delta = enemy.WorldPosition - WorldPosition;
 		if ( delta.LengthSquared < 80 * 80 )
 		{
-			Action = Activity.Slice + combo;
-			combo = (combo + 1) % 3;
+			if ( !meleeSequence.IsValid() )
+			{
+				var level = Level.IsValid() ? Level : Scene.GetAll<LevelTransition>()
+					.FirstOrDefault( entry => entry.GetComponentInParent<MapInstance>() is { UseMapFromLaunch: true } );
+				meleeSequence = (level?.GameObject ?? Scene).GetOrAddComponent<DeathKnightMeleeSequence>();
+			}
+			Action = meleeSequence.Next();
 			PlayVoice( SlashSound );
 		}
 		else if ( nextCharge <= 0 && System.MathF.Abs( delta.z ) <= 20 )
@@ -117,4 +123,17 @@ public sealed class DeathKnight : Monster
 public sealed class DeathKnightSword : BaseCombatWeapon
 {
 	public override void PrimaryAttack() => (Holder as DeathKnight)?.BeginAttack();
+}
+
+[Hide]
+public sealed class DeathKnightMeleeSequence : Component
+{
+	private DeathKnight.Activity next = DeathKnight.Activity.Slice;
+
+	internal DeathKnight.Activity Next()
+	{
+		var attack = next;
+		next = attack == DeathKnight.Activity.Sweeps ? DeathKnight.Activity.Slice : attack + 1;
+		return attack;
+	}
 }
