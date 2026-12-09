@@ -59,26 +59,3 @@ public abstract class MeleeWeapon : ImpactWeapon
 }
 
 public sealed class Axe : MeleeWeapon { }
-
-public sealed class AxeView : BaseWeaponModel
-{
-	private int firstFrame;
-	private TimeSince swing;
-
-	public override void OnAttack( Vector3? hitPoint = null, Vector3? origin = null )
-	{
-		base.OnAttack( hitPoint, origin );
-		firstFrame = Game.Random.Int( 0, 1 ) * 4 + 1;
-		swing = 0;
-		Renderer.Animation.Parameters.TrySet( "frame", (float)firstFrame );
-	}
-
-	protected override void OnUpdate()
-	{
-		base.OnUpdate();
-		if ( firstFrame == 0 ) return;
-		int step = (int)(swing.Relative * 10);
-		if ( step >= 4 ) firstFrame = 0;
-		Renderer.Animation.Parameters.TrySet( "frame", firstFrame == 0 ? 0f : firstFrame + step );
-	}
-}

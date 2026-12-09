@@ -19,6 +19,25 @@ public abstract partial class Weapon : BaseCombatWeapon
 		Glyphs.Draw( painter, Charset, "+", new Rect( center.x - half, center.y - half, 2 * half, 2 * half ), scale );
 	}
 
+	protected override void ModifyCamera( CameraComponent camera, ref CameraView view )
+	{
+		base.ModifyCamera( camera, ref view );
+		if ( Owner is not { ThirdPerson: false } player ) return;
+		var speed = player.Velocity.WithZ( 0 ).Length;
+		var cycle = (Time.Now % 0.6f) * (2 * System.MathF.PI / 0.6f);
+		viewBob = System.Math.Clamp( speed * 0.02f * (0.3f + 0.7f * System.MathF.Sin( cycle )), -7f, 4f );
+		view.Position += Vector3.Up * viewBob;
+	}
+
+	private float viewBob;
+
+	protected override void PlaceViewModel( CameraComponent camera, in CameraView view )
+	{
+		base.PlaceViewModel( camera, view );
+		if ( ViewModel.IsValid() && Owner is { ThirdPerson: false } )
+			ViewModel.WorldPosition += view.Rotation.Forward * (0.4f * viewBob);
+	}
+
 	protected override void OnEnabled()
 	{
 		base.OnEnabled();

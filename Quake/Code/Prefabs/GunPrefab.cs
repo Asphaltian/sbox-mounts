@@ -142,6 +142,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		{
 			bool axe = definition == Gun.Axe;
 			bool cycling = view && (definition.IsNailgun || definition == Gun.Lightning || definition == Gun.Laser);
+			bool firing = view && (definition == Gun.Shotgun || definition == Gun.Double || definition == Gun.Rocket || definition == Gun.Grenade);
 			var path = !view && axe ? $"{Parent.Path}/axe.vmdl" : Host.AssetPath( game, view ? definition.ViewModel : definition.WorldModel, "vmdl" );
 			if ( path is null || Model.Load( path ) is not { IsError: false } model ) return null;
 			var builder = new PrefabBuilder().WithName( Path );
@@ -162,10 +163,21 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 					renderer.RenderOptions.Game = false;
 					renderer.RenderOptions.Overlay = true;
 					renderer.UseAnimGraph = true;
-					var sequence = axe ? "frame.frames" : definition == Gun.Mjolnir ? "strike.weapon" : definition == Gun.Laser ? "0-5.frames" : cycling ? "shot.frames" : "shot.weapon";
+					var sequence = definition switch
+					{
+						_ when axe => "0-8.frames",
+						_ when firing => "0-6.frames",
+						_ when definition == Gun.Lightning => "0-4.frames",
+						_ when definition == Gun.Nail || definition == Gun.SuperNail => "0-8.frames",
+						_ when definition == Gun.Laser => "0-5.frames",
+						_ when definition == Gun.Mjolnir => "strike.weapon",
+						_ when cycling => "shot.frames",
+						_ => "shot.weapon"
+					};
 					renderer.Animation.Graph = Graph.Load( $"{path}/{sequence}.ag" );
 				}
-				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();
+				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : firing ? go.AddComponent<FiringWeaponView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();
+				if ( presentation is AxeView swing ) swing.FrameCount = 4;
 				if ( presentation is CyclingWeaponView cycle )
 				{
 					cycle.Frames = definition == Gun.Lightning ? 4 : definition == Gun.Laser ? 2 : 8;
