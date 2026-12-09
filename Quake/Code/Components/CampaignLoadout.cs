@@ -7,12 +7,14 @@ public sealed class CampaignLoadout : Component
 {
 	private const string Setting = "quake.player_arrival";
 	[ConVar( Setting )] private static string Arrival { get; set; } = "";
+	[Property] public bool UsesCapacityUpgrades { get; set; }
+	[Property] public Mods.MachineGames.CoopSpawns CoopSpawns { get; set; }
 	[Property] public string[] Weapons { get; set; }
 	[Property] public BaseAmmoResource[] AmmoPools { get; set; }
 
-	private sealed record PlayerState( float Health, ArmorGrade Grade, int Armor, int Guns, int Equipped, int[] Ammo );
-	private sealed record Handoff( string Destination, Dictionary<Guid, PlayerState> Players );
-	private Dictionary<Guid, PlayerState> arrivals;
+	private sealed record PlayerState( float Health, Armor.Tier Grade, int Armor, int Guns, int Equipped, int[] Ammo, int HealthFlags = 0, Dictionary<string, int> AmmoFlags = null );
+	private sealed record Handoff( string Destination, Dictionary<long, PlayerState> Players );
+	private Dictionary<long, PlayerState> arrivals;
 	private readonly HashSet<BaseInventoryComponent> equipped = [];
 	private TimeUntil nextCheck;
 
@@ -28,13 +30,20 @@ public sealed class CampaignLoadout : Component
 			arrivals = handoff.Players;
 	}
 
-	internal void CarryTo( string destination )
+	internal void CarryTo( string destination, bool newGamePlus )
 	{
-		var states = new Dictionary<Guid, PlayerState>();
+		var states = new Dictionary<long, PlayerState>();
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 		{
 			var inventory = player.GetComponentInChildren<BaseInventoryComponent>();
 			if ( !inventory.IsValid() || Vitals( player ) is not { Health: > 0 } vitals ) continue;
+			if ( newGamePlus )
+			{
+				var ammo = new int[AmmoPools.Length];
+				if ( ammo.Length > 0 ) ammo[0] = 25;
+				states[Owner( player )] = new( 50, default, 0, 3, 1, ammo );
+				continue;
+			}
 			var armor = player.GetComponent<Armor>();
 			int guns = 0, selected = -1;
 			foreach ( var item in inventory.Items.OfType<Weapon>() )
@@ -44,15 +53,31 @@ public sealed class CampaignLoadout : Component
 				guns |= 1 << index;
 				if ( item == inventory.ActiveItem ) selected = index;
 			}
-			states[Owner( player )] = new( Math.Clamp( vitals.Health, 50, 100 ), armor?.Grade ?? default,
-				armor?.Points ?? 0, guns, selected, AmmoPools.Select( inventory.GetAmmo ).ToArray() );
+			states[Owner( player )] = new( Math.Clamp( vitals.Health, 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) ), armor?.Grade ?? default,
+				armor?.Points ?? 0, guns, selected, AmmoPools.Select( inventory.GetAmmo ).ToArray(), player.GetComponent<Mods.Mg3.HealthUpgrades>()?.Flags ?? 0,
+				inventory.GetComponent<Mods.Mg3.AmmoUpgrades>()?.Flags.ToDictionary( p => p.Key, p => p.Value ) );
 		}
 		if ( states.Count == 0 ) return;
 		LaunchArguments.GameSettings ??= new();
 		LaunchArguments.GameSettings[Setting] = Json.Serialize( new Handoff( destination, states ) );
 	}
 
-	private static Guid Owner( PlayerController player ) => player.Network.Owner?.Id ?? Guid.Empty;
+	internal int PartyWeapons()
+	{
+		int mask = 0;
+		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
+		{
+			if ( player.GetComponentInChildren<BaseInventoryComponent>() is not { } inventory ) continue;
+			foreach ( var gun in inventory.Items.OfType<Weapon>() )
+			{
+				int index = Array.FindIndex( Weapons, path => Matches( gun, path ) );
+				if ( index is >= 0 and < 8 ) mask |= 1 << index;
+			}
+		}
+		return mask;
+	}
+
+	private static long Owner( PlayerController player ) => player.Network.Owner?.SteamId.Value ?? 0;
 	internal static IDamageable Vitals( PlayerController player ) =>
 		player.GetComponents<IDamageable>().FirstOrDefault( target => target.MaxHealth > 0 );
 
@@ -61,6 +86,7 @@ public sealed class CampaignLoadout : Component
 		if ( !Networking.IsHost || nextCheck > 0 ) return;
 		nextCheck = 0.25f;
 		if ( GetComponentInParent<MapInstance>() is not { UseMapFromLaunch: true, IsLoaded: true } ) return;
+		if ( CoopSpawns.IsValid() ) CoopSpawns.Refresh();
 		equipped.RemoveWhere( inventory => !inventory.IsValid() );
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 		{
@@ -75,7 +101,17 @@ public sealed class CampaignLoadout : Component
 	private void Equip( PlayerController player, BaseInventoryComponent inventory, PlayerState state )
 	{
 		// The first two entries in the Quake arsenal are the axe and shotgun.
-		int guns = state?.Guns ?? 3;
+		if ( UsesCapacityUpgrades )
+		{
+			var upgrades = inventory.GetOrAddComponent<Mods.Mg3.AmmoUpgrades>();
+			upgrades.Configure( AmmoPools );
+			if ( state?.AmmoFlags is { } flags )
+				foreach ( var (key, value) in flags ) upgrades.Flags[key] = value;
+			player.GetOrAddComponent<Mods.Mg3.HealthUpgrades>().Flags = state?.HealthFlags ?? 0;
+			if ( state is null && Vitals( player ) is { } initial ) initial.Health = System.Math.Min( initial.Health, Mods.Mg3.HealthUpgrades.Limit( initial ) );
+		}
+		int checkpoint = CoopSpawns.IsValid() ? CoopSpawns.Weapons : 0;
+		int guns = (state?.Guns ?? 3) | checkpoint;
 		BaseInventoryItem selected = null;
 		for ( int i = 0; i < Weapons.Length; i++ )
 		{
@@ -88,11 +124,17 @@ public sealed class CampaignLoadout : Component
 			var pool = AmmoPools[i];
 			if ( pool is null ) continue;
 			int reserve = state?.Ammo is { } ammo && i < ammo.Length ? ammo[i] : inventory.GetAmmo( pool );
-			inventory.SetAmmo( pool, Math.Clamp( reserve, i == 0 ? 25 : 0, pool.MaxReserve ) );
+			if ( checkpoint != 0 )
+			{
+				if ( i == 1 && (guns & 24) != 0 ) reserve = 30;
+				if ( i == 2 && (guns & 96) != 0 ) reserve = 4;
+				if ( i == 3 && (guns & 128) != 0 ) reserve = 12;
+			}
+			inventory.SetAmmo( pool, Math.Clamp( reserve, i == 0 ? 25 : 0, Mods.Mg3.AmmoUpgrades.Limit( inventory, pool ) ) );
 		}
 		if ( state is not null && Vitals( player ) is { } vitals )
 		{
-			vitals.Health = Math.Clamp( state.Health, 50, 100 );
+			vitals.Health = Math.Clamp( state.Health, 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) );
 			if ( state.Armor > 0 ) player.GetOrAddComponent<Armor>().Equip( state.Grade, state.Armor );
 		}
 		if ( selected.IsValid() ) inventory.Switch( selected );

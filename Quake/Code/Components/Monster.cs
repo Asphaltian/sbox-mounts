@@ -17,10 +17,12 @@ public abstract class Monster : BaseCombatNpc
 	[Property] public Graph Death { get; set; }
 	[Property] public Graph DeathC { get; set; }
 	[Property] public string Backpack { get; set; }
+	[Property] public string DeathReplacement { get; set; }
 	[Property] public string[] Gibs { get; set; }
 	[Property] public string DeathSound { get; set; }
 	[Property] public string GibSound { get; set; }
 	[Property] public Doo OnKilled { get; set; }
+	[Property] public Mods.Mg3.HealthRelay[] HealthRelays { get; set; }
 	[Property] public LevelTransition Level { get; set; }
 	protected abstract float GibThreshold { get; }
 	public override Relationship GetRelationship( GameObject other )
@@ -87,6 +89,7 @@ public abstract class Monster : BaseCombatNpc
 	{
 		if ( !Networking.IsHost || Health <= 0 || ActiveSchedule is CombatEngageSchedule || awakenedBy.IsValid() ) return;
 		if ( !user.IsValid() || user.GetComponentInParent<PlayerController>() is not { } player
+			|| GetDisposition( player.GameObject ) != Disposition.Hostile
 			|| player.GetComponent<RingOfShadows>() is { Effective: true } ) return;
 		awakenedBy = player.GameObject;
 		EndCurrentSchedule();
@@ -113,6 +116,7 @@ public abstract class Monster : BaseCombatNpc
 		return schedule;
 	}
 
+	[Property] public string MapTarget { get; set; }
 	private float healthBeforeHit;
 	private float deathHealth;
 
@@ -130,6 +134,9 @@ public abstract class Monster : BaseCombatNpc
 	{
 		base.OnDamaged( hit );
 		deathHealth = healthBeforeHit - hit.AcceptedDamage;
+		if ( Networking.IsHost && hit.AcceptedDamage > 0 && HealthRelays is not null )
+			foreach ( var relay in HealthRelays )
+				if ( relay.IsValid() ) relay.Check( healthBeforeHit, MaxHealth, hit.Instigator );
 		if ( Health <= 0 || hit.AcceptedDamage <= 0 ) return;
 		OnPain( hit.AcceptedDamage );
 		if ( Level.IsValid() && Level.Skill == Skill.Nightmare ) NextPain = 5;
@@ -137,7 +144,19 @@ public abstract class Monster : BaseCombatNpc
 
 	protected override void OnDeath( IDamageable.DeathEvent death )
 	{
-		if ( Networking.IsHost && Level.IsValid() ) Level.MonsterKilled();
+		if ( Networking.IsHost )
+		{
+			if ( DeathReplacement is not null && PrefabFile.Load( DeathReplacement ) is { } prefab )
+			{
+				var actor = GameObject.Clone( prefab, WorldTransform );
+				var successor = actor.GetComponent<Monster>();
+				successor.Level = Level;
+				successor.OnKilled = OnKilled;
+				if ( successor is Zombie && successor.Weapon.IsValid() ) successor.Weapon.Npc = successor.Weapon.Npc with { MaxRange = 100 };
+				if ( Networking.IsActive ) actor.NetworkSpawn();
+			}
+			else if ( Level.IsValid() ) Level.MonsterKilled();
+		}
 		RunDoo( OnKilled );
 		base.OnDeath( death );
 	}
@@ -145,7 +164,7 @@ public abstract class Monster : BaseCombatNpc
 	protected override GameObject CreateRagdoll()
 	{
 		if ( !Renderer.IsValid() ) return null;
-		if ( deathHealth < GibThreshold )
+		if ( DeathReplacement is not null || deathHealth < GibThreshold )
 		{
 			PlayVoice( GibSound );
 			return ThrowGibs();
@@ -154,6 +173,7 @@ public abstract class Monster : BaseCombatNpc
 		var corpse = new GameObject( true, $"{DisplayName} corpse" ) { WorldTransform = Renderer.WorldTransform };
 		var remains = corpse.AddComponent<MonsterCorpse>();
 		remains.Health = deathHealth;
+		remains.MapTarget = MapTarget;
 		remains.Head = Gibs?.FirstOrDefault();
 		var skin = corpse.AddComponent<SkinnedModelRenderer>();
 		skin.Model = Renderer.Model;

@@ -7,12 +7,15 @@ partial class AliasModel
 {
 	private readonly record struct Pose( string Name, float Duration );
 	private Pose[] animation;
-	private static string Channel( int index ) => $"pose_{index}";
+	internal static string Channel( int index ) => $"pose_{index}";
 
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
 		switch ( System.IO.Path.GetExtension( name ).ToLowerInvariant() )
 		{
+			case ".vmat" when name == "translucent.vmat":
+				type = ResourceType.Material;
+				return new SkinMaterial( 0, translucent: true );
 			case ".vmat" when int.TryParse( System.IO.Path.GetFileNameWithoutExtension( name.AsSpan() ), out int skin ) && skin >= 0:
 				type = ResourceType.Material;
 				return new SkinMaterial( skin );
@@ -103,10 +106,21 @@ partial class AliasModel
 					frame = frame[..^4];
 				return SequenceName( frame ).Equals( action, StringComparison.OrdinalIgnoreCase );
 			}
-			int first = Array.FindIndex( poses, Matches );
-			if ( first < 0 ) return null;
-			int end = first + 1;
-			while ( end < poses.Length && Matches( poses[end] ) ) end++;
+			int first, end;
+			int dash = action.IndexOf( '-' );
+			if ( dash > 0 && int.TryParse( action.AsSpan( 0, dash ), out first )
+				&& int.TryParse( action.AsSpan( dash + 1 ), out int lastFrame ) )
+			{
+				if ( first < 0 || lastFrame < first || lastFrame >= poses.Length ) return null;
+				end = lastFrame + 1;
+			}
+			else
+			{
+				first = Array.FindIndex( poses, Matches );
+				if ( first < 0 ) return null;
+				end = first + 1;
+				while ( end < poses.Length && Matches( poses[end] ) ) end++;
+			}
 
 			var ends = new float[end - first];
 			float step = poses[first].Duration;

@@ -12,10 +12,21 @@ partial class MapBuilder
 		var pivot = new GameObject( world, true, entity.TargetName ?? entity.TypeName )
 			{ WorldPosition = entity.Position, NetworkMode = NetworkMode.Object };
 		RotatingBrush controller;
-		if ( entity.TypeName == "func_rotate_door" )
+		if ( entity.TypeName == "func_clock" )
+		{
+			var clock = pivot.AddComponent<Clock>();
+			var direction = MoveDirection( entity );
+			clock.Axis = new Angles( -direction.y, -direction.z, -direction.x );
+			float period = entity.GetValue<float>( "count" );
+			clock.Period = period > 0 ? period : 60;
+			clock.StartTurns = entity.GetValue<float>( "cnt" ) / 12;
+			Wire( entity.GetString( "event" ), entity.GetString( "killtarget" ), entity.GetValue<float>( "delay" ), action => clock.OnRevolution = action );
+			controller = clock;
+		}
+		else if ( entity.TypeName == "func_rotate_door" )
 		{
 			var door = pivot.AddComponent<RotatingDoor>();
-			door.OpenAngles = entity.GetValue<Angles>( "angles", new Angles( 0, entity.Angle, 0 ) );
+			door.OpenAngles = entity.Angles;
 			float seconds = entity.GetValue<float>( "speed" );
 			door.Duration = seconds > 0 ? seconds : 2;
 			door.StayOpen = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
@@ -33,6 +44,28 @@ partial class MapBuilder
 			}
 			RegisterInput( entity.TargetName, door, "Quake.Mods.Hipnotic.RotatingDoor.Activate" );
 			controller = door;
+		}
+		else if ( entity.TypeName == "func_rotate_train" )
+		{
+			var train = pivot.AddComponent<RotatingTrain>();
+			SoundEvent Sample( string name ) => string.IsNullOrEmpty( name ) ? null : BuildSoundEvent( $"sound/{name}" );
+			bool standard = entity.GetValue<int>( "sounds" ) == 1;
+			train.MoveSound = Sample( entity.GetString( "noise1" ) ?? (standard ? "plats/train1.wav" : null) );
+			train.StopSound = Sample( entity.GetString( "noise" ) ?? (standard ? "plats/train2.wav" : null) );
+			var nodes = ReadRoute( entity.GetString( "path" ), e => e, out var loop );
+			train.Stops = nodes.Select( e => new RotatingTrain.Stop( e.Position, e.Angles, e.GetValue<Angles>( "rotate" ),
+				e.GetValue<int>( "spawnflags" ), e.GetValue<float>( "speed" ), e.GetValue<float>( "wait" ), e.GetValue<float>( "dmg" ),
+				Sample( e.GetString( "noise1" ) ), Sample( e.GetString( "noise" ) ), null ) ).ToArray();
+			for ( int i = 0; i < nodes.Length; i++ )
+			{
+				int index = i;
+				Wire( nodes[i].GetString( "event" ), null, 0, action => train.Stops[index] = train.Stops[index] with { OnLeave = action } );
+			}
+			train.Loop = loop;
+			train.Speed = entity.GetValue( "speed", 100f );
+			train.AutoStart = string.IsNullOrEmpty( entity.TargetName );
+			RegisterInput( entity.TargetName, train, "Quake.Mods.Hipnotic.RotatingTrain.Activate" );
+			controller = train;
 		}
 		else
 		{

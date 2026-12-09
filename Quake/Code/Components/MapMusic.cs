@@ -3,7 +3,7 @@ namespace Quake;
 [Hide]
 public sealed class MapMusic : Component
 {
-	[Property] public string Track { get; set; }
+	[Property, Sync( SyncFlags.FromHost ), Change( nameof( OnTrackChanged ) )] public string Track { get; set; }
 	[Property] public string IntermissionTrack { get; set; }
 	[Property] public string EpisodeTrack { get; set; }
 	private SoundHandle playback;
@@ -14,6 +14,16 @@ public sealed class MapMusic : Component
 		{ Intermission: true } => IntermissionTrack,
 		_ => Track
 	} );
+
+	public void SelectTrack( string track )
+	{
+		if ( Networking.IsHost && Track != track ) Track = track;
+	}
+
+	private void OnTrackChanged( string previous, string current )
+	{
+		if ( GetComponent<LevelTransition>() is not { Intermission: true } ) Play( current );
+	}
 
 	internal void Play( string track )
 	{

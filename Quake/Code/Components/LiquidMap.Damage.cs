@@ -16,10 +16,10 @@ public sealed partial class LiquidMap
 
 		internal float AirRemaining( float time ) => airUntil - time;
 
-		internal (int Drowning, int Burn) Tick( float time, int depth, Liquid kind, bool suited, bool suppliedAir )
+		internal (int Drowning, int Burn) Tick( float time, int depth, Liquid kind, bool suited, bool suppliedAir, bool lavaSuit = false )
 		{
 			int drowning = 0, burn = 0;
-			if ( depth < 3 || suited || suppliedAir )
+			if ( depth < 3 || suited || suppliedAir || lavaSuit )
 			{
 				airUntil = time + 12;
 				drownDamage = 2;
@@ -32,7 +32,7 @@ public sealed partial class LiquidMap
 				nextDrown = time + 1;
 			}
 
-			if ( time >= nextBurn && (kind == Liquid.Lava || kind == Liquid.Slime && !suited) )
+			if ( !lavaSuit && time >= nextBurn && (kind == Liquid.Lava || kind == Liquid.Slime && !suited) )
 			{
 				burn = (kind == Liquid.Lava ? 10 : 4) * depth;
 				nextBurn = time + (kind == Liquid.Lava && !suited ? 0.2f : 1f);
@@ -86,7 +86,8 @@ public sealed partial class LiquidMap
 			var wetsuit = player.GetComponent<Mods.Hipnotic.Wetsuit>();
 			bool suppliedAir = wetsuit is { Effective: true };
 			if ( suppliedAir && depth >= 2 ) wetsuit.Breathe();
-			var (drown, burn) = exposure.Tick( Time.Now, depth, kind, player.GetComponent<Biosuit>()?.Effective == true, suppliedAir );
+			bool lavaSuit = player.GetComponent<Mods.Mg3.LavaSuit>() is { Effective: true };
+			var (drown, burn) = exposure.Tick( Time.Now, depth, kind, player.GetComponent<Biosuit>()?.Effective == true, suppliedAir, lavaSuit );
 			if ( drown > 0 ) actor.OnDamage( new DamageInfo( drown, GameObject, GameObject ) { Position = feet, Tags = ["drown"] } );
 			if ( burn > 0 && player.IsValid() && actor.Health > 0 )
 				actor.OnDamage( new DamageInfo( burn, GameObject, GameObject ) { Position = feet, Tags = [kind == Liquid.Lava ? "burn" : "acid"] } );

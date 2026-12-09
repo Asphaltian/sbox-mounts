@@ -1,29 +1,9 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Quake.BSP;
-
-internal enum LumpType : int
-{
-	Entities,
-	Planes,
-	Textures,
-	Vertices,
-	Visibility,
-	Nodes,
-	TexInfo,
-	Faces,
-	Lighting,
-	ClipNodes,
-	Leafs,
-	MarkSurfaces,
-	Edges,
-	SurfEdges,
-	Models,
-
-	Count,
-}
 
 [Flags]
 internal enum SurfaceFlags
@@ -137,10 +117,18 @@ internal readonly struct Lump
 		Length = length;
 	}
 
+	public int Count( int stride )
+	{
+		if ( Length % stride != 0 ) throw new InvalidDataException( $"Incomplete {stride}-byte BSP record at lump offset {Offset}." );
+		return Length / stride;
+	}
+
 	public static Lump ReadFromStream( BinaryReader reader )
 	{
 		int offset = reader.ReadInt32();
 		int length = reader.ReadInt32();
+		if ( offset < 0 || length < 0 || (long)offset + length > reader.BaseStream.Length )
+			throw new InvalidDataException( $"BSP lump at {offset} with length {length} exceeds the file." );
 		return new Lump( offset, length );
 	}
 }
@@ -250,31 +238,11 @@ internal partial class File
 	public Vector3[] Vertices { get; private set; }
 	public TexInfo[] TexInfos { get; private set; }
 	public Face[] Faces { get; private set; }
-	public ushort[] MarkSurfaces { get; private set; }
 	public Edge[] Edges { get; private set; }
 	public int[] SurfEdges { get; private set; }
 	public Model[] Models { get; private set; }
 	public byte[] LightmapData { get; private set; }
 	public List<ObjectEntry> Entities { get; private set; } = [];
-
-	public static readonly int[] StructSizes =
-	[
-		0,
-		20,
-		40,
-		12,
-		0,
-		32,
-		40,
-		20,
-		0,
-		12,
-		28,
-		4,
-		4,
-		4,
-		64,
-	];
 
 	public File( Stream stream, bool readLiquids = false )
 	{
@@ -297,14 +265,13 @@ internal partial class File
 				throw new ArgumentException( "Not a Quake 1 BSP file" );
 		}
 
-		Planes = ReadLump<Plane>( stream, Header.Planes, LumpType.Planes );
-		Vertices = ReadLump<Vector3>( stream, Header.Vertices, LumpType.Vertices );
-		TexInfos = ReadLump<TexInfo>( stream, Header.TexInfo, LumpType.TexInfo );
+		Planes = ReadLump<Plane>( stream, Header.Planes );
+		Vertices = ReadLump<Vector3>( stream, Header.Vertices );
+		TexInfos = ReadLump<TexInfo>( stream, Header.TexInfo );
 		Faces = ReadFaces( stream, bsp2 );
-		MarkSurfaces = ReadLump<ushort>( stream, Header.MarkSurfaces, LumpType.MarkSurfaces );
 		Edges = ReadEdges( stream, bsp2 );
-		SurfEdges = ReadLump<int>( stream, Header.SurfEdges, LumpType.SurfEdges );
-		Models = ReadLump<Model>( stream, Header.Models, LumpType.Models );
+		SurfEdges = ReadLump<int>( stream, Header.SurfEdges );
+		Models = ReadLump<Model>( stream, Header.Models );
 		if ( readLiquids && Models.Length > 0 ) ReadLiquids( reader );
 
 		LoadTextures( reader );
@@ -374,7 +341,7 @@ internal partial class File
 	{
 		var lump = Header.Edges;
 		var stride = bsp2 ? 8 : 4;
-		var count = lump.Length / stride;
+		var count = lump.Count( stride );
 		var edges = new Edge[count];
 
 		var buffer = new byte[lump.Length];
@@ -396,7 +363,7 @@ internal partial class File
 	{
 		var lump = Header.Faces;
 		var stride = bsp2 ? 28 : 20;
-		var count = lump.Length / stride;
+		var count = lump.Count( stride );
 		var faces = new Face[count];
 
 		var buffer = new byte[lump.Length];
@@ -437,10 +404,9 @@ internal partial class File
 		return faces;
 	}
 
-	private static T[] ReadLump<T>( Stream stream, Lump lumpInfo, LumpType lumpType ) where T : unmanaged
+	private static T[] ReadLump<T>( Stream stream, Lump lumpInfo ) where T : unmanaged
 	{
-		var size = StructSizes[(int)lumpType];
-		var count = lumpInfo.Length / size;
+		var count = lumpInfo.Count( Unsafe.SizeOf<T>() );
 		var items = new T[count];
 
 		var buffer = new byte[lumpInfo.Length];
@@ -458,45 +424,58 @@ internal partial class File
 
 	private void ParseEntities( string content )
 	{
-		Dictionary<string, string> currentEntity = null;
-		var lines = content.Split( ['\r', '\n'], StringSplitOptions.RemoveEmptyEntries );
+		var text = content.AsSpan();
+		var end = text.IndexOf( '\0' );
+		if ( end >= 0 ) text = text[..end];
 
-		foreach ( var line in lines )
+		Dictionary<string, string> fields = null;
+		string key = null;
+		while ( !(text = text.TrimStart()).IsEmpty )
 		{
-			var trimmedLine = line.Trim();
-
-			if ( trimmedLine.StartsWith( "{" ) )
+			switch ( text[0] )
 			{
-				currentEntity = [];
+				case '{':
+					fields = [];
+					key = null;
+					break;
+				case '}':
+					if ( fields is not null ) Entities.Add( new ObjectEntry( fields ) );
+					fields = null;
+					break;
+				case '"':
+					text = text[1..];
+					var quote = text.IndexOf( '"' );
+					if ( quote < 0 ) return;
+					if ( fields is not null )
+					{
+						if ( key is null ) key = text[..quote].Trim().ToString();
+						else
+						{
+							// Both spellings assign the same Quake entity field in file order.
+							if ( key == "angle" ) fields.Remove( "angles" );
+							else if ( key == "angles" ) fields.Remove( "angle" );
+							fields[key] = text[..quote].ToString();
+							key = null;
+						}
+					}
+					text = text[quote..];
+					break;
+				case '/' when text.StartsWith( "//" ):
+					var newline = text.IndexOfAny( '\r', '\n' );
+					if ( newline < 0 ) return;
+					text = text[newline..];
+					continue;
 			}
-			else if ( trimmedLine.StartsWith( "}" ) )
-			{
-				if ( currentEntity != null )
-				{
-					Entities.Add( new ObjectEntry( currentEntity ) );
-					currentEntity = null;
-				}
-			}
-			else if ( currentEntity != null )
-			{
-				var separatorIndex = trimmedLine.IndexOf( '"', 1 );
-				if ( separatorIndex > 0 )
-				{
-					var key = trimmedLine[1..separatorIndex].Trim();
-					var value = trimmedLine[(separatorIndex + 1)..].Trim().Trim( '"' );
-					currentEntity[key] = value;
-				}
-			}
+			text = text[1..];
 		}
 	}
-
 	internal readonly struct ObjectEntry
 	{
 		public string TypeName { get; init; }
 		public string TargetName { get; init; }
 		public string ParentName { get; init; }
 		public Vector3 Position { get; init; }
-		public float Angle { get; init; }
+		public Angles Angles { get; init; }
 		public Rotation Rotation { get; init; }
 		public Vector3 Scales { get; init; }
 		public Transform Transform { get; init; }
@@ -510,9 +489,9 @@ internal partial class File
 			TargetName = GetValueString( "targetname", null );
 			ParentName = GetValueString( "parentname", null );
 			Position = GetValue<Vector3>( "origin" );
-			Angle = GetValue<float>( "angle" );
+			Angles = TryGetValue<Angles>( "angles", out var angles ) ? angles : new Angles( 0, GetValue<float>( "angle" ), 0 );
 			Scales = GetValue( "scales", Vector3.One );
-			Rotation = Rotation.FromYaw( Angle );
+			Rotation = Rotation.From( Angles );
 			Transform = new( Position, Rotation, Scales );
 		}
 
@@ -526,13 +505,26 @@ internal partial class File
 			return defaultValue;
 		}
 
+		private static T ParseValue<T>( string value )
+		{
+			if ( typeof( T ) != typeof( int ) ) return (T)value.ToType( typeof( T ) );
+
+			// Map fields may have trailing text after their numeric value.
+			var text = value.AsSpan().TrimStart();
+			int end = text[0] is '+' or '-' ? 1 : 0;
+			while ( end < text.Length && char.IsAsciiDigit( text[end] ) ) end++;
+			int.TryParse( text[..end], System.Globalization.NumberStyles.AllowLeadingSign,
+				System.Globalization.CultureInfo.InvariantCulture, out int number );
+			return (T)(object)number;
+		}
+
 		public readonly T GetValue<T>( string key, T defaultValue = default )
 		{
 			var value = GetValueString( key, null );
 			if ( string.IsNullOrWhiteSpace( value ) )
 				return defaultValue;
 
-			return (T)value.ToType( typeof( T ) );
+			return ParseValue<T>( value );
 		}
 
 		public readonly bool TryGetValue<T>( string key, out T outValue )
@@ -544,7 +536,7 @@ internal partial class File
 				return false;
 			}
 
-			outValue = (T)value.ToType( typeof( T ) );
+			outValue = ParseValue<T>( value );
 			return true;
 		}
 

@@ -7,7 +7,28 @@ internal sealed class AmmoPrefab( Ammo ammo, string game, string model, int amou
 	{
 		var pool = GameResource.Load<BaseAmmoResource>( $"mount://{Host.Ident}/{ammo.Pool}" );
 		if ( pool is null ) return false;
-		var pickup = go.AddComponent<AmmoPickup>();
+		AmmoPickup pickup;
+		if ( ammo == Mods.Rogue.Ammunition.LavaNails )
+		{
+			var lava = go.AddComponent<Mods.Rogue.AlternateAmmoPickup>();
+			lava.Nailgun = Host.WeaponPath( game, Gun.LavaNail );
+			lava.SuperNailgun = Host.WeaponPath( game, Gun.SuperLavaNail );
+			pickup = lava;
+		}
+		else if ( ammo == Mods.Rogue.Ammunition.MultiRockets )
+		{
+			var multi = go.AddComponent<Mods.Rogue.AlternateAmmoPickup>();
+			multi.GrenadeLauncher = Host.WeaponPath( game, Gun.MultiGrenade );
+			multi.RocketLauncher = Host.WeaponPath( game, Gun.MultiRocket );
+			pickup = multi;
+		}
+		else if ( ammo == Mods.Rogue.Ammunition.Plasma )
+		{
+			var plasma = go.AddComponent<Mods.Rogue.AlternateAmmoPickup>();
+			plasma.PlasmaGun = Host.WeaponPath( game, Gun.Plasma );
+			pickup = plasma;
+		}
+		else pickup = go.AddComponent<AmmoPickup>();
 		pickup.DisplayName = go.Name;
 		pickup.AmmoType = pool;
 		pickup.Amount = amount;

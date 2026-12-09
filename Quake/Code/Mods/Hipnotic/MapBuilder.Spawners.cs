@@ -4,9 +4,6 @@ partial class MapBuilder
 {
 	private void AddHipnoticSpawner( BSP.File.ObjectEntry entity, GameObject world )
 	{
-		string MonsterPath( string name ) => MonsterPrefab.Types.TryGetValue( name, out var type )
-			? Host.PrefabPath( PakDir, type.Model, type.Path ) : null;
-
 		var flags = entity.GetValue<int>( "spawnflags" );
 		var name = entity.GetString( "spawnfunction" );
 		string prefab = null;

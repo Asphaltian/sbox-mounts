@@ -143,11 +143,23 @@ public partial class GameMount : BaseGameMount
 				var mine = new Mods.Hipnotic.SpikeMinePrefab( game );
 				AddPrefab( context, Mods.Hipnotic.SpikeMinePrefab.Item, mine );
 			}
+			foreach ( var (_, variant, title) in Mods.Rogue.GuardianPrefab.Types )
+			{
+				if ( files.ContainsKey( $"progs/morph_{variant}.mdl" ) )
+					AddPrefab( context, $"npcs/guardian_{variant}.prefab", new Mods.Rogue.GuardianPrefab( game, variant, title ), "npc" );
+			}
 			foreach ( var npc in MonsterPrefab.Types.Values )
 			{
 				if ( !files.ContainsKey( npc.Model ) ) continue;
 				var loader = npc.Create( game );
 				AddPrefab( context, npc.Path, loader, "npc" );
+			}
+			if ( System.IO.Path.GetFileName( game ).Equals( "mg3", System.StringComparison.OrdinalIgnoreCase ) )
+			{
+				AddPrefab( context, Mods.Mg3.GhostPrefab.Item, new Mods.Mg3.GhostPrefab( game ), "npc" );
+				AddPrefab( context, Mods.Mg3.Slime.Item, new SpawnPrefab( game, slime: true ), "npc" );
+				foreach ( var (name, variant) in Mods.Mg3.InfectedPrefab.Types )
+					AddPrefab( context, Mods.Mg3.InfectedPrefab.Item( name ), new Mods.Mg3.InfectedPrefab( game, variant.First, variant.Second, variant.Title ), "npc" );
 			}
 			foreach ( var item in ArtifactItem.Types.Values )
 			{
@@ -155,9 +167,11 @@ public partial class GameMount : BaseGameMount
 				var prefab = new PowerupPrefab( game, item );
 				AddPrefab( context, item.Item, prefab );
 			}
+			if ( files.ContainsKey( Mods.Hipnotic.HornPrefab.ModelFile ) )
+				context.Add( ResourceType.PrefabFile, $"{game}/{Mods.Hipnotic.HornPrefab.Item}", new Mods.Hipnotic.HornPrefab( game ) );
 			if ( files.ContainsKey( ArmorGrades.Model ) )
 			{
-				foreach ( var grade in System.Enum.GetValues<ArmorGrade>() )
+				foreach ( var grade in System.Enum.GetValues<Armor.Tier>() )
 				{
 					var armor = new ArmorPrefab( game, grade );
 					AddPrefab( context, grade.Item(), armor );
@@ -217,7 +231,7 @@ public partial class GameMount : BaseGameMount
 			case ".lmp": context.Add( ResourceType.Texture, fullpath, new TextureLoader( pakDir, path ) ); break;
 			case ".ogg" when path.StartsWith( "music/", System.StringComparison.OrdinalIgnoreCase ):
 			case ".wav": context.Add( ResourceType.Sound, fullpath, new SoundLoader( pakDir, path ) ); break;
-			case ".bsp" when PickupModels.Contains( path ): context.Add( ResourceType.Model, fullpath, new BrushModel( pakDir, path ) ); break;
+			case ".bsp" when PickupModels.Contains( path ) || path.StartsWith( "maps/bmodel/", System.StringComparison.OrdinalIgnoreCase ): context.Add( ResourceType.Model, fullpath, new BrushModel( pakDir, path ) ); break;
 			case ".bsp": context.Add( ResourceType.Scene, fullpath, new MapLoader( pakDir, path ) ); break;
 		}
 	}

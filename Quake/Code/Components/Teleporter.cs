@@ -32,15 +32,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 			if ( !Destination.IsValid() || !player.IsValid() ) return;
 			var arrival = Destination.WorldTransform;
 			PlayEffects( player.WorldPosition, arrival );
-			var position = arrival.Position;
-			var radius = player.BodyRadius;
-			Telefrag.Place( player.GameObject, position, new BBox( new Vector3( -radius, -radius, 0 ), new Vector3( radius, radius, player.CurrentHeight ) ), true );
-			if ( player.IsProxy && player.Network.Owner is { } owner )
-			{
-				using var recipient = Rpc.FilterInclude( owner );
-				MoveOwner( player.GameObject, position, arrival.Rotation );
-			}
-			else MovePlayer( player, position, arrival.Rotation );
+			PlacePlayer( player, arrival.Position, arrival.Rotation );
 			return;
 		}
 
@@ -72,23 +64,43 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 	private void ShowSplash( Vector3 from, Vector3 to )
 	{
 		if ( Application.IsHeadless || Colors is not { Length: > 0 } ) return;
-		TeleportSplash.Draw( from, Colors );
-		TeleportSplash.Draw( to, Colors );
+		Splash.Teleport( from, Colors );
+		Splash.Teleport( to, Colors );
+	}
+
+	internal static void PlacePlayer( PlayerController player, Vector3 position, Rotation? rotation = null )
+	{
+		float radius = player.BodyRadius;
+		Telefrag.Place( player.GameObject, position, new BBox( new Vector3( -radius, -radius, 0 ), new Vector3( radius, radius, player.CurrentHeight ) ), true );
+		RelocatePlayer( player, position, rotation, rotation?.Forward * 300 );
+	}
+
+	internal static void RelocatePlayer( PlayerController player, Vector3 position, Rotation? rotation, Vector3? velocity )
+	{
+		if ( player.IsProxy && player.Network.Owner is { } owner )
+		{
+			using var recipient = Rpc.FilterInclude( owner );
+			MoveOwner( player.GameObject, position, rotation, velocity );
+		}
+		else MovePlayer( player, position, rotation, velocity );
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	private static void MoveOwner( GameObject actor, Vector3 position, Rotation rotation )
+	private static void MoveOwner( GameObject actor, Vector3 position, Rotation? rotation, Vector3? velocity )
 	{
 		if ( actor.IsValid() && !actor.IsProxy && actor.GetComponent<PlayerController>() is { } player )
-			MovePlayer( player, position, rotation );
+			MovePlayer( player, position, rotation, velocity );
 	}
 
-	private static void MovePlayer( PlayerController player, Vector3 position, Rotation rotation )
+	private static void MovePlayer( PlayerController player, Vector3 position, Rotation? rotation, Vector3? velocity )
 	{
 		player.WorldPosition = position;
-		player.EyeAngles = rotation.Angles();
-		player.PreventGrounding( Time.Delta );
-		if ( player.GetComponent<Rigidbody>() is { } body ) body.Velocity = rotation.Forward * 300;
+		if ( rotation is { } direction )
+		{
+			player.EyeAngles = direction.Angles();
+			player.PreventGrounding( Time.Delta );
+			if ( player.GetComponent<Rigidbody>() is { } body ) body.Velocity = velocity.GetValueOrDefault();
+		}
 		player.Transform.ClearInterpolation();
 	}
 }

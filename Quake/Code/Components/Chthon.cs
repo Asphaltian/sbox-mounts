@@ -10,6 +10,7 @@ public sealed class Chthon : Component
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Property] public Graph[] Clips { get; set; }
 	[Property] public Model LavaBall { get; set; }
+	[Property] public Color32[] LavaColors { get; set; }
 	[Property] public string RiseSound { get; set; }
 	[Property] public string SightSound { get; set; }
 	[Property] public string ThrowSound { get; set; }
@@ -33,7 +34,13 @@ public sealed class Chthon : Component
 	public void Activate()
 	{
 		if ( !Networking.IsHost || Action != Activity.Dormant ) return;
+		Rise();
+	}
+
+	internal void Rise()
+	{
 		Set( Activity.Rise );
+		Splash.Lava( WorldPosition + Vector3.Up * 24, LavaColors );
 		Play( RiseSound );
 	}
 
@@ -44,7 +51,7 @@ public sealed class Chthon : Component
 		Play( PainSound );
 	}
 
-	private void Set( Activity action )
+	internal void Set( Activity action )
 	{
 		Action = action;
 		Elapsed = 0;
@@ -52,7 +59,7 @@ public sealed class Chthon : Component
 		if ( GetComponent<BoxCollider>() is { } hull ) hull.Enabled = action is > Activity.Dormant and < Activity.Finished;
 	}
 
-	private void Play( string path )
+	internal void Play( string path )
 	{
 		if ( path is not null ) MapAudio.Play( path, WorldPosition );
 	}
@@ -88,7 +95,12 @@ public sealed class Chthon : Component
 			case Activity.ShockA or Activity.ShockB when Elapsed >= 1: Set( Activity.Attack ); break;
 			case Activity.ShockC when Elapsed >= 1: Set( Activity.Death ); Play( DeathSound ); break;
 			case Activity.Death:
-				if ( events == 0 && Elapsed >= 0.8f ) { events++; Play( RiseSound ); }
+				if ( events == 0 && Elapsed >= 0.8f )
+				{
+					events++;
+					Play( RiseSound );
+					Splash.Lava( WorldPosition + Vector3.Up * 24, LavaColors );
+				}
 				if ( Elapsed >= 0.9f )
 				{
 					Set( Activity.Finished );

@@ -9,16 +9,16 @@ public sealed class PowerShield : Powerup
 	internal string HitSound { get; set; }
 	private TimeUntil nextFlash, nextSound;
 
-	internal void Protect( IDamageable.DamageEvent hit )
+	internal bool Protect( IDamageable.DamageEvent hit )
 	{
 		var source = hit.DamageInfo.Origin;
 		if ( source == Vector3.Zero && hit.Instigator.IsValid() ) source = hit.Instigator.WorldPosition;
 		var direction = (source - WorldPosition).WithZ( 0 );
 		var player = GetComponent<PlayerController>();
 		var facing = Rotation.FromYaw( player.IsValid() ? player.EyeAngles.yaw : WorldRotation.Yaw() );
-		if ( Vector3.Dot( facing.Forward, direction ) < 0 ) return;
+		if ( Vector3.Dot( facing.Forward, direction ) < 0 ) return false;
 
-		hit.AcceptedDamage *= hit.DamageInfo.Tags.Has( "lava_spike" ) ? 0.7f : 0.3f;
+		hit.AcceptedDamage *= hit.DamageInfo.Tags.Has( Nail.LavaDamageTag ) ? 0.7f : 0.3f;
 		if ( nextFlash <= 0 && ModelPath is not null )
 		{
 			nextFlash = 0.3f;
@@ -29,6 +29,7 @@ public sealed class PowerShield : Powerup
 			nextSound = 0.5f;
 			MapAudio.Play( HitSound, WorldPosition );
 		}
+		return true;
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]

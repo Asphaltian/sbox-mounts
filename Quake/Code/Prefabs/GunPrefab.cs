@@ -36,20 +36,24 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			hull.Scale = model.Bounds.Size;
 			go.AddComponent<Rigidbody>();
 			Weapon gun;
-			if ( definition == Gun.Nail || definition == Gun.SuperNail )
+			if ( definition.IsNailgun )
 			{
 				var nailgun = go.AddComponent<Nailgun>();
-				nailgun.Super = definition == Gun.SuperNail;
-				nailgun.Spike = LoadModel( "spike" );
-				if ( nailgun.Super ) nailgun.SuperSpike = LoadModel( "s_spike" );
+				nailgun.Super = definition == Gun.SuperNail || definition == Gun.SuperLavaNail;
+				nailgun.Lava = definition.IsLavaNail;
+				nailgun.Spike = LoadModel( nailgun.Lava ? "lspike" : "spike" );
+				if ( nailgun.Super ) nailgun.SuperSpike = nailgun.Lava ? nailgun.Spike : LoadModel( "s_spike" );
 				nailgun.HoldType = WeaponHolds.Rifle;
 				gun = nailgun;
 			}
-			else if ( definition == Gun.Grenade || definition == Gun.Rocket )
+			else if ( definition == Gun.Grenade || definition == Gun.Rocket || definition == Gun.MultiRocket || definition == Gun.MultiGrenade || definition == Gun.Proximity )
 			{
-				var launcher = go.AddComponent<Launcher>();
-				launcher.Grenade = definition == Gun.Grenade;
-				launcher.Missile = LoadModel( launcher.Grenade ? "grenade" : "missile" );
+				var launcher = definition == Gun.MultiRocket ? go.AddComponent<Mods.Rogue.MultiRocketLauncher>() : definition == Gun.MultiGrenade ? go.AddComponent<Mods.Rogue.MultiGrenadeLauncher>() : definition == Gun.Proximity ? go.AddComponent<Mods.Hipnotic.ProximityGun>() : go.AddComponent<Launcher>();
+				launcher.Grenade = definition == Gun.Grenade || definition == Gun.MultiGrenade || definition == Gun.Proximity;
+				launcher.Missile = LoadModel( definition == Gun.MultiRocket ? "rockup" : definition == Gun.MultiGrenade ? "mervup" : definition == Gun.Proximity ? "proxbomb" : launcher.Grenade ? "grenade" : "missile" );
+				if ( launcher is Mods.Hipnotic.ProximityGun prox ) prox.Warning = Host.AssetPath( game, "sound/hipweap/proxwarn.wav", "vsnd" );
+				if ( launcher is Mods.Rogue.MultiGrenadeLauncher cluster ) cluster.Colors = PaletteBurst.Colors( Host.GetPalette( game ), 230, 5 );
+				if ( launcher is Mods.Rogue.MultiRocketLauncher multi ) multi.MultiplayerMissile = LoadModel( "rockup_d" );
 				launcher.ExplosionSound = Host.AssetPath( game, "sound/weapons/r_exp3.wav", "vsnd" );
 				launcher.ExplosionSprite = Host.AssetPath( game, "progs/s_explod.spr", "sprite" );
 				if ( launcher.Grenade ) launcher.BounceSound = Host.AssetPath( game, "sound/weapons/bounce.wav", "vsnd" );
@@ -65,6 +69,18 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 				laser.HoldType = WeaponHolds.Rifle;
 				gun = laser;
 			}
+			else if ( definition == Gun.Plasma )
+			{
+				var plasma = go.AddComponent<Mods.Rogue.PlasmaGun>();
+				plasma.Bolt = LoadModel( "plasma" );
+				plasma.Colors = PaletteBurst.Colors( Host.GetPalette( game ), 244, 4 );
+				plasma.Impact = Host.AssetPath( game, "sound/plasma/explode.wav", "vsnd" );
+				plasma.Arc = LoadModel( "bolt2" );
+				plasma.ArcSound = Host.AssetPath( game, "sound/weapons/lhit.wav", "vsnd" );
+				plasma.Flight = Host.AssetPath( game, "sound/plasma/flight.wav", "vsnd" );
+				plasma.HoldType = WeaponHolds.Rifle;
+				gun = plasma;
+			}
 			else if ( definition == Gun.Lightning )
 			{
 				var lightning = go.AddComponent<Thunderbolt>();
@@ -72,6 +88,18 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 				lightning.PulseSound = Host.AssetPath( game, "sound/weapons/lhit.wav", "vsnd" );
 				lightning.HoldType = WeaponHolds.Rifle;
 				gun = lightning;
+			}
+			else if ( definition == Gun.Mjolnir )
+			{
+				var hammer = go.AddComponent<Mods.Hipnotic.Mjolnir>();
+				hammer.HoldType = WeaponHolds.Melee;
+				hammer.Handedness = BaseCombatWeapon.WeaponHandedness.Right;
+				hammer.WallSound = Host.AssetPath( game, definition.AttackSample, "vsnd" );
+				hammer.MissSound = Host.AssetPath( game, "sound/knight/sword1.wav", "vsnd" );
+				hammer.StrikeSound = Host.AssetPath( game, "sound/hipweap/mjolslap.wav", "vsnd" );
+				hammer.ShockSound = Host.AssetPath( game, "sound/hipweap/mjolhit.wav", "vsnd" );
+				hammer.Bolt = LoadModel( "bolt2" );
+				gun = hammer;
 			}
 			else if ( definition == Gun.Axe )
 			{
@@ -90,7 +118,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			}
 			gun.PickupRenderer = pickup;
 			gun.DisplayName = title;
-			if ( definition.Icon is { } icon ) gun.DisplayIcon = Host.HudPicture( game, $"inv2_{icon}" );
+			if ( definition.Icon is { } icon ) gun.DisplayIcon = Host.HudPicture( game, definition.IsLavaNail || definition == Gun.MultiRocket || definition == Gun.MultiGrenade || definition == Gun.Plasma ? icon : $"inv2_{icon}" );
 			gun.ViewModelPrefab = GameObject.GetPrefab( $"{Path}/view.prefab" );
 			gun.WorldModelPrefab = GameObject.GetPrefab( $"{Path}/held.prefab" );
 			gun.UsesAmmo = definition.Ammo is not null;
@@ -99,7 +127,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			gun.StartingAmmo = definition.Rounds;
 			gun.DeployTime = 0;
 			gun.PrimaryDelay = definition.Delay;
-			gun.AttackSound = Host.SoundEvent( game, definition.AttackSample );
+			if ( definition != Gun.Mjolnir ) gun.AttackSound = Host.SoundEvent( game, definition.AttackSample );
 		}
 		return builder.Create();
 	}
@@ -111,7 +139,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 		protected override object Load()
 		{
 			bool axe = definition == Gun.Axe;
-			bool cycling = view && (definition == Gun.Nail || definition == Gun.SuperNail || definition == Gun.Lightning || definition == Gun.Laser);
+			bool cycling = view && (definition.IsNailgun || definition == Gun.Lightning || definition == Gun.Laser);
 			var path = !view && axe ? $"{Parent.Path}/axe.vmdl" : Host.AssetPath( game, view ? definition.ViewModel : definition.WorldModel, "vmdl" );
 			if ( path is null || Model.Load( path ) is not { IsError: false } model ) return null;
 			var builder = new PrefabBuilder().WithName( Path );
@@ -132,7 +160,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 					renderer.RenderOptions.Game = false;
 					renderer.RenderOptions.Overlay = true;
 					renderer.UseAnimGraph = true;
-					var sequence = axe ? "frame.frames" : definition == Gun.Laser ? "fire.frames" : cycling ? "shot.frames" : "shot.weapon";
+					var sequence = axe ? "frame.frames" : definition == Gun.Mjolnir ? "strike.weapon" : definition == Gun.Laser ? "0-5.frames" : cycling ? "shot.frames" : "shot.weapon";
 					renderer.Animation.Graph = Graph.Load( $"{path}/{sequence}.ag" );
 				}
 				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();

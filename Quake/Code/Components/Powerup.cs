@@ -9,6 +9,18 @@ public abstract class Powerup : Component
 
 	protected virtual float Duration => 30;
 
+	protected override void OnStart()
+	{
+		if ( Networking.IsHost && Network.Active ) Network.Refresh( this );
+	}
+
+	internal void Remove()
+	{
+		var owner = GameObject;
+		Destroy();
+		if ( owner.Network.Active ) owner.Network.Refresh( this );
+	}
+
 	internal void Equip( string sound )
 	{
 		Expires = Duration;
@@ -18,7 +30,7 @@ public abstract class Powerup : Component
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost ) return;
-		if ( Expires <= 0 ) Destroy();
+		if ( Expires <= 0 ) Remove();
 		else if ( Expires <= 3 && warning is not null )
 		{
 			MapAudio.Play( warning, WorldPosition );
@@ -59,7 +71,7 @@ public sealed class Pentagram : Powerup
 	}
 }
 
-public enum Artifact { Biosuit, QuadDamage, Pentagram, Ring, EmpathyShield, Wetsuit, PowerShield, AntiGravBelt }
+public enum Artifact { Biosuit, QuadDamage, Pentagram, Ring, EmpathyShield, Wetsuit, PowerShield, AntiGravBelt, LavaSuit }
 
 public sealed class PowerupPickup : BaseInventoryItem
 {
@@ -78,6 +90,7 @@ public sealed class PowerupPickup : BaseInventoryItem
 		if ( !Networking.IsHost || inventory.GetComponentInParent<PlayerController>() is not { } player ) return false;
 		Powerup effect = Kind switch
 		{
+			Artifact.LavaSuit => player.GetOrAddComponent<Mods.Mg3.LavaSuit>(),
 			Artifact.AntiGravBelt => player.GetOrAddComponent<Mods.Rogue.AntiGravBelt>(),
 			Artifact.PowerShield => player.GetOrAddComponent<Mods.Rogue.PowerShield>(),
 			Artifact.Wetsuit => player.GetOrAddComponent<Mods.Hipnotic.Wetsuit>(),

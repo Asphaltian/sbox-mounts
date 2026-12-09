@@ -10,6 +10,20 @@ public sealed partial class LiquidMap : Component
 
 	public enum Liquid { Dry = -1, Water = -3, Slime = -4, Lava = -5 }
 
+	internal static bool ContainsLiquid( PlayerController player, Vector3 point )
+	{
+		foreach ( var map in player.Scene.GetAll<LiquidMap>() )
+			if ( map.Active && map.Sample( point ) != LiquidMap.Liquid.Dry ) return true;
+		if ( !player.Body.IsValid() ) return false;
+		foreach ( var collider in player.Body.Touching )
+		{
+			if ( !collider.IsValid() || !collider.Tags.Has( "water" ) ) continue;
+			if ( collider.GetComponentInParent<WaterBody>() is { } water ? water.Contains( point )
+				: collider.FindClosestPoint( point ).DistanceSquared( point ) < 0.01f ) return true;
+		}
+		return false;
+	}
+
 	public Liquid Sample( Vector3 worldPosition )
 	{
 		var point = WorldTransform.PointToLocal( worldPosition );

@@ -14,6 +14,7 @@ public sealed class Ogre : Monster
 	[Property] public string PainSound { get; set; }
 	[Property] public string SawSound { get; set; }
 	[Property] public string FireSound { get; set; }
+	[Property] public int VolleySize { get; set; } = 1;
 	protected override float GibThreshold => -80;
 
 	private GameObject enemy;
@@ -38,7 +39,7 @@ public sealed class Ogre : Monster
 		{
 			Action = Activity.Shoot;
 			nextFrame = 3;
-			finish = 0.7f;
+			finish = 0.7f + (VolleySize - 1) * 0.3f;
 		}
 	}
 
@@ -47,14 +48,15 @@ public sealed class Ogre : Monster
 		base.OnUpdate();
 		if ( Networking.IsHost && Health > 0 )
 		{
-			int last = Action switch { Activity.Shoot => 3, Activity.Swing or Activity.Smash => 10, _ => -1 };
+			int last = Action switch { Activity.Shoot => VolleySize * 3, Activity.Swing or Activity.Smash => 10, _ => -1 };
 			while ( enemy.IsValid() && nextFrame <= last && AttackTime >= nextFrame * 0.1f )
 			{
-				nextFrame++;
+				int frame = nextFrame;
+				nextFrame += Action == Activity.Shoot ? 3 : 1;
 				if ( Action == Activity.Shoot && Weapon is OgreWeapon gun )
 				{
 					PlayVoice( FireSound );
-					gun.FireGrenade( this, enemy );
+					gun.Fire( this, enemy, frame / 3 - 1 );
 				}
 				else if ( Action != Activity.Shoot ) Saw();
 			}
@@ -66,7 +68,8 @@ public sealed class Ogre : Monster
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
 		if ( Action == Activity.Shoot )
 		{
-			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 6 );
+			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 3 + VolleySize * 3 );
+			if ( frame > 0 ) frame -= 3 * System.Math.Min( (frame - 1) / 3, VolleySize - 1 );
 			Renderer.Animation.Parameters.TrySet( "frame", (float)(frame >= 2 ? frame - 1 : frame) );
 		}
 	}
@@ -92,11 +95,11 @@ public sealed class Ogre : Monster
 	}
 }
 
-public sealed class OgreWeapon : Launcher
+public class OgreWeapon : Launcher
 {
 	public override void PrimaryAttack() => (Holder as Ogre)?.BeginAttack();
 
-	internal void FireGrenade( Ogre ogre, GameObject target )
+	internal virtual void Fire( Ogre ogre, GameObject target, int shot )
 	{
 		if ( Missile is not { IsError: false } ) return;
 		var direction = (target.WorldPosition - ogre.WorldPosition).Normal;

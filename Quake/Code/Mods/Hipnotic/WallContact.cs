@@ -11,16 +11,8 @@ public sealed class WallContact : Component
 
 	internal static WallContact Create( GameObject wall, Model model, float damage )
 	{
-		var touch = new GameObject( wall, true, "Contact" );
-		touch.Tags.Add( "trigger" );
-		// Allow two units per side for the controller hull and its clearance above the floor.
-		var size = model.Bounds.Size;
-		touch.LocalScale = Vector3.One + new Vector3( 4 / System.MathF.Max( size.x, 1 ), 4 / System.MathF.Max( size.y, 1 ), 4 / System.MathF.Max( size.z, 1 ) );
-		var field = touch.AddComponent<ModelCollider>();
-		field.Model = model;
-		field.IsTrigger = true;
 		var hazard = wall.AddComponent<WallContact>();
-		hazard.Field = field;
+		hazard.Field = MapBuilder.BrushContactField( wall, model );
 		hazard.Damage = damage;
 		return hazard;
 	}

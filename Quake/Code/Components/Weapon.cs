@@ -41,6 +41,17 @@ public abstract class Weapon : BaseCombatWeapon
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
+		if ( UsesAmmo && PrimaryAmmoType is { } pool && Mods.Mg3.AmmoUpgrades.Limit( inventory, pool ) != pool.MaxReserve
+			&& inventory.Items.Any( item => item != this && item.Inventory == inventory && item.GetType() == GetType() && item.GameObject.PrefabInstanceSource == GameObject.PrefabInstanceSource ) )
+		{
+			if ( Mods.Mg3.AmmoUpgrades.Give( inventory, pool, StartingAmmo ) )
+			{
+				Collected( inventory );
+				GameObject.Destroy();
+			}
+			return false;
+		}
+
 		var added = base.OnAdding( inventory );
 		if ( GameObject.IsDestroyed ) Collected( inventory );
 		return added;
@@ -49,10 +60,11 @@ public abstract class Weapon : BaseCombatWeapon
 	protected override void OnAdded( BaseInventoryComponent inventory )
 	{
 		if ( CampaignPickup && PrimaryAmmoType is { } ammo && inventory.HasAmmo( ammo ) )
-			inventory.GiveAmmo( ammo, StartingAmmo );
+			Mods.Mg3.AmmoUpgrades.Give( inventory, ammo, StartingAmmo );
 
 		CampaignPickup = false;
 		base.OnAdded( inventory );
+		inventory.GetComponent<Mods.Rogue.AlternateLoadout>()?.Unlock( inventory, this );
 		Collected( inventory );
 	}
 

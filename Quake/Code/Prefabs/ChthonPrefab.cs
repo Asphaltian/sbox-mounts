@@ -22,6 +22,7 @@ internal sealed class ChthonPrefab( string game ) : ResourceLoader<GameMount>
 			hull.Enabled = false;
 			var body = new GameObject( go, true, "Body" ) { LocalPosition = Vector3.Up * 24 };
 			var npc = go.AddComponent<Chthon>();
+			npc.LavaColors = Splash.LavaColors( Host.GetPalette( game ) );
 			npc.Renderer = body.AddComponent<SkinnedModelRenderer>();
 			npc.Renderer.Model = model;
 			npc.Renderer.UseAnimGraph = true;

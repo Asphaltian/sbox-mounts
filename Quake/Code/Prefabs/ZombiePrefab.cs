@@ -2,16 +2,19 @@ using Sandbox.Animation;
 
 namespace Quake;
 
-internal sealed class ZombiePrefab( string game ) : MonsterPrefab( game, "progs/zombie.mdl", "Zombie", 48 / 1.8f, 13 / 1.9f )
+internal class ZombiePrefab( string game, string model = "progs/zombie.mdl", string title = "Zombie",
+	float run = 48 / 1.8f, float walk = 13 / 1.9f, float health = 60 ) : MonsterPrefab( game, model, title, run, walk )
 {
+	protected virtual Zombie CreateMonster( GameObject go ) => go.AddComponent<Zombie>();
+
 	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
 	{
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/zombie/{name}.wav", "vsnd" );
-		var zombie = go.AddComponent<Zombie>();
+		var zombie = CreateMonster( go );
 		zombie.Renderer = renderer;
-		zombie.Health = zombie.MaxHealth = 60;
-		zombie.DisplayName = "Zombie";
+		zombie.Health = zombie.MaxHealth = health;
+		zombie.DisplayName = go.Name;
 		zombie.Idle = renderer.Animation.Graph = Clip( "stand.loop" );
 		zombie.Run = Clip( "run.loop" );
 		zombie.Throws = [Clip( "atta" ), Clip( "attb" ), Clip( "attc" )];

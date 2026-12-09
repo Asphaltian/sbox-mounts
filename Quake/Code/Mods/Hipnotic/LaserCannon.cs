@@ -36,28 +36,30 @@ public sealed class LaserCannon : Weapon
 	}
 
 	private void Launch( Vector3 position, Rotation rotation, float damage )
-	{
-		var go = new GameObject( true, "Laser bolt" ) { WorldPosition = position, WorldRotation = rotation };
-		go.AddComponent<TrailModelRenderer>().Model = Bolt;
-		go.AddComponent<LaserBolt>().Launch( this, Attacker, damage );
-		if ( Networking.IsActive ) go.NetworkSpawn();
-	}
+		=> LaserBolt.Launch( GameObject, Attacker, new Transform( position, rotation ), Bolt, damage, Impact, Ricochet );
 }
 
 [Hide]
 public sealed class LaserBolt : Component
 {
-	private LaserCannon weapon;
+	private GameObject weapon;
+	private string impact, ricochet;
 	private GameObject shooter;
 	private float damage;
 	private int contacts;
 	private TimeSince age = 0;
 
-	internal void Launch( LaserCannon cannon, GameObject owner, float amount )
+	internal static void Launch( GameObject weapon, GameObject owner, Transform transform, Model model, float damage, string impact, string ricochet )
 	{
-		weapon = cannon;
-		shooter = owner;
-		damage = amount;
+		var go = new GameObject( true, "Laser bolt" ) { WorldTransform = transform };
+		go.AddComponent<TrailModelRenderer>().Model = model;
+		var bolt = go.AddComponent<LaserBolt>();
+		bolt.weapon = weapon;
+		bolt.shooter = owner;
+		bolt.damage = damage;
+		bolt.impact = impact;
+		bolt.ricochet = ricochet;
+		if ( Networking.IsActive ) go.NetworkSpawn();
 	}
 
 	protected override void OnFixedUpdate()
@@ -77,12 +79,12 @@ public sealed class LaserBolt : Component
 			if ( target is not null )
 			{
 				if ( hit.GameObject.GetComponentInParent<PlayerController>()?.GameObject == shooter ) damage *= 0.5f;
-				target.OnDamage( new DamageInfo( damage, shooter.IsValid() ? shooter : GameObject, weapon.IsValid() ? weapon.GameObject : GameObject )
+				target.OnDamage( new DamageInfo( damage, shooter.IsValid() ? shooter : GameObject, weapon.IsValid() ? weapon : GameObject )
 					{ Origin = start, Position = hit.HitPosition, Hitbox = hit.Hitbox, Tags = ["bullet"] } );
 			}
 			if ( target is not null || contacts >= 3 || hit.StartedSolid || Game.Random.Float() < 0.15f )
 			{
-				if ( weapon.IsValid() && weapon.Impact is { } sound ) MapAudio.Play( sound, WorldPosition );
+				if ( impact is not null ) MapAudio.Play( impact, WorldPosition );
 				GameObject.Destroy();
 				return;
 			}
@@ -91,7 +93,7 @@ public sealed class LaserBolt : Component
 			WorldRotation = Rotation.LookAt( bounce );
 			travel -= start.Distance( hit.EndPosition );
 			damage *= 0.9f;
-			if ( weapon.IsValid() && weapon.Ricochet is { } ricochet ) MapAudio.Play( ricochet, WorldPosition );
+			if ( ricochet is not null ) MapAudio.Play( ricochet, WorldPosition );
 		}
 	}
 }

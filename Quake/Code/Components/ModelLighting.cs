@@ -15,6 +15,8 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 	private int lastTick = -1;
 	private uint lastOverrides;
 	private bool animated;
+	private LightLevels levels;
+	private int lastRevision;
 
 	private Texture texture;
 	private GameObject helper;
@@ -34,6 +36,7 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 		for ( int face = 1; face < 6; ++face )
 			Array.Copy( colors, 0, colors, face * count * 8, count * 8 );
 		animated = Layers?.Any( sample => sample.Style < BrushGeometry.DefaultLightstyles.Length ) == true;
+		levels = GetComponent<LightLevels>();
 		UpdateStyles();
 		texture = Texture.CreateVolume( Grid.x, Grid.y, Grid.z * 6, ImageFormat.RGBA16161616F ).WithData( colors ).Finish();
 		if ( Layers is not { Length: > 0 } ) colors = null;
@@ -54,7 +57,9 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 		if ( Layers is not { Length: > 0 } ) return;
 		int tick = animated ? (int)(Time.Now * 10) : 0;
 		uint overrides = Scene.RenderAttributes.GetUInt( "QuakeLightOverrides" );
-		if ( tick == lastTick && overrides == lastOverrides ) return;
+		int revision = levels.IsValid() ? levels.Revision : 0;
+		if ( tick == lastTick && overrides == lastOverrides && revision == lastRevision ) return;
+		lastRevision = revision;
 		lastTick = tick;
 		lastOverrides = overrides;
 
@@ -67,6 +72,12 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 		}
 		uint off = overrides ^ 0x80000000u;
 		for ( int i = 0; i < 32; i++ ) weights[32 + i] = (off & (1u << i)) == 0 ? 1 : 0;
+		if ( levels.IsValid() )
+			for ( uint mask = levels.Mask; mask != 0; mask &= mask - 1 )
+			{
+				int i = System.Numerics.BitOperations.TrailingZeroCount( mask );
+				weights[32 + i] = levels.Weight( i );
+			}
 
 		bool changed = false;
 		int faceBytes = colors.Length / 6;

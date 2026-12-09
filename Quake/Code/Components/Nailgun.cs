@@ -3,6 +3,7 @@ namespace Quake;
 public sealed class Nailgun : Weapon
 {
 	[Property] public bool Super { get; set; }
+	[Property] public bool Lava { get; set; }
 	[Property] public Model Spike { get; set; }
 	[Property] public Model SuperSpike { get; set; }
 	private float side = 4;
@@ -23,7 +24,7 @@ public sealed class Nailgun : Weapon
 		var position = Holder is PlayerController player ? player.WorldPosition + Vector3.Up * 40 : AimRay.Position + Vector3.Down * 6;
 		if ( !heavy ) position += rotation.Right * side;
 		side = -side;
-		Nail.Launch( Attacker, GameObject, model, new Transform( position, rotation ), heavy ? 18 : 9 );
+		Nail.Launch( Attacker, GameObject, model, new Transform( position, rotation ), heavy ? 18 : 9, lava: Lava );
 		ReportShot();
 	}
 }

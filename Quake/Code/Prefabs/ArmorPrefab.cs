@@ -1,6 +1,6 @@
 namespace Quake;
 
-internal sealed class ArmorPrefab( string game, ArmorGrade grade ) : BoxPickupPrefab( game, ArmorGrades.Model, $"{grade} armor", new Vector3( 0, 0, 28 ) )
+internal sealed class ArmorPrefab( string game, Armor.Tier grade ) : BoxPickupPrefab( game, ArmorGrades.Model, $"{grade} armor", new Vector3( 0, 0, 28 ) )
 {
 	protected override bool Configure( GameObject go, string directory )
 	{

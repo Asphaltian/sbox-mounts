@@ -5,8 +5,7 @@ partial class MapBuilder
 	private void AddSecretDoor( GameObject go, BSP.File.ObjectEntry entity, BSP.Model model )
 	{
 		int flags = entity.GetValue<int>( "spawnflags" );
-		var rotation = entity.TryGetValue<Vector3>( "angles", out var angles )
-			? Rotation.From( angles.x, angles.y, angles.z ) : entity.Rotation;
+		var rotation = entity.Rotation;
 		var side = (flags & 4) != 0 ? -rotation.Up : (flags & 2) != 0 ? -rotation.Right : rotation.Right;
 		var size = model.Maxs - model.Mins + Vector3.One * 2;
 		float Distance( string key, Vector3 axis )

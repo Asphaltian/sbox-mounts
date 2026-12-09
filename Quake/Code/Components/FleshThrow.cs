@@ -7,6 +7,8 @@ public sealed class FleshThrow : BaseCombatWeapon
 	[Property] public string HitSound { get; set; }
 	[Property] public string MissSound { get; set; }
 
+	internal string ImmuneTag { get; set; }
+
 	public override void PrimaryAttack() => (Holder as Zombie)?.BeginThrow();
 
 	internal void Release( Zombie zombie, GameObject enemy, int variant )
@@ -18,17 +20,11 @@ public sealed class FleshThrow : BaseCombatWeapon
 		var go = new GameObject( false, "Flesh" ) { WorldPosition = origin };
 		go.Tags.Add( "projectile" );
 		go.AddComponent<TrailModelRenderer>().Model = Chunk;
-		go.AddComponent<SphereCollider>().Radius = 1;
-		go.AddComponent<PhysicsFilter>().Body = zombie.GameObject;
-		var body = go.AddComponent<Rigidbody>();
-		body.EnhancedCcd = true;
-		body.EnableImpactDamage = false;
-		body.LinearDamping = body.AngularDamping = 0;
-		if ( Scene.PhysicsWorld.Gravity.z < 0 ) body.GravityScale = -800 / Scene.PhysicsWorld.Gravity.z;
-		body.Velocity = ((enemy.WorldPosition + Vector3.Up * 24 - origin).Normal * 600).WithZ( 200 );
-		body.AngularVelocity = new Vector3( 3000, 1000, 2000 ) * (System.MathF.PI / 180);
 		var impact = go.AddComponent<FleshImpact>();
+		impact.Velocity = ((enemy.WorldPosition + Vector3.Up * 24 - origin).Normal * 600).WithZ( 200 );
 		impact.Thrower = zombie.GameObject;
+		impact.Damage = zombie.ThrowDamage();
+		impact.ImmuneTag = ImmuneTag;
 		impact.HitSound = HitSound;
 		impact.MissSound = MissSound;
 		go.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 2.5f;
@@ -39,19 +35,30 @@ public sealed class FleshThrow : BaseCombatWeapon
 }
 
 [Hide]
-public sealed class FleshImpact : Component, Component.ICollisionListener
+public sealed class FleshImpact : Component
 {
 	internal GameObject Thrower;
+	internal float Damage;
+	internal string ImmuneTag;
 	internal string HitSound, MissSound;
-	private bool hit;
+	internal Vector3 Velocity;
 
-	void ICollisionListener.OnCollisionStart( Collision collision )
+	protected override void OnFixedUpdate()
 	{
-		if ( !Networking.IsHost || hit || !collision.Other.GameObject.IsValid() ) return;
-		hit = true;
-		if ( collision.Other.GameObject.GetComponentInParent<IDamageable>() is { } target )
+		if ( !Networking.IsHost ) return;
+		var step = (Velocity + Vector3.Down * (400 * Time.Delta)) * Time.Delta;
+		Velocity += Vector3.Down * (800 * Time.Delta);
+		WorldRotation *= Rotation.From( 3000 * Time.Delta, 1000 * Time.Delta, 2000 * Time.Delta );
+		var hit = ProjectileTrace.Move( this, step.Normal, step.Length, Thrower );
+		if ( !hit.Hit && !hit.StartedSolid ) return;
+		if ( hit.GameObject?.GetComponentInParent<IDamageable>() is { } target )
 		{
-			target.OnDamage( new DamageInfo( 10, Thrower.IsValid() ? Thrower : GameObject, GameObject )
+			if ( ImmuneTag is not null && target is Component actor && actor.GameObject.Tags.Has( ImmuneTag ) )
+			{
+				GameObject.Destroy();
+				return;
+			}
+			target.OnDamage( new DamageInfo( Damage, Thrower.IsValid() ? Thrower : GameObject, GameObject )
 				{ Origin = WorldPosition, Position = WorldPosition } );
 			if ( HitSound is not null ) MapAudio.Play( HitSound, WorldPosition );
 			GameObject.Destroy();
@@ -59,8 +66,7 @@ public sealed class FleshImpact : Component, Component.ICollisionListener
 		else
 		{
 			if ( MissSound is not null ) MapAudio.Play( MissSound, WorldPosition );
-			var body = GetComponent<Rigidbody>();
-			if ( body.IsValid() ) body.Velocity = body.AngularVelocity = Vector3.Zero;
+			Enabled = false;
 		}
 	}
 }

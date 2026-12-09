@@ -5,7 +5,7 @@ namespace Quake;
 
 public sealed class OldOne : Component, Component.IDamageable, ICameraModifier
 {
-	private enum Stage { Idle, Dying, Teleport, Thrash, Finished }
+	public enum Stage { Idle, Dying, Teleport, Thrash, Finished }
 	[Sync( SyncFlags.FromHost )] private Stage Phase { get; set; }
 	[Property] public SkinnedModelRenderer Renderer { get; set; }
 	[Property] public Graph Thrash { get; set; }

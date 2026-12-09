@@ -3,6 +3,7 @@ namespace Quake;
 internal sealed partial class MapBuilder( GameMount Host, string PakDir, string FileName, Skill skill )
 {
 	private BrushGeometry geometry;
+	private GameObject campaign;
 	private Model _worldModel;
 	private readonly Dictionary<int, Model> _brushModels = [];
 
@@ -13,9 +14,11 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 		var file = new Quake.BSP.File( Host.GetFileStream( PakDir, FileName ), readLiquids: true );
 
 		var world = new GameObject( true, "worldspawn" );
+		campaign = new GameObject( world, true, "Campaign" ) { NetworkMode = NetworkMode.Object };
 		var worldspawn = file.Entities.First();
+		AddMapFog( world, file );
 		if ( Host.MusicPath( PakDir, worldspawn.GetValue<int>( "sounds" ) ) is { } music )
-			world.AddComponent<MapMusic>().Track = music;
+			campaign.AddComponent<MapMusic>().Track = music;
 		var skyName = worldspawn.GetString( "sky" );
 		if ( string.IsNullOrWhiteSpace( skyName ) ) skyName = worldspawn.GetString( "_sky" );
 		var skyMaterial = Host.SkyPath( PakDir, skyName ) is { } path ? Material.Load( path ) : null;

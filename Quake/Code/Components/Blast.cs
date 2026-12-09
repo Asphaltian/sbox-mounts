@@ -3,14 +3,14 @@ namespace Quake;
 [Library]
 internal static class Blast
 {
-	internal static void Damage( Component source, GameObject attacker, Vector3 origin, float damage, Component.IDamageable ignore = null )
+	internal static void Damage( Component source, GameObject attacker, Vector3 origin, float damage, Component.IDamageable ignore = null, bool discharge = false )
 	{
 		var targets = source.Scene.FindInPhysics( new Sphere( origin, damage + 40 ) )
 			.Select( obj => obj.GetComponentInParent<Component.IDamageable>() ).OfType<Component>().Distinct().ToArray();
 		foreach ( var target in targets )
 		{
 			if ( !target.IsValid() || ReferenceEquals( target, ignore ) ) continue;
-			if ( source is Thunderbolt && target.GetComponent<Mods.Hipnotic.Wetsuit>() is { Effective: true } ) continue;
+			if ( discharge && target.GetComponent<Mods.Hipnotic.Wetsuit>() is { Effective: true } ) continue;
 			var player = target.GetComponent<PlayerController>();
 			var center = player.IsValid() ? player.WorldPosition + Vector3.Up * 28
 				: target.GetComponent<Collider>()?.GetWorldBounds().Center ?? target.WorldPosition;

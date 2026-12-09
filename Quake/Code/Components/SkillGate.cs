@@ -1,7 +1,5 @@
 namespace Quake;
 
-public enum Skill { Easy, Normal, Hard, Nightmare }
-
 internal static class Difficulty
 {
 	internal static bool Includes( Skill skill, int flags ) =>
@@ -19,6 +17,8 @@ internal static class Difficulty
 [Hide]
 public sealed class SkillGate : Component, Component.ITriggerListener
 {
+	public enum Skill { Easy, Normal, Hard, Nightmare }
+
 	[Property] public LevelTransition Exit { get; set; }
 	[Property] public Skill Selection { get; set; }
 

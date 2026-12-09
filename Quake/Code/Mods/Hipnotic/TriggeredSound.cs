@@ -4,10 +4,10 @@ namespace Quake.Mods.Hipnotic;
 public sealed class TriggeredSound : Component
 {
 	[Property] public SoundEvent Sample { get; set; }
-	[Property] public float Volume { get; set; }
-	[Property] public float Attenuation { get; set; }
+	[Property] public float Volume { get; set; } = 1;
+	[Property] public float Attenuation { get; set; } = 1;
 	[Property] public bool Toggle { get; set; }
-	[Property] public bool Replace { get; set; }
+	[Property] public bool Replace { get; set; } = true;
 
 	[Sync( SyncFlags.FromHost ), Change( nameof( OnSwitched ) )] private bool Playing { get; set; }
 	private SoundHandle current;

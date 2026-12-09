@@ -11,7 +11,16 @@ internal sealed record Gun( string Name, string Title, string View, string World
 	internal static readonly Gun Grenade = new( "grenadelauncher", "Grenade Launcher", "v_rock", "g_rock", "rock", 5, 0.6f, "weapons/grenade", "rlaunch", new( -8, 0, 26 ) );
 	internal static readonly Gun Rocket = new( "rocketlauncher", "Rocket Launcher", "v_rock2", "g_rock2", "rock", 5, 0.8f, "weapons/sgun1", "srlaunch", new( -12, 0, 27 ) );
 	internal static readonly Gun Laser = new( "laser_gun", "Laser Cannon", "v_laserg", "g_laserg", "batt", 30, 0.1f, "hipweap/laserg", "laser", new( -10, 0, 24 ) );
-	internal static readonly Gun[] Types = [Axe, Shotgun, Double, Nail, SuperNail, Grenade, Rocket, Lightning, Laser];
+	internal static readonly Gun LavaNail = Nail with { Name = "lava_nailgun", Title = "Lava Nailgun", View = "v_lava", Ammo = "lnail", Icon = "r_lava" };
+	internal static readonly Gun SuperLavaNail = SuperNail with { Name = "lava_super_nailgun", Title = "Lava Super Nailgun", View = "v_lava2", Ammo = "lnail", Icon = "r_superlava" };
+	internal static readonly Gun Mjolnir = new( "mjolnir", "Mjolnir", "v_hammer", "g_hammer", "batt", 30, 0.7f, "hipweap/mjoltink", "mjolnir", new( 0, 0, 0 ) );
+	internal static readonly Gun MultiRocket = Rocket with { Name = "multi_rocket", Title = "Multi-Rocket Launcher", View = "v_multi2", Ammo = "mrock", Icon = "r_multirock" };
+	internal static readonly Gun MultiGrenade = Grenade with { Name = "multi_grenade", Title = "Multi-Grenade Launcher", View = "v_multi", Ammo = "mrock", Icon = "r_gren" };
+	internal static readonly Gun Plasma = Lightning with { Name = "plasma", Title = "Plasma Gun", View = "v_plasma", Ammo = "plas", Delay = 1, Sound = "plasma/fire", Icon = "r_plasma" };
+	internal static readonly Gun Proximity = Grenade with { Name = "proximity_gun", Title = "Proximity Gun", View = "v_prox", World = "g_prox", Sound = "hipweap/proxbomb", Icon = "prox" };
+	internal static readonly Gun[] Types = [Axe, Shotgun, Double, Nail, SuperNail, Grenade, Rocket, Lightning, Laser, LavaNail, SuperLavaNail, Mjolnir, MultiRocket, MultiGrenade, Plasma, Proximity];
+	internal bool IsLavaNail => this == LavaNail || this == SuperLavaNail;
+	internal bool IsNailgun => this == Nail || this == SuperNail || IsLavaNail;
 	internal string AttackSample => $"sound/{Sound}.wav";
 	internal bool HasLocalAssets( Dictionary<string, GameFiles.Entry> files ) =>
 		files.ContainsKey( ViewModel ) || files.ContainsKey( WorldModel ) || files.ContainsKey( AttackSample )

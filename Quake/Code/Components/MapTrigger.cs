@@ -3,8 +3,10 @@ namespace Quake;
 [Hide]
 public sealed class MapTrigger : Component, Component.ITriggerListener, Component.IDamageable
 {
+	[Property] public bool FireOnStart { get; set; }
 	[Property] public Doo OnTriggered { get; set; }
 	[Property] public int Count { get; set; } = 1;
+	[Property] public float ResetAfter { get; set; }
 	[Property] public bool AnnounceCount { get; set; }
 	[Property] public float Wait { get; set; }
 	[Property] public float ShootHealth { get; set; }
@@ -15,13 +17,26 @@ public sealed class MapTrigger : Component, Component.ITriggerListener, Componen
 
 	private float damage;
 	private TimeUntil next;
+	private TimeUntil reset;
+	private int initialCount;
 	private bool spent;
 	private Collider touchingField;
+
+	protected override void OnStart()
+	{
+		if ( FireOnStart && Networking.IsHost ) Activate( GameObject );
+	}
 
 	public void Activate( GameObject user = null )
 	{
 		if ( !Networking.IsHost || spent || next > 0 || Count <= 0 ) return;
 		if ( Secrets.IsValid() && (!user.IsValid() || !user.GetComponent<PlayerController>().IsValid()) ) return;
+		if ( ResetAfter > 0 )
+		{
+			if ( initialCount == 0 ) initialCount = Count;
+			if ( reset <= 0 ) Count = initialCount;
+			reset = ResetAfter;
+		}
 		Count--;
 		if ( AnnounceCount && user.IsValid() && user.GetComponent<PlayerController>().IsValid() )
 		{
@@ -35,6 +50,11 @@ public sealed class MapTrigger : Component, Component.ITriggerListener, Componen
 		}
 		if ( Count > 0 ) return;
 		spent = Wait < 0;
+		if ( spent && ShootHealth > 0 && GetComponent<Collider>() is { } collider )
+		{
+			collider.Enabled = false;
+			if ( Network.Active ) Network.Refresh( collider );
+		}
 		next = Wait;
 		damage = 0;
 		Count = 1;

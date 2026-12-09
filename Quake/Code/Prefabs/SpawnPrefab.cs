@@ -2,15 +2,20 @@ using Sandbox.Animation;
 
 namespace Quake;
 
-internal sealed class SpawnPrefab( string game ) : MonsterPrefab( game, "progs/tarbaby.mdl", "Spawn", 12, 20 )
+internal sealed class SpawnPrefab( string game, bool slime = false ) : MonsterPrefab( game, "progs/tarbaby.mdl", slime ? "Slime" : "Spawn", 12, 20 )
 {
 	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
 	{
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/blob/{name}.wav", "vsnd" );
-		var spawn = go.AddComponent<Spawn>();
+		var spawn = slime ? go.AddComponent<Mods.Mg3.Slime>() : go.AddComponent<Spawn>();
 		spawn.Renderer = renderer;
-		spawn.DisplayName = "Spawn";
+		spawn.DisplayName = go.Name;
+		if ( spawn is Mods.Mg3.Slime variant && Host.AssetPath( game, "progs/v_spike.mdl", "vmdl" ) is { } spike )
+		{
+			variant.Spike = Model.Load( spike );
+			variant.ChildPrefab = Path;
+		}
 		spawn.Health = spawn.MaxHealth = 80;
 		spawn.Idle = renderer.Animation.Graph = Clip( "walk.frames" );
 		spawn.Run = Clip( "run.loop" );

@@ -58,9 +58,11 @@ partial class MapBuilder
 	}
 
 	private T[] ReadRoute<T>( BSP.File.ObjectEntry entity, Func<BSP.File.ObjectEntry, T> stop, out int loopTo )
+		=> ReadRoute( entity.GetString( "target" ), stop, out loopTo );
+
+	private T[] ReadRoute<T>( string name, Func<BSP.File.ObjectEntry, T> stop, out int loopTo )
 	{
 		loopTo = -1;
-		var name = entity.GetString( "target" );
 		if ( string.IsNullOrEmpty( name ) || !corners.ContainsKey( name ) ) return [];
 		var indices = new Dictionary<string, int>( StringComparer.Ordinal );
 		var stops = new List<T>();

@@ -17,12 +17,13 @@ partial class AliasModel
 		reader.BaseStream.Position += (long)frames * pixels;
 	}
 
-	private sealed class SkinMaterial( int skin ) : ResourceLoader<GameMount>
+	private sealed class SkinMaterial( int skin, bool translucent = false ) : ResourceLoader<GameMount>
 	{
 		protected override object Load()
 		{
 			var texture = Texture.Load( $"{Parent.Path}/{skin}.vtex" );
-			var material = Material.Create( Path, "simple_color" );
+			var material = Material.Create( Path, translucent ? "shaders/standard.shader" : "simple_color" );
+			if ( translucent ) material.SetFeature( "F_TRANSLUCENT", 1 );
 			material.Attributes.Set( "NeedsLightProbe", true );
 			material.Attributes.Set( "UsesBakedLightingFromProbe", true );
 			if ( texture is not { IsError: false } || !material.Set( "g_tColor", texture ) )

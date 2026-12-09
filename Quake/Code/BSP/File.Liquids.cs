@@ -21,6 +21,8 @@ internal partial class File
 			return reader.ReadBytes( lump.Length );
 		}
 
+		int leafCount = Header.Leafs.Count( leafSize );
+		int nodeCount = Header.Nodes.Count( nodeSize );
 		var leaves = Read( Header.Leafs );
 		bool wet = false;
 		for ( int i = 0; i + leafSize <= leaves.Length; i += leafSize )
@@ -29,7 +31,7 @@ internal partial class File
 		}
 		var nodes = Read( Header.Nodes );
 		bool classic = Header.Version == 29;
-		Branches = new Branch[nodes.Length / nodeSize];
+		Branches = new Branch[nodeCount];
 		for ( int i = 0; i < Branches.Length; i++ )
 		{
 			var n = nodes.AsSpan( i * nodeSize, nodeSize );
@@ -41,13 +43,13 @@ internal partial class File
 		if ( !wet ) return;
 
 		var tree = new List<LiquidMap.Node>();
-		var visited = new int[nodes.Length / nodeSize];
+		var visited = new int[nodeCount];
 		Array.Fill( visited, int.MinValue );
 		int Visit( int index, int depth )
 		{
 			if ( index < 0 )
 			{
-				if ( ~index >= leaves.Length / leafSize ) return -1;
+				if ( ~index >= leafCount ) return -1;
 				var contents = BinaryPrimitives.ReadInt32LittleEndian( leaves.AsSpan( ~index * leafSize ) );
 				return contents is -3 or -4 or -5 ? contents : -1;
 			}

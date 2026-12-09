@@ -2,7 +2,7 @@ using Sandbox.Animation;
 
 namespace Quake;
 
-public sealed class Dog : Monster
+public class Dog : Monster
 {
 	public enum Activity { Stand, Run, Bite, Leap, Pain, LongPain }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }

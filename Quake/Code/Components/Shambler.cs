@@ -2,9 +2,9 @@ using Sandbox.Animation;
 
 namespace Quake;
 
-public sealed class Shambler : Monster
+public class Shambler : Monster
 {
-	public enum Activity { Stand, Run, Smash, Left, Right, Lightning, Pain }
+	public enum Activity { Stand, Run, Smash, Left, Right, Lightning, Pain, LongLightning }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Property] public bool Nightmare { get; set; }
 	[Property] public Graph Smash { get; set; }
@@ -30,19 +30,28 @@ public sealed class Shambler : Monster
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
 		if ( !enemy.IsValid() ) return;
-		var chance = Game.Random.Float();
-		var action = WorldPosition.DistanceSquared( enemy.WorldPosition ) >= 100 * 100 ? Activity.Lightning
-			: Health == MaxHealth || chance > 0.6f ? Activity.Smash : chance > 0.3f ? Activity.Right : Activity.Left;
-		Attack( action );
+		Attack( ChooseAttack( enemy.WorldPosition ) );
 	}
+
+	protected virtual Activity ChooseAttack( Vector3 target )
+	{
+		var chance = Game.Random.Float();
+		return WorldPosition.DistanceSquared( target ) >= 100 * 100 ? Activity.Lightning
+			: Health == MaxHealth || chance > 0.6f ? Activity.Smash : chance > 0.3f ? Activity.Right : Activity.Left;
+
+	}
+
+	protected virtual int PulseCount => Nightmare ? 4 : 3;
+	private bool Casting => Action is Activity.Lightning or Activity.LongLightning;
+	private int FirstPulse => Action == Activity.LongLightning ? 11 : 7;
 
 	private void Attack( Activity action )
 	{
 		Action = action;
 		AttackTime = 0;
 		hits = 0;
-		finish = action is Activity.Left or Activity.Right ? 0.9f : 1.2f;
-		PlayVoice( action switch { Activity.Lightning => ChargeSound, Activity.Left => LeftSound, _ => SwingSound } );
+		finish = action is Activity.Left or Activity.Right ? 0.9f : action == Activity.LongLightning ? 1.6f : 1.2f;
+		PlayVoice( action switch { Activity.Lightning or Activity.LongLightning => ChargeSound, Activity.Left => LeftSound, _ => SwingSound } );
 	}
 
 	protected override void OnUpdate()
@@ -51,17 +60,20 @@ public sealed class Shambler : Monster
 		if ( Networking.IsHost && Health > 0 ) Advance();
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Run => TravelGraph, Activity.Smash => Smash, Activity.Left => Left,
-			Activity.Right => Right, Activity.Lightning => Magic, Activity.Pain => Pain, _ => Idle };
+			Activity.Right => Right, Activity.Lightning or Activity.LongLightning => Magic, Activity.Pain => Pain, _ => Idle };
 		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
-		int tick = System.Math.Clamp( (int)(AttackTime * 10), 0, 11 );
-		if ( Action == Activity.Lightning )
-			Renderer.Animation.Parameters.TrySet( "frame", (float)MagicFrame( tick ) );
+		int tick = System.Math.Clamp( (int)(AttackTime * 10), 0, FirstPulse + 4 );
+		if ( Casting )
+			Renderer.Animation.Parameters.TrySet( "frame", (float)(Action == Activity.LongLightning ? LongMagicFrames[tick] : MagicFrame( tick )) );
 		if ( Charge.IsValid() )
 		{
-			Charge.Enabled = Action == Activity.Lightning && tick is >= 2 and <= 6;
-			if ( Charge.Enabled ) Charge.Animation.Parameters.TrySet( "frame", (float)System.Math.Max( 0, tick - 4 ) );
+			Charge.Enabled = Casting && tick >= 2 && tick < FirstPulse;
+			if ( Charge.Enabled ) Charge.Animation.Parameters.TrySet( "frame", (float)ChargeFrames[tick] );
 		}
 	}
+
+	private static readonly int[] LongMagicFrames = [0, 1, 2, 2, 2, 3, 4, 3, 4, 3, 4, 5, 8, 9, 10, 11];
+	private static readonly int[] ChargeFrames = [0, 0, 0, 0, 0, 1, 2, 3, 2, 1, 2];
 
 	internal static int MagicFrame( int tick ) => tick switch { 3 or 4 => 2, >= 5 and <= 7 => tick - 2, _ => tick };
 
@@ -69,9 +81,9 @@ public sealed class Shambler : Monster
 	{
 		if ( enemy.IsValid() )
 		{
-			if ( Action == Activity.Lightning )
+			if ( Casting )
 			{
-				while ( hits < (Nightmare ? 4 : 3) && AttackTime >= (7 + hits) * 0.1f )
+				while ( hits < PulseCount && AttackTime >= (FirstPulse + hits) * 0.1f )
 				{
 					if ( hits++ == 0 ) PlayVoice( DischargeSound );
 					if ( Weapon is ShamblerAttack attack ) attack.Pulse( WorldPosition, enemy.WorldPosition );
@@ -112,10 +124,12 @@ public sealed class ShamblerAttack : LightningWeapon
 {
 	public override void PrimaryAttack() => (Holder as Shambler)?.BeginAttack();
 
+	[Property] public float MaxReach { get; set; } = 600;
+
 	internal void Pulse( Vector3 feet, Vector3 target )
 	{
 		var start = feet + Vector3.Up * 64;
-		var direction = (target + Vector3.Up * 40 - start).Normal;
-		Strike( start, feet + Vector3.Up * 24 + direction * 600, start, Vector3.Zero, 10 );
+		var delta = target + Vector3.Up * 40 - start;
+		Strike( start, feet + Vector3.Up * 24 + delta.Normal * System.Math.Clamp( delta.Length, 600, MaxReach ), start, Vector3.Zero, 10 );
 	}
 }
