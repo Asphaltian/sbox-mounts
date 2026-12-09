@@ -28,8 +28,8 @@ partial class MapBuilder
 		sigil.Suspended = (flags & 16) != 0;
 		sigil.DisplayName = "Rune";
 		sigil.Progress = runes;
-		sigil.Flags = namedRune ? 1 << (episode - 1) : entity.GetValue<int>( "svflags" );
-		if ( sigil.Flags == 0 ) sigil.Flags = 16;
+		sigil.ProgressFlags = namedRune ? 1 << (episode - 1) : entity.GetValue<int>( "svflags" );
+		if ( sigil.ProgressFlags == 0 ) sigil.ProgressFlags = 16;
 		var magic = episode switch { 1 => "Earth", 2 => "Black", 3 => "Hell", _ => "Elder" };
 		sigil.Message = entity.GetString( "message" ) ?? (namedRune ? $"You got the rune\n of {magic} Magic!" : "You got the rune!");
 		var sound = entity.GetString( "noise" ) ?? "misc/runekey.wav";
