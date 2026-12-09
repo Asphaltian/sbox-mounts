@@ -17,7 +17,7 @@ internal sealed class WrathPrefab( string game, bool overlord = false ) : Monste
 		npc.Run = Clip( prefix + "wk.loop" );
 		npc.Casts = [Clip( prefix + "aa" ), Clip( prefix + "ab" ), Clip( prefix + "ac" )];
 		npc.Pains = [Clip( prefix + "pa" ), Clip( prefix + "pb" )];
-		npc.Death = npc.DeathC = Clip( prefix + "dt.frames" );
+		npc.Death = Clip( prefix + "dt.frames" );
 		string[] gibs = overlord ? ["s_wrtgb2", "s_wrtgb3", "wrthgib1", "wrthgib2", "wrthgib3"] : ["wrthgib1", "wrthgib2", "wrthgib3"];
 		npc.Gibs = gibs.Select( n => Host.AssetPath( game, $"progs/{n}.mdl", "vmdl" ) ).ToArray();
 		if ( npc is Overlord boss )

@@ -16,7 +16,7 @@ internal sealed class VorePrefab( string game ) : MonsterPrefab( game, "progs/sh
 		vore.Run = Clip( "walk.loop" );
 		vore.Cast = Clip( "attack" );
 		vore.Pain = Clip( "pain" );
-		vore.Death = vore.DeathC = Clip( "death" );
+		vore.Death = Clip( "death" );
 		vore.Gibs = new[] { "h_shal", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 		vore.GibSound = Sound( "player/udeath" );
 		vore.DeathSound = Sound( "shalrath/death" );

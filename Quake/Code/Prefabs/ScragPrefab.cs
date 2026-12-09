@@ -17,7 +17,7 @@ internal sealed class ScragPrefab( string game ) : MonsterPrefab( game, "progs/w
 		npc.Run = Clip( "fly.loop" );
 		npc.Attack = Clip( "magatt.frames" );
 		npc.Pain = Clip( "pain" );
-		npc.Death = npc.DeathC = Clip( "death" );
+		npc.Death = Clip( "death" );
 		npc.Gibs = new[] { "h_wizard", "gib2", "gib2", "gib2" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 		npc.GibSound = Sound( "player/udeath" );
 		npc.DeathSound = Sound( "wizard/wdeath" );

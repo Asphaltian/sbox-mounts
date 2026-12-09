@@ -18,7 +18,7 @@ internal sealed class ScourgePrefab( string game ) : MonsterPrefab( game, "progs
 		npc.Shoot = Clip( "shoot.loop" );
 		npc.Sting = Clip( "sting" );
 		npc.Pain = Clip( "pain" );
-		npc.Death = npc.DeathC = Clip( "death" );
+		npc.Death = Clip( "death" );
 		npc.Gibs = new[] { "h_scourg", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 		npc.GibSound = Sound( "player/udeath" );
 		npc.DeathSound = Sound( "scourge/pain2" );

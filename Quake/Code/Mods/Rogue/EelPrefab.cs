@@ -15,7 +15,7 @@ internal sealed class EelPrefab( string game ) : MonsterPrefab( game, "progs/eel
 		eel.Health = eel.MaxHealth = 60;
 		eel.EyeHeight = 24;
 		eel.Run = eel.Idle = renderer.Animation.Graph = Graph.Load( $"{path}/eelswim.loop.ag" );
-		eel.Death = eel.DeathC = Graph.Load( $"{path}/eeldth.frames.ag" );
+		eel.Death = Graph.Load( $"{path}/eeldth.frames.ag" );
 		eel.DeathSound = Sound( "edie3r" );
 		eel.PainSound = Sound( "epain3" );
 		eel.ChargeSound = Sound( "eatt1" );

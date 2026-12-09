@@ -131,7 +131,14 @@ public sealed class Dragon : Component, Component.IDamageable
 		{
 			if ( !player.Active || player.GetComponent<IDamageable>() is not { Health: > 0 } ) continue;
 			var delta = player.WorldPosition - WorldPosition;
-			if ( WorldRotation.Forward.Dot( delta.Normal ) <= 0.3f || !Visible( player ) ) continue;
+			bool freeFlight = !Level.IsValid() && Route is not { Length: > 0 };
+			if ( !freeFlight && WorldRotation.Forward.Dot( delta.Normal ) <= 0.3f ) continue;
+			if ( delta.IsNearlyZero() || !Visible( player ) ) continue;
+			if ( freeFlight )
+			{
+				WorldRotation = WorldRotation.SlerpTo( Rotation.LookAt( delta.Normal ), 0.35f );
+				if ( WorldRotation.Forward.Dot( delta.Normal ) <= 0.3f ) break;
+			}
 			target = player;
 			attackTime = 0;
 			if ( delta.Length < 350 ) Slashing = true;

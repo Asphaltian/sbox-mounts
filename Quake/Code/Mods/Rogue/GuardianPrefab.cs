@@ -25,7 +25,7 @@ internal sealed class GuardianPrefab( string game, string variant, string title 
 		npc.HeavyStab = Clip( "mfatc" );
 		npc.Shove = Clip( "mfknck" );
 		npc.Pains = [Clip( "mfpain" ), Clip( "mfpbin" )];
-		npc.Death = npc.DeathC = Clip( "mfdth" );
+		npc.Death = Clip( "mfdth" );
 		npc.DeathSound = Sound( "guard/death" );
 		npc.PainSound = Sound( "guard/pain1" );
 		npc.WakeSound = Sound( "guard/see1" );

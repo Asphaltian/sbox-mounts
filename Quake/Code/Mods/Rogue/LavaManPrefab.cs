@@ -19,7 +19,7 @@ internal sealed class LavaManPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.Idle = Clip( "walk.frames" );
 		npc.Cast = Clip( "attack" );
 		npc.Pain = Clip( "shocka" );
-		npc.Death = npc.DeathC = Clip( "death" );
+		npc.Death = Clip( "death" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/boss1/{name}.wav", "vsnd" );
 		npc.EmergeSound = Sound( "out1" );
 		npc.SightSound = Sound( "sight1" );

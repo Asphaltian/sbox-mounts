@@ -128,7 +128,7 @@ public abstract partial class Monster : BaseCombatNpc
 		var skin = corpse.AddComponent<SkinnedModelRenderer>();
 		skin.Model = Renderer.Model;
 		skin.UseAnimGraph = true;
-		skin.Animation.Graph = Game.Random.Float() < 0.5f ? Death : DeathC;
+		skin.Animation.Graph = DeathC.IsValid() && Game.Random.Float() < 0.5f ? DeathC : Death;
 		ConfigureCorpse( corpse );
 		if ( Networking.IsActive ) corpse.NetworkSpawn();
 		if ( Backpack is not null ) _ = DropBackpack( corpse, Backpack, WorldPosition );

@@ -17,7 +17,7 @@ internal sealed class FiendPrefab( string game ) : MonsterPrefab( game, "progs/d
 		fiend.Claws = Clip( "attacka" );
 		fiend.Leap = Clip( "leap.frames" );
 		fiend.Pain = Clip( "pain" );
-		fiend.Death = fiend.DeathC = Clip( "death" );
+		fiend.Death = Clip( "death" );
 		fiend.Gibs = new[] { "h_demon", "gib1", "gib1", "gib1" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 		fiend.ClawSound = Sound( "demon/dhit2" );
 		fiend.LeapSound = Sound( "demon/djump" );

@@ -15,8 +15,7 @@ public sealed class Grunt : Monster
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 
 	private TimeUntil finish;
-	private TimeUntil fire;
-	private bool pending;
+	private TimeUntil fire = float.PositiveInfinity;
 
 	internal void BeginAttack()
 	{
@@ -24,7 +23,6 @@ public sealed class Grunt : Monster
 		Action = Activity.Attack;
 		finish = 0.9f;
 		fire = 0.4f;
-		pending = true;
 	}
 
 	protected override void OnUpdate()
@@ -32,9 +30,9 @@ public sealed class Grunt : Monster
 		base.OnUpdate();
 		if ( Networking.IsHost && Health > 0 )
 		{
-			if ( pending && fire <= 0 )
+			if ( fire <= 0 )
 			{
-				pending = false;
+				fire = float.PositiveInfinity;
 				if ( Weapon is GruntGun gun )
 				{
 					PlayVoice( FireSound );
@@ -54,15 +52,13 @@ public sealed class Grunt : Monster
 	protected override void OnPain( float damage )
 	{
 		if ( NextPain > 0 ) return;
-		pending = false;
+		fire = float.PositiveInfinity;
 		float roll = Game.Random.Float();
 		Action = roll < 0.2f ? Activity.Pain : roll < 0.6f ? Activity.PainB : Activity.PainC;
 		NextPain = Action == Activity.Pain ? 0.6f : 1.1f;
 		finish = Action switch { Activity.Pain => 0.6f, Activity.PainB => 1.4f, _ => 1.3f };
 		PlayVoice( Action == Activity.Pain ? PainSound : PainSound2 );
 	}
-
-
 }
 
 public sealed class GruntGun : PelletWeapon

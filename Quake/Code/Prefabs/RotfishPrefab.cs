@@ -18,7 +18,7 @@ internal sealed class RotfishPrefab( string game ) : MonsterPrefab( game, "progs
 		fish.Run = Clip( "swim.frames" );
 		fish.Bite = Clip( "attack" );
 		fish.Pain = Clip( "pain" );
-		fish.Death = fish.DeathC = Clip( "death" );
+		fish.Death = Clip( "death" );
 		fish.DeathSound = Sound( "death" );
 		fish.BiteSound = Sound( "bite" );
 		fish.IdleSound = Sound( "idle" );

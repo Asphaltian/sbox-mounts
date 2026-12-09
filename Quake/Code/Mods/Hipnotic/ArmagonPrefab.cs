@@ -17,7 +17,7 @@ internal sealed class ArmagonPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.LegsFire = Graph.Load( $"{path}/lsfire.frames.ag" );
 		npc.LegsWalkFire = Graph.Load( $"{path}/lw0fir.frames.ag" );
 		npc.LegsTransition = Graph.Load( $"{path}/tranl.frames.ag" );
-		npc.Death = npc.DeathC = Graph.Load( $"{path}/ldie.frames.ag" );
+		npc.Death = Graph.Load( $"{path}/ldie.frames.ag" );
 		if ( torsoPath is not null && Model.Load( torsoPath ) is { IsError: false } model )
 		{
 			npc.Torso = new GameObject( legs.GameObject, true, "Torso" ).AddComponent<SkinnedModelRenderer>();

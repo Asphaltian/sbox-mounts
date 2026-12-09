@@ -22,7 +22,7 @@ internal sealed class ShamblerPrefab( string game, bool super = false )
 		npc.Right = Clip( "swingr", "47-55" );
 		npc.Magic = Clip( "magic.frames", "65-76.frames" );
 		npc.Pain = Clip( "pain", "77-82" );
-		npc.Death = npc.DeathC = Clip( "death", "83-93" );
+		npc.Death = Clip( "death", "83-93" );
 		npc.Gibs = new[] { "h_shams", "gib1", "gib2", "gib3" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
 		npc.GibSound = Sound( "player/udeath" );
 		npc.DeathSound = Sound( "shambler/sdeath" );

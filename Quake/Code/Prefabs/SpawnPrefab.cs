@@ -21,7 +21,7 @@ internal sealed class SpawnPrefab( string game, bool slime = false ) : MonsterPr
 		spawn.Run = Clip( "run.loop" );
 		spawn.Jump = Clip( "jump" );
 		spawn.Fly = Clip( "fly.loop" );
-		spawn.Death = spawn.DeathC = Clip( "exp" );
+		spawn.Death = Clip( "exp" );
 		spawn.HitSound = Sound( "hit1" );
 		spawn.LandSound = Sound( "land1" );
 		spawn.ExplosionSound = Sound( "death1" );

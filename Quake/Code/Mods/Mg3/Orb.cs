@@ -12,7 +12,7 @@ internal sealed class OrbPrefab( string game ) : MonsterPrefab( game, "progs/tel
 		orb.Renderer = renderer;
 		orb.Health = orb.MaxHealth = 300;
 		orb.Idle = orb.Run = orb.Walk = renderer.Animation.Graph = Graph.Load( $"{path}/0-2.frames.ag" );
-		orb.Death = orb.DeathC = Graph.Load( $"{path}/1-2.ag" );
+		orb.Death = Graph.Load( $"{path}/1-2.ag" );
 		orb.DeathSound = Host.AssetPath( game, "sound/orb/orb_death.wav", "vsnd" );
 		orb.PainSound = Host.AssetPath( game, "sound/orb/orb_pain.wav", "vsnd" );
 		orb.DeathColors = PaletteBurst.Colors( Host.GetPalette( game ), 244, 3 );
