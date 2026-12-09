@@ -10,9 +10,10 @@ internal sealed partial class DamageRules( Scene scene ) : GameObjectSystem<Dama
 	void Component.IDamageable.IEvents.OnDamaging( Component.IDamageable.DamageEvent hit )
 	{
 		if ( !Networking.IsHost || hit.Cancelled || hit.AcceptedDamage <= 0 || !hit.Victim.IsValid() ) return;
-		// The receiving rigidbody can apply impact damage in addition to the bounce attack.
+		// The receiving body can apply impact damage in addition to a leap attack.
 		if ( hit.DamageInfo.Tags.Has( "impact" ) && hit.DamageInfo.Weapon.IsValid()
-			&& hit.DamageInfo.Weapon.GetComponent<Spawn>() is { IsLeaping: true } )
+			&& (hit.DamageInfo.Weapon.GetComponent<Spawn>() is { IsLeaping: true }
+				|| hit.DamageInfo.Weapon.GetComponent<LeapContact>() is { InFlight: true }) )
 		{
 			hit.Cancelled = true;
 			return;

@@ -31,6 +31,7 @@ public sealed class DemodogContact : LeapContact
 {
 	protected override void OnFixedUpdate()
 	{
+		base.OnFixedUpdate();
 		if ( !Networking.IsHost || !InFlight || !Monster.IsValid() || Monster.Health <= 0 ) return;
 		var velocity = GetComponent<Rigidbody>().Velocity;
 		if ( velocity.LengthSquared <= Speed * Speed ) return;
