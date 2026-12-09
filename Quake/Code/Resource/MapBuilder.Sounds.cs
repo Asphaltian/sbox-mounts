@@ -35,7 +35,12 @@ partial class MapBuilder
 		component.SoundEvent = soundEvent;
 		component.SoundOverride = volume != 1;
 		component.Volume = volume;
-		if ( attenuation > 0 && attenuation != 3 )
+		if ( attenuation < 0 )
+		{
+			component.DistanceAttenuationOverride = true;
+			component.DistanceAttenuation = false;
+		}
+		else if ( attenuation > 0 && attenuation != 3 )
 		{
 			component.DistanceAttenuationOverride = component.DistanceAttenuation = true;
 			component.Distance = 1000 / attenuation;

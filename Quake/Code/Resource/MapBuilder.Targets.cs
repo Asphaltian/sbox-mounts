@@ -4,6 +4,8 @@ namespace Quake;
 
 partial class MapBuilder
 {
+	private readonly bool copperCampaign = PakDir.Equals( "qbj", StringComparison.OrdinalIgnoreCase )
+		|| PakDir.Equals( "copper", StringComparison.OrdinalIgnoreCase ) || Host.FileExists( PakDir, "copper.fgd" );
 	private readonly List<Action> wiring = [];
 	private readonly Dictionary<string, List<Component>> removals = new( StringComparer.Ordinal );
 	private readonly Dictionary<string, List<(Component Target, string Method, bool PassUser)>> inputs = new( StringComparer.Ordinal );
@@ -22,14 +24,24 @@ partial class MapBuilder
 		list.Add( (target, method, passUser) );
 	}
 
-	private void Wire( Quake.BSP.File.ObjectEntry entity, Action<Doo> assign, float travelTime = 0 )
+	private void Wire( Quake.BSP.File.ObjectEntry entity, Action<Doo> assign, float travelTime = 0, bool includeDelay = true )
 	{
-		Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), travelTime + MathF.Max( 0, entity.GetValue<float>( "delay" ) ), assign, entity.TypeName == "item_hornofconjuring" );
+		string[] extra = null;
+		if ( copperCampaign )
+		{
+			var second = entity.GetString( "target2" );
+			var third = entity.GetString( "target3" );
+			var fourth = entity.GetString( "target4" );
+			if ( second is not null || third is not null || fourth is not null ) extra = [second, third, fourth];
+		}
+		float delay = includeDelay ? MathF.Max( 0, entity.GetValue<float>( "delay" ) ) : 0;
+		Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), travelTime + delay,
+			assign, entity.TypeName == "item_hornofconjuring", extra );
 	}
 
-	private void Wire( string name, string kill, float delay, Action<Doo> assign, bool conjure = false )
+	private void Wire( string name, string kill, float delay, Action<Doo> assign, bool conjure = false, string[] extra = null )
 	{
-		if ( string.IsNullOrEmpty( name ) && string.IsNullOrEmpty( kill ) ) return;
+		if ( string.IsNullOrEmpty( name ) && string.IsNullOrEmpty( kill ) && extra is null ) return;
 		wiring.Add( () =>
 		{
 			var blocks = new List<Doo.Block>();
@@ -41,14 +53,25 @@ partial class MapBuilder
 					blocks.Add( Invoke( victim, "Sandbox.Component.DestroyGameObject" ) );
 				}
 			}
-			if ( (string.IsNullOrEmpty( kill ) || machineCampaign || mg3Campaign) && name is not null && inputs.TryGetValue( name, out var targets ) )
-				blocks.AddRange( targets.Select( t => conjure && t.Target is Mods.Hipnotic.Spawner
-					? Invoke( t.Target, "Quake.Mods.Hipnotic.Spawner.Conjure", true )
-					: Invoke( t.Target, t.Method, t.PassUser ) ) );
+			if ( string.IsNullOrEmpty( kill ) || machineCampaign || mg3Campaign || copperCampaign || arcaneDimensions )
+			{
+				AddInputs( blocks, name, kill, conjure );
+				if ( extra is not null )
+					foreach ( var target in extra ) AddInputs( blocks, target, kill, conjure );
+			}
 			if ( blocks.Count == 0 ) return;
 			if ( delay > 0 ) blocks.Insert( 0, new Doo.DelayBlock { Seconds = new Doo.LiteralExpression { LiteralValue = delay } } );
 			assign( new Doo { Body = blocks } );
 		} );
+	}
+
+	private void AddInputs( List<Doo.Block> blocks, string name, string kill, bool conjure )
+	{
+		if ( string.IsNullOrEmpty( name ) || ((copperCampaign || arcaneDimensions) && name == kill) || !inputs.TryGetValue( name, out var targets ) ) return;
+		foreach ( var target in targets )
+			blocks.Add( conjure && target.Target is Mods.Hipnotic.Spawner
+				? Invoke( target.Target, "Quake.Mods.Hipnotic.Spawner.Conjure", true )
+				: Invoke( target.Target, target.Method, target.PassUser ) );
 	}
 
 	private static Doo.InvokeBlock Invoke( Component component, string member, bool passUser = false ) => new Doo.InvokeBlock

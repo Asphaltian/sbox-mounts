@@ -16,6 +16,12 @@ partial class MapBuilder
 	private void SpawnMonster( BSP.File file, BSP.File.ObjectEntry entity, GameObject world, string monsterClass, string npcPath )
 	{
 		if ( PrefabFile.Load( npcPath ) is not { } npc ) return;
+		if ( copperCampaign && (entity.GetValue<int>( "spawnflags" ) & 16) != 0
+			&& monsterClass is not ("monster_boss" or "monster_oldone" or "monster_boss_final") )
+		{
+			AddCopperMonsterSpawn( entity, npcPath, monsterClass, world );
+			return;
+		}
 		if ( monsterClass == "monster_lava_man" && (entity.GetValue<int>( "spawnflags" ) & 2) != 0 )
 		{
 			var spot = new GameObject( world, true, entity.TargetName ?? monsterClass ) { WorldTransform = entity.Transform };
@@ -96,8 +102,20 @@ partial class MapBuilder
 				bossWrath.Destinations = ArenaDestinations( file );
 				bossWrath.TeleportColors = TeleportColors();
 			}
-			monster.Patrol = ReadRoute( entity, corner => corner.Position, out var loopTo );
-			monster.LoopTo = loopTo;
+			if ( copperCampaign )
+			{
+				if ( entity.GetString( "target" ) is { Length: > 0 } name && copperCorners.TryGetValue( name, out var starts ) )
+				{
+					monster.PatrolCorner = starts[0];
+					if ( monsterClass == "monster_ogre" )
+						monster.CornerSound = Host.AssetPath( PakDir, "sound/ogre/ogdrag.wav", "vsnd" );
+				}
+			}
+			else
+			{
+				monster.Patrol = ReadRoute( entity, corner => corner.Position, out var loopTo );
+				monster.LoopTo = loopTo;
+			}
 			if ( monster is Mods.Hipnotic.Armagon armagon ) armagon.SetSkill( skill );
 			if ( monster is Mods.Rogue.LavaMan lava )
 				lava.SetSkill( skill );

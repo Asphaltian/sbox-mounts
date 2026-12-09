@@ -4,9 +4,19 @@ namespace Quake;
 
 partial class MapBuilder
 {
+	private readonly Dictionary<string, MapTrigger> platformFields = new( StringComparer.Ordinal );
+
 	private void AddMapTrigger( GameObject go, Quake.BSP.File.ObjectEntry entity )
 	{
+		if ( arcaneDimensions && entity.TypeName == "trigger_relay" && (entity.GetValue<int>( "spawnflags" ) & 8) != 0 )
+		{
+			AddRepeatingRelay( go, entity );
+			return;
+		}
 		var trigger = go.AddComponent<MapTrigger>();
+		if ( copperCampaign && entity.TypeName is ("trigger_once" or "trigger_multiple" or "trigger_multiple_box")
+			&& !string.IsNullOrEmpty( entity.TargetName ) )
+			platformFields.TryAdd( entity.TargetName, trigger );
 		bool timed = entity.TypeName == "trigger_counter_timed";
 		if ( timed || entity.TypeName == "trigger_counter" )
 		{
@@ -22,8 +32,9 @@ partial class MapBuilder
 		float wait = entity.GetValue<float>( "wait" );
 		trigger.Wait = entity.TypeName switch
 		{
-			"trigger_counter" or "trigger_counter_timed" or "trigger_once" or "trigger_secret" => -1,
-			"trigger_multiple" => wait == 0 ? 0.2f : wait,
+			"trigger_counter" or "trigger_counter_timed" or "trigger_once" or "trigger_once_box" or "trigger_secret" => -1,
+			"trigger_relay" when arcaneDimensions && wait < 0 => -1,
+			"trigger_multiple" or "trigger_multiple_box" => wait == 0 ? 0.2f : wait,
 			_ => 0
 		};
 		trigger.ShootHealth = entity.GetValue<float>( "health" );
@@ -46,9 +57,37 @@ partial class MapBuilder
 		if ( sound is not null ) trigger.Sound = Host.AssetPath( PakDir, $"sound/{sound}.wav", "vsnd" );
 		if ( entity.Angles != default ) trigger.TouchDirection = MoveDirection( entity );
 		trigger.FireOnStart = entity.TypeName is "trigger_always" or "info_notnull";
-		RegisterInput( entity.TargetName, trigger, "Quake.MapTrigger.Activate", passUser: true );
+		bool arcaneTouch = arcaneDimensions && entity.TypeName is ("trigger_once" or "trigger_multiple");
+		bool copperTouch = copperCampaign && entity.TypeName is ("trigger_once" or "trigger_multiple" or "trigger_once_box" or "trigger_multiple_box");
+		if ( copperTouch )
+		{
+			trigger.CopperTouch = true;
+			int flags = entity.GetValue<int>( "spawnflags" );
+			trigger.MonstersOnly = (flags & 8) != 0;
+			trigger.AllClients = (flags & 16) != 0 && trigger.Wait > 0 && trigger.ShootHealth == 0;
+			trigger.MinimumFacingDot = entity.GetValue<float>( "distance" );
+			if ( entity.GetString( "noise" ) is { Length: > 0 } sample )
+				trigger.Sound = Host.AssetPath( PakDir, $"sound/{sample}", "vsnd" );
+			trigger.AwaitingUse = (flags & 4) != 0;
+			if ( trigger.AwaitingUse && go.GetComponent<Collider>() is { Enabled: true } field )
+			{
+				go.NetworkMode = NetworkMode.Object;
+				trigger.ArmField = field;
+				field.Enabled = false;
+			}
+		}
+		if ( arcaneTouch )
+		{
+			int flags = entity.GetValue<int>( "spawnflags" );
+			trigger.AwaitingUse = trigger.Locked = (flags & 64) != 0;
+			trigger.AllowMonsters = (flags & 32) != 0;
+			RegisterStateTarget( entity.TargetName, trigger, "Quake.MapTrigger" );
+		}
+		RegisterInput( entity.TargetName, trigger, arcaneTouch || trigger.AwaitingUse ? "Quake.MapTrigger.Use" : "Quake.MapTrigger.Activate", passUser: true );
 		RegisterRemoval( entity.TargetName, trigger );
-		if ( timed ) Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), 0, action => trigger.OnTriggered = action );
+		if ( arcaneDimensions && entity.TypeName == "trigger_relay" )
+			WireArcaneRelay( trigger, entity );
+		else if ( timed ) Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), 0, action => trigger.OnTriggered = action );
 		else Wire( entity, action => trigger.OnTriggered = action, entity.TypeName == "info_notnull" ? entity.GetValue<float>( "nextthink" ) : trigger.FireOnStart ? 0.1f : 0 );
 	}
 
@@ -88,12 +127,14 @@ partial class MapBuilder
 		// A damage threshold is a solid, shootable brush despite its trigger prefix.
 		if ( entity.TypeName == "hub_trigger_changelevel" || (entity.TypeName is not null and not "trigger_damagethreshold" && entity.TypeName.StartsWith( "trigger", StringComparison.OrdinalIgnoreCase )) )
 		{
+			if ( entity.TypeName == "trigger_rune" )
+			{
+				AddRuneCheck( entity, TriggerBox( entity, bspModel, center ) );
+				return;
+			}
 			if ( entity.TypeName == "trigger_setskill" )
 			{
-				if ( !int.TryParse( entity.GetString( "message" ), out var selection ) || selection is < 0 or > 3 ) return;
-				var gate = TriggerBox( entity, bspModel, center ).AddComponent<SkillGate>();
-				gate.Selection = (Skill)selection;
-				gate.Exit = transition;
+				AddSkillGate( TriggerBox( entity, bspModel, center ), entity );
 			}
 			else if ( entity.TypeName is "trigger_earthquake" or "trigger_earthquake_kill" )
 				AddRogueEarthquakeField( entity, TriggerBox( entity, bspModel, center ) );
@@ -104,6 +145,8 @@ partial class MapBuilder
 			}
 			else if ( entity.TypeName == "trigger_lore" && mg3Campaign )
 				AddLore( TriggerBox( entity, bspModel, center ), entity );
+			else if ( entity.TypeName == "trigger_heal" && arcaneDimensions )
+				AddHealingPool( TriggerBox( entity, bspModel, center ), entity );
 			else if ( entity.TypeName == "trigger_heal" && mg3Campaign )
 			{
 				var volume = TriggerBox( entity, bspModel, center );
@@ -129,6 +172,12 @@ partial class MapBuilder
 				if ( destination is null ) return;
 				var exit = TriggerBox( entity, bspModel, center ).AddComponent<LevelExit>();
 				exit.Transition = transition;
+				if ( arcaneDimensions )
+				{
+					int exitFlags = entity.GetValue<int>( "spawnflags" );
+					exit.ResetInventory = (exitFlags & 2) != 0;
+					AddEntitySwitch( entity, (exitFlags & 64) == 0, true, exit.GetComponent<Collider>() );
+				}
 				exit.Destination = destination;
 				if ( nextMap == "secret2" && FileName.Equals( "maps/hub.bsp", StringComparison.OrdinalIgnoreCase )
 					&& mg3Campaign )
@@ -138,7 +187,8 @@ partial class MapBuilder
 				}
 				if ( entity.TypeName == "hub_trigger_changelevel" ) AddRuneGate( exit.GameObject, 31, true, true );
 				RegisterRemoval( entity.TargetName, exit );
-				exit.Immediate = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+				exit.Immediate = (entity.GetValue<int>( "spawnflags" ) & 1) != 0 && (!copperCampaign || !deathmatch);
+				if ( copperCampaign ) exit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
 				Wire( entity, action => exit.OnExit = action );
 			}
 			else if ( entity.TypeName == "trigger_onlyregistered" )
@@ -217,15 +267,19 @@ partial class MapBuilder
 				var portal = goTrigger.AddComponent<Teleporter>();
 				portal.Sounds = TeleportSounds();
 				portal.Colors = TeleportColors();
-				if ( (entity.GetValue<int>( "spawnflags" ) & 2) == 0 )
-					AddAmbientSound( goTrigger, "sound/ambience/hum1.wav", 0.5f );
-				bool alwaysOn = (entity.GetValue<int>( "spawnflags" ) & 4) != 0
-					&& (machineCampaign || mg3Campaign || PakDir.Equals( "rerelease/dopa", StringComparison.OrdinalIgnoreCase ));
-				portal.NeedsActivation = !string.IsNullOrEmpty( entity.TargetName ) && !alwaysOn;
-				portal.PlayersOnly = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+				int portalFlags = entity.GetValue<int>( "spawnflags" );
+				portal.PlayersOnly = (portalFlags & 1) != 0;
 				portals.Add( (portal, target) );
 				Wire( entity, action => portal.OnTeleport = action );
-				RegisterInput( entity.TargetName, portal, "Quake.Teleporter.Activate" );
+				if ( arcaneDimensions ) ConfigureArcanePortal( entity, portal, portalFlags );
+				else
+				{
+					if ( (portalFlags & 2) == 0 ) AddAmbientSound( goTrigger, "sound/ambience/hum1.wav", 0.5f );
+					bool alwaysOn = (portalFlags & 4) != 0
+						&& (machineCampaign || mg3Campaign || PakDir.Equals( "rerelease/dopa", StringComparison.OrdinalIgnoreCase ));
+					portal.NeedsActivation = !string.IsNullOrEmpty( entity.TargetName ) && !alwaysOn;
+					RegisterInput( entity.TargetName, portal, "Quake.Teleporter.Activate" );
+				}
 			}
 
 			return;
@@ -260,6 +314,11 @@ partial class MapBuilder
 			AddBobbingBrush( entity, go, model, center );
 			return;
 		}
+		if ( copperCampaign && entity.TypeName == "func_bobbing" )
+		{
+			AddCopperPlatform( entity, go, model, center );
+			return;
+		}
 		if ( entity.TypeName == "func_togglewall" )
 		{
 			AddHipnoticBlocker( go, entity, model );
@@ -278,6 +337,7 @@ partial class MapBuilder
 		var hazard = moveWall && (flags & 2) != 0 ? Mods.Hipnotic.WallContact.Create( go, model, entity.GetValue<float>( "dmg" ) ) : null;
 		if ( entity.TypeName is "func_illusionary" or "rotate_object" || (moveWall && (flags & 4) != 0) )
 		{
+			if ( arcaneDimensions && entity.TypeName == "func_illusionary" ) AddArcaneWall( entity, brush );
 			if ( hazard.IsValid() ) RegisterRemoval( entity.TargetName, hazard );
 			else if ( brush.IsValid() ) RegisterRemoval( entity.TargetName, brush );
 			else go.Destroy();
@@ -333,6 +393,10 @@ partial class MapBuilder
 				RegisterInput( entity.TargetName, collider, "Sandbox.Component.DestroyGameObject" );
 				break;
 
+			case "func_wall" when arcaneDimensions:
+				AddArcaneWall( entity, brush, collider );
+				break;
+
 			case "func_wall" when model.MaterialGroupCount >= 2:
 				var alternate = entity.GetValue<int>( "frame" ) != 0;
 				if ( string.IsNullOrEmpty( entity.TargetName ) )
@@ -348,10 +412,10 @@ partial class MapBuilder
 
 			case "func_episodegate" or "func_bossgate":
 				bool final = entity.TypeName == "func_bossgate";
-				int mask = flags & (machineCampaign ? 31 : 15);
+				int mask = copperCampaign ? flags : flags & (machineCampaign ? 31 : 15);
 				if ( final && (!machineCampaign || mask == 0) ) mask = 15;
 				var gate = AddRuneGate( go, mask, final, machineCampaign && final && (flags & 64) != 0 );
-				if ( machineCampaign && final ) Wire( entity, action => gate.OnPresent = action, 0.2f );
+				if ( copperCampaign || (machineCampaign && final) ) Wire( entity, action => gate.OnPresent = action, 0.2f );
 				break;
 
 			case "func_new_plat":

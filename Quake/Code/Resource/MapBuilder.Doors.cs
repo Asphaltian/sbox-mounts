@@ -22,7 +22,7 @@ partial class MapBuilder
 		[3] = "sound/buttons/switch04.wav",
 	};
 
-	private readonly record struct PendingDoor( Door Door, BBox Bounds, bool DontLink, KeyRing.KeyColor Key, bool Automatic, bool Toggle );
+	private readonly record struct PendingDoor( Door Door, BBox Bounds, bool DontLink, KeyRing.KeyColor Key, bool Automatic, bool Toggle, string Name );
 
 	private (string Message, string Locked, string Unlock) KeyFeedback( int worldType, KeyRing.KeyColor key )
 	{
@@ -85,10 +85,25 @@ partial class MapBuilder
 			}
 			var required = KeyRing.KeyColor.None;
 			foreach ( var member in group ) required |= member.Key;
+			var hasLock = copperCampaign && group.Any( member => copperLockNames.Contains( member.Name ) );
+			Mods.Copper.DoorLock[] locks = hasLock ? new Mods.Copper.DoorLock[group.Count] : null;
 			for ( var j = 0; j < group.Count; j++ )
 			{
 				var member = group[j];
 				if ( group.Count > 1 ) member.Door.LinkedDoor = group[(j + 1) % group.Count].Door;
+				if ( hasLock )
+				{
+					var gateLock = member.Door.GameObject.AddComponent<Mods.Copper.DoorLock>();
+					gateLock.Door = member.Door;
+					gateLock.Toggle = member.Toggle;
+					locks[j] = gateLock;
+					if ( !string.IsNullOrEmpty( member.Name ) )
+					{
+						var targets = inputs[member.Name];
+						int input = targets.FindIndex( target => target.Target == member.Door );
+						targets[input] = (gateLock, "Quake.Mods.Copper.DoorLock.Activate", true);
+					}
+				}
 				if ( required == KeyRing.KeyColor.None ) continue;
 				member.Door.IsLocked = true;
 				member.Door.AutoClose = false;
@@ -99,9 +114,13 @@ partial class MapBuilder
 				var gate = contact.AddComponent<KeyDoor>();
 				gate.Horde = horde;
 				gate.Door = member.Door;
+				gate.ExternalLock = locks?[j];
+				gate.CopperKeys = copperDifficulty?.Keys;
 				gate.Requires = required;
 				(gate.Message, gate.LockedSound, gate.UnlockSound) = KeyFeedback( worldType, required );
 			}
+			if ( hasLock )
+				foreach ( var gateLock in locks ) gateLock.Leaves = locks;
 		}
 	}
 
@@ -110,54 +129,6 @@ partial class MapBuilder
 		return a.Mins.x <= b.Maxs.x && a.Maxs.x >= b.Mins.x
 			&& a.Mins.y <= b.Maxs.y && a.Maxs.y >= b.Mins.y
 			&& a.Mins.z <= b.Maxs.z && a.Maxs.z >= b.Mins.z;
-	}
-
-	private void AddPlatform( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
-	{
-		var bounds = new BBox( entity.Position + model.Mins, entity.Position + model.Maxs ).Grow( 1 );
-		var height = entity.GetValue<float>( "height" );
-		if ( height == 0 ) height = bounds.Size.z - 8;
-		if ( height <= 0 ) return;
-
-		var lift = CreatePlatform( go, entity, height, !string.IsNullOrEmpty( entity.TargetName ) );
-		var field = CreatePlatformField( bounds, height, (entity.GetValue<int>( "spawnflags" ) & 1) != 0 );
-		var control = field.GameObject.AddComponent<PlatformTrigger>();
-		control.Lift = lift;
-		control.Field = field;
-		control.AwaitActivation = lift.StartOpen;
-		RegisterInput( entity.TargetName, control, "Quake.PlatformTrigger.Activate" );
-	}
-
-	private Door CreatePlatform( GameObject go, BSP.File.ObjectEntry entity, float height, bool startAtTop )
-	{
-		go.NetworkMode = NetworkMode.Object;
-		var lift = go.AddComponent<Door>();
-		lift.Mode = Door.DoorMode.Sliding;
-		lift.IsUsable = false;
-		lift.StartOpen = startAtTop;
-		lift.SlideOffset = Vector3.Up * height;
-		go.WorldPosition -= lift.SlideOffset;
-		var speed = entity.GetValue<float>( "speed" );
-		lift.Speed = speed > 0 ? speed : 150;
-		var sound = entity.GetValue<int>( "sounds" );
-		if ( sound is 0 or 1 or 2 )
-		{
-			var prefix = sound == 1 ? "plat" : "medplat";
-			lift.OpenSound = lift.CloseSound = BuildSoundEvent( $"sound/plats/{prefix}1.wav" );
-			lift.OpenFinishedSound = lift.CloseFinishedSound = BuildSoundEvent( $"sound/plats/{prefix}2.wav" );
-		}
-		return lift;
-	}
-
-	private static BoxCollider CreatePlatformField( BBox bounds, float height, bool lowTrigger = false )
-	{
-		var size = new Vector3( MathF.Max( 1, bounds.Size.x - 50 ), MathF.Max( 1, bounds.Size.y - 50 ), lowTrigger ? 8 : height + 8 );
-		var trigger = new GameObject( true, "Platform trigger" );
-		trigger.WorldPosition = bounds.Center.WithZ( bounds.Maxs.z - height + size.z * 0.5f );
-		var field = trigger.AddComponent<BoxCollider>();
-		field.IsTrigger = true;
-		field.Scale = size;
-		return field;
 	}
 
 	private void AddDoor( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
@@ -206,15 +177,22 @@ partial class MapBuilder
 			target.Door = door;
 			target.Threshold = health;
 		}
-		bool automatic = key == KeyRing.KeyColor.None && !dontLink && string.IsNullOrEmpty( entity.TargetName ) && health <= 0;
-		_doors.Add( new PendingDoor( door, bounds, dontLink, key, automatic, toggle ) );
+		bool automatic = key == KeyRing.KeyColor.None && health <= 0 &&
+			((!dontLink && string.IsNullOrEmpty( entity.TargetName )) || (!toggle && copperLockOnlyNames.Contains( entity.TargetName )));
+		_doors.Add( new PendingDoor( door, bounds, dontLink, key, automatic, toggle, entity.TargetName ) );
 		Wire( entity, action => door.OnOpen = action );
+		if ( resetNames.Contains( entity.TargetName ) && (spawnflags & 64) == 0 ) AddDoorReset( entity, door );
 		RegisterInput( entity.TargetName, door, toggle ? "Sandbox.Mapping.Door.Toggle" : "Sandbox.Mapping.Door.Open", passUser: true );
 	}
 
 	private void AddButton( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
 	{
 		go.NetworkMode = NetworkMode.Object;
+		if ( entity.TypeName == "func_button" && copperLockNames.Contains( entity.TargetName ) )
+		{
+			AddCopperLockableButton( go, entity, model );
+			return;
+		}
 		bool axeOnly = entity.TypeName == "func_axe_button";
 		var health = axeOnly ? 1 : entity.GetValue<float>( "health" );
 		// A shootable button keeps its pressable motor off the collision hierarchy.
@@ -266,11 +244,16 @@ partial class MapBuilder
 		if ( entity.TypeName == "func_elvtr_button" ) WireElevatorButton( button, entity, go.WorldPosition.z + button.MoveDelta.z );
 	}
 
-	private static Vector3 MoveDistance( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, float lipDefault )
+	private Vector3 MoveDistance( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, float lipDefault )
 	{
 		var travel = entity.GetValue<Vector3>( "movedir" );
 		if ( travel != Vector3.Zero ) return travel;
 		var dir = MoveDirection( entity );
+		if ( copperCampaign )
+		{
+			float distanceOverride = entity.GetValue<float>( "distance" );
+			if ( distanceOverride != 0 ) return distanceOverride == -1 ? Vector3.Zero : dir * distanceOverride;
+		}
 		var size = model.Maxs - model.Mins;
 		var lip = entity.GetValue<float>( "lip" );
 		if ( lip == 0f ) lip = lipDefault;

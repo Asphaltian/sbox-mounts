@@ -6,6 +6,8 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 	[Property] public GameObject Destination { get; set; }
 	[Property] public bool NeedsActivation { get; set; }
 	[Property] public Doo OnTeleport { get; set; }
+	[Property] public float ExitSpeed { get; set; } = 300;
+	[Property] public bool SuppressEffects { get; set; }
 	[Property] public bool PlayersOnly { get; set; }
 	[Property] public string[] Sounds { get; set; }
 	[Property] public Color32[] Colors { get; set; }
@@ -32,7 +34,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 			if ( !Destination.IsValid() || !player.IsValid() ) return;
 			var arrival = Destination.WorldTransform;
 			PlayEffects( player.WorldPosition, arrival );
-			PlacePlayer( player, arrival.Position, arrival.Rotation );
+			PlacePlayer( player, arrival.Position, arrival.Rotation, ExitSpeed );
 			return;
 		}
 
@@ -52,6 +54,7 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 
 	private void PlayEffects( Vector3 feet, Transform arrival )
 	{
+		if ( SuppressEffects ) return;
 		var from = feet + Vector3.Up * 24;
 		var to = arrival.Position + Vector3.Up * 24 + arrival.Rotation.Forward * 32;
 		ShowSplash( from, to );
@@ -68,11 +71,11 @@ public sealed class Teleporter : Component, Component.ITriggerListener
 		Splash.Teleport( to, Colors );
 	}
 
-	internal static void PlacePlayer( PlayerController player, Vector3 position, Rotation? rotation = null )
+	internal static void PlacePlayer( PlayerController player, Vector3 position, Rotation? rotation = null, float speed = 300 )
 	{
 		float radius = player.BodyRadius;
 		Telefrag.Place( player.GameObject, position, new BBox( new Vector3( -radius, -radius, 0 ), new Vector3( radius, radius, player.CurrentHeight ) ), true );
-		RelocatePlayer( player, position, rotation, rotation?.Forward * 300 );
+		RelocatePlayer( player, position, rotation, rotation?.Forward * speed );
 	}
 
 	internal static void RelocatePlayer( PlayerController player, Vector3 position, Rotation? rotation, Vector3? velocity )

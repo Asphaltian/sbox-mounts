@@ -25,6 +25,11 @@ partial class MapBuilder
 
 	private void AddTrain( GameObject go, Quake.BSP.File.ObjectEntry entity, Vector3 originOffset, bool silent = false )
 	{
+		if ( copperCampaign && entity.TypeName == "func_train" )
+		{
+			AddCopperTrain( go, entity, originOffset );
+			return;
+		}
 		bool extended = entity.TypeName == "func_train2";
 		var stops = ReadRoute( entity, corner =>
 		{

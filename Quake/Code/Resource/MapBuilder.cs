@@ -2,7 +2,7 @@ namespace Quake;
 
 internal sealed partial class MapBuilder( GameMount Host, string PakDir, string FileName, Skill skill, MatchMode mode )
 {
-	private bool deathmatch => mode != MatchMode.Campaign;
+	private bool deathmatch => mode.IsDeathmatch();
 	private BrushGeometry geometry;
 	private GameObject campaign;
 	private Model _worldModel;
@@ -13,6 +13,8 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 	private bool IncludesEntity( BSP.File.ObjectEntry entity )
 	{
 		int flags = entity.GetValue<int>( "spawnflags" );
+		if ( copperCampaign && (flags & (mode == MatchMode.Cooperative ? 8192 : 4096)) != 0 ) return false;
+		if ( arcaneDimensions && (flags & 16) != 0 && entity.TypeName is ("func_wall" or "trigger_once" or "trigger_multiple") ) return false;
 		if ( !deathmatch ) return Difficulty.Includes( skill, flags ) && entity.TypeName != "func_dm_only";
 		return (flags & 2048) == 0 && entity.TypeName?.StartsWith( "monster_", System.StringComparison.Ordinal ) != true;
 	}

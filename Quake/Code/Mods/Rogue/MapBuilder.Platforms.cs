@@ -16,7 +16,7 @@ partial class MapBuilder
 		}
 		if ( (flags & 18) == 0 ) return;
 
-		var lift = CreatePlatform( go, entity, height, travel > 0 );
+		var lift = CreatePlatform( go, entity, Vector3.Up * height, travel > 0 );
 		if ( (flags & 2) != 0 )
 		{
 			RegisterInput( entity.TargetName, lift, "Sandbox.Mapping.Door.Toggle", passUser: true );

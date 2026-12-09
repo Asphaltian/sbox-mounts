@@ -30,15 +30,40 @@ partial class MapBuilder
 	private RuneProgress runes;
 	private Mods.MachineGames.CoopSpawns coopSpawns;
 	private Mods.MachineGames.Horde horde;
+	private Mods.Copper.CampaignDifficulty copperDifficulty;
+	private readonly bool stockProgram = Host.UsesStockProgram( PakDir );
 
 	private void SpawnEntities( Quake.BSP.File file, GameObject world )
 	{
+		if ( copperCampaign )
+		{
+			FindCopperLockTargets( file );
+			copperDifficulty = campaign.AddComponent<Mods.Copper.CampaignDifficulty>();
+			copperDifficulty.Current = skill;
+			var keys = campaign.AddComponent<Mods.Copper.CampaignKeys>();
+			keys.Cooperative = mode == MatchMode.Cooperative;
+			keys.Deathmatch = deathmatch;
+			var theme = KeyTheme( file.Entities[0].GetValue<int>( "worldtype" ) );
+			keys.Sound = Host.AssetPath( PakDir, $"sound/misc/{theme.Sound}.wav", "vsnd" );
+			copperDifficulty.Keys = keys;
+			copperDifficulty.Liquids = world.GetComponent<LiquidMap>();
+		}
+		if ( arcaneDimensions )
+		{
+			foreach ( var entity in file.Entities.Where( e => e.TypeName == "trigger_entitystate_reset" ) )
+			{
+				if ( entity.GetString( "target" ) is { } first ) resetNames.Add( first );
+				if ( entity.GetString( "target2" ) is { } second ) resetNames.Add( second );
+			}
+		}
 		var messages = campaign.AddComponent<CenterMessage>();
 		messages.Charset = Host.HudPicture( PakDir, "conchars" );
 		runes = campaign.AddComponent<RuneProgress>();
+		runes.CopperFlags = copperCampaign;
 		if ( deathmatch || file.Entities.Any( e => e.TypeName == "info_player_start" ) )
 		{
 			var loadout = campaign.AddComponent<CampaignLoadout>();
+			loadout.CopperDifficulty = copperDifficulty;
 			if ( (machineCampaign || mg3Campaign) && file.Entities.Any( e => e.TypeName == "trigger_activate_coop_spawns" ) )
 			{
 				coopSpawns = world.AddComponent<Mods.MachineGames.CoopSpawns>();
@@ -50,6 +75,13 @@ partial class MapBuilder
 				flags = campaign.AddComponent<FlagMatch>();
 				loadout.FlagMatch = flags;
 			}
+			loadout.UsesStockArsenal = stockProgram;
+			loadout.Mode = mode;
+			if ( stockProgram )
+			{
+				loadout.Backpack = Host.PrefabPath( PakDir, GruntPrefab.BackpackModel, PlayerBackpackPrefab.Item );
+				loadout.Rerelease = PakDir.StartsWith( "rerelease/", StringComparison.OrdinalIgnoreCase );
+			}
 			loadout.UsesCapacityUpgrades = mg3Campaign;
 			loadout.Weapons = Gun.Types.Select( gun => Host.WeaponPath( PakDir, gun ) ).ToArray();
 			loadout.AmmoPools = Ammo.All.Select( ammo => $"mount://{Host.Ident}/{ammo.Pool}" )
@@ -57,13 +89,14 @@ partial class MapBuilder
 		}
 		if ( file.Entities.Any( e => e.TypeName == "trigger_secret" ) )
 			secrets = campaign.AddComponent<MapSecrets>();
-		if ( deathmatch || file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone_new" ) )
+		if ( deathmatch || file.Entities.Any( e => e.TypeName is "trigger_changelevel" or "hub_trigger_changelevel" or "monster_oldone_new" || (copperCampaign && e.TypeName == "target_changelevel") ) )
 		{
 			transition = campaign.AddComponent<LevelTransition>();
 			transition.Charset = messages.Charset;
 			transition.CompletionArt = Host.AssetPath( PakDir, deathmatch ? "gfx/ranking.lmp" : "gfx/complete.lmp", "vtex" );
 			if ( !deathmatch ) SetEpisodeEnding( transition );
 			transition.Mode = mode;
+			transition.CopperDamageTraces = copperCampaign;
 			if ( flags.IsValid() ) flags.Score = transition;
 			if ( Host.MusicPath( PakDir, 3 ) is { } track )
 				campaign.GetOrAddComponent<MapMusic>().IntermissionTrack = track;
@@ -71,6 +104,8 @@ partial class MapBuilder
 			transition.Secrets = secrets;
 			transition.Runes = runes;
 		}
+		if ( copperCampaign )
+			AddCopperPathCorners( file, world );
 		foreach ( var corner in file.Entities )
 			if ( (corner.TypeName is "path_corner" or "dragon_corner" or "path_rotate") && !string.IsNullOrEmpty( corner.TargetName ) )
 				corners.TryAdd( corner.TargetName, corner );
@@ -91,6 +126,7 @@ partial class MapBuilder
 		if ( Ammo.All.FirstOrDefault( a => a.Entity == entity.TypeName ) is { } ammo )
 		{
 			var large = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+			if ( copperCampaign && AddCopperAmmo( world, entity, ammo, large ) ) return;
 			SpawnAmmo( entity, ammo, large );
 			return;
 		}
@@ -105,13 +141,86 @@ partial class MapBuilder
 				light.Style = style;
 				light.StartsOff = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
 				RegisterInput( entity.TargetName, light, "Quake.SwitchableLight.Toggle" );
+				if ( arcaneDimensions ) RegisterStateTarget( entity.TargetName, light, "Quake.SwitchableLight" );
 			}
 		}
 
 		switch ( entity.TypeName == "monster_ogre_marksman" ? "monster_ogre" : entity.TypeName )
 		{
+			case "target_lock" when copperCampaign:
+				AddCopperLock( world, entity );
+				return;
+			case "target_state" when copperCampaign:
+				AddCopperState( world, entity );
+				return;
+			case "target_changelevel" when copperCampaign:
+				if ( entity.GetString( "map" ) is { Length: > 0 } nextLevel
+					&& Host.AssetPath( PakDir, $"maps/{nextLevel}.bsp", "scene" ) is { } exitPath )
+				{
+					var exitObject = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
+					var levelExit = exitObject.AddComponent<LevelExit>();
+					levelExit.Destination = exitPath;
+					levelExit.Transition = transition;
+					levelExit.Immediate = !deathmatch && (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+					levelExit.IntermissionText = entity.GetString( "message" )?.Replace( "\\n", "\n" );
+					RegisterInput( entity.TargetName, levelExit, "Quake.LevelExit.Activate" );
+					RegisterRemoval( entity.TargetName, levelExit );
+				}
+				return;
+
+			case "target_setskill" when copperCampaign:
+				var skillTarget = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
+				AddSkillGate( skillTarget, entity );
+				return;
+			case "trigger_relay" when copperCampaign:
+				AddCopperRelay( world, entity );
+				return;
+			case "trigger_counter" when copperCampaign:
+				AddCopperCounter( world, entity );
+				return;
+			case "target_playercount" when copperCampaign:
+				AddCopperPlayerCount( world, entity );
+				return;
+			case "trigger_once_box" or "trigger_multiple_box" when copperCampaign:
+				var triggerBox = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
+				var field = triggerBox.AddComponent<BoxCollider>();
+				field.Scale = entity.GetValue<Vector3>( "mangle" );
+				field.IsTrigger = entity.GetValue<float>( "health" ) <= 0;
+				if ( field.IsTrigger && (entity.GetValue<int>( "spawnflags" ) & 1) != 0 ) field.Enabled = false;
+				AddMapTrigger( triggerBox, entity );
+				return;
+			case "trigger_timer" when copperCampaign:
+				AddCopperTimer( world, entity );
+				return;
+			case "ambient_sound" when copperCampaign:
+				if ( entity.GetString( "noise" ) is { Length: > 0 } ambientFile )
+					AddCopperAmbience( entity, $"sound/{ambientFile}", 1 );
+				return;
+			case "target_sound" when copperCampaign:
+				AddCopperSound( world, entity );
+				return;
+			case "target_explosion" or "target_telefog" when copperCampaign:
+				AddCopperEffect( world, entity );
+				return;
+			case "trigger_entitystate_on" or "trigger_entitystate_off" or "trigger_entitystate_aframe" or "trigger_entitystate_reset":
+				AddStateRelay( world, entity );
+				return;
 			case "dynamiclight":
 				AddDynamicLight( file, entity, world );
+				return;
+			case "trigger_explode":
+				AddArcaneExplosion( world, entity );
+				return;
+			case "ambient_custom_sound":
+				AddCustomSound( entity, world );
+				return;
+			case "ambient_custom_loop":
+				if ( entity.GetString( "noise" ) is { Length: > 0 } loop )
+				{
+					float volume = entity.GetValue<float>( "volume" );
+					float attenuation = entity.GetValue<float>( "speed" );
+					SpawnAmbientSound( entity, $"sound/{loop}", volume is > 0 and <= 1 ? volume : 1, attenuation == 0 ? 1 : attenuation );
+				}
 				return;
 			case "ambient_generic":
 				if ( entity.GetString( "noise" ) is { Length: > 0 } noise )
@@ -185,6 +294,9 @@ partial class MapBuilder
 				var style = entity.GetValue<int>( "style" );
 				if ( Mods.MachineGames.Corpse.TryGetPose( style, out var pose ) )
 					SpawnScenery( entity, $"progs/{pose.Model}.mdl", pose.Frame );
+				return;
+			case "misc_gtkmodel" or "misc_model" when entity.GetString( "mdl" ) is { } sceneryFile:
+				SpawnCustomScenery( entity, sceneryFile );
 				return;
 			case "misc_model" when entity.GetString( "model" ) is { } scenery && scenery.EndsWith( ".mdl", StringComparison.OrdinalIgnoreCase ):
 				SpawnScenery( entity, scenery );
@@ -335,7 +447,7 @@ partial class MapBuilder
 			case "trap_shooter" or "trap_spikeshooter":
 				SpawnSpikeTrap( entity );
 				return;
-			case "monster_zombie" when (entity.GetValue<int>( "spawnflags" ) & 1) != 0:
+			case "monster_zombie" when (entity.GetValue<int>( "spawnflags" ) & (copperCampaign ? 16385 : 1)) != 0:
 				if ( Host.AssetPath( PakDir, "progs/zombie.mdl", "vmdl" ) is { } zombiePath && Model.Load( zombiePath ) is { IsError: false } zombieModel )
 				{
 					var captive = new GameObject( true, "Crucified zombie" ) { WorldTransform = entity.Transform };
@@ -389,10 +501,21 @@ partial class MapBuilder
 				SpawnMonster( file, entity, world, monsterClass, npcPath );
 				return;
 			case { } name when name.StartsWith( "weapon_", StringComparison.Ordinal ) && Gun.Types.FirstOrDefault( gun => name.AsSpan( 7 ).SequenceEqual( gun.Name ) ) is { } weapon:
+				if ( copperCampaign && AddCopperWeapon( world, entity, weapon ) ) return;
 				var gun = SpawnPrefab( entity.Transform, Host.WeaponPath( PakDir, weapon ) )?.GetComponent<Weapon>();
 				if ( gun.IsValid() )
 				{
 					gun.CampaignPickup = true;
+					if ( stockProgram )
+					{
+						gun.StockPickup = deathmatch ? Weapon.StockRules.Deathmatch : mode == MatchMode.Cooperative
+							? Weapon.StockRules.Cooperative : Weapon.StockRules.Campaign;
+						var touch = gun.GameObject.AddComponent<BoxCollider>();
+						touch.IsTrigger = true;
+						touch.Center = Vector3.Up * 28;
+						touch.Scale = new Vector3( 32, 32, 56 );
+						gun.GameObject.AddComponent<TouchSupply>();
+					}
 					gun.StaysInCoop = !deathmatch;
 					gun.PickupSound = Host.AssetPath( PakDir, "sound/weapons/pkup.wav", "vsnd" );
 					RegisterSupply( entity.TargetName, gun );
@@ -435,14 +558,23 @@ partial class MapBuilder
 			case "item_upgrade_health" or "item_upgrade_shells" or "item_upgrade_nails" or "item_upgrade_rockets" or "item_upgrade_cells":
 				AddUpgrade( entity, world );
 				return;
+			case "item_backpack" when copperCampaign:
+				AddCopperBackpack( world, entity );
+				return;
 			case "item_head_hellknight":
 				AddKnightHead( entity, world );
 				return;
 			case "item_sigil":
-				SpawnRune( entity );
+				if ( copperCampaign ) AddCopperSigil( world, entity );
+				else SpawnRune( entity );
 				return;
 			case "item_key1" or "item_key2":
-				SpawnKey( entity, file.Entities[0].GetValue<int>( "worldtype" ) );
+				int keyTheme = file.Entities[0].GetValue<int>( "worldtype" );
+				if ( copperCampaign ) AddCopperKey( world, entity, keyTheme );
+				else SpawnKey( entity, keyTheme );
+				return;
+			case "item_armor1" or "item_armor2" or "item_armorInv" when copperCampaign:
+				AddCopperArmor( world, entity );
 				return;
 			case "item_armor_shard" or "item_armor1" or "item_armor2" or "item_armorInv":
 				var (armorModel, armorItem) = entity.TypeName switch
@@ -464,6 +596,7 @@ partial class MapBuilder
 				SpawnPrefab( entity.Transform, crate.Model, crate.Prefab );
 				return;
 			case { } artifactClass when ArtifactItem.Types.TryGetValue( artifactClass, out var item ):
+				if ( copperCampaign && AddCopperArtifact( world, entity, item ) ) return;
 				var powerup = SpawnPrefab( entity.Transform, item.Model, item.Item )?.GetComponent<PowerupPickup>();
 				if ( powerup.IsValid() )
 				{
@@ -474,6 +607,9 @@ partial class MapBuilder
 			case "item_hornofconjuring":
 				var horn = SpawnPrefab( entity.Transform, Mods.Hipnotic.HornPrefab.ModelFile, Mods.Hipnotic.HornPrefab.Item )?.GetComponent<Mods.Hipnotic.Horn>();
 				if ( horn.IsValid() ) Wire( entity, action => horn.OnPickup = action );
+				return;
+			case "item_health" when copperCampaign:
+				AddCopperHealth( world, entity );
 				return;
 			case "item_health":
 				var box = HealthBox.FromFlags( entity.GetValue<int>( "spawnflags" ) );
@@ -608,9 +744,12 @@ partial class MapBuilder
 				RegisterRemoval( entity.TargetName, relay );
 				Wire( entity, action => relay.OnTriggered = action );
 				return;
+			case "trigger_counter" when arcaneDimensions:
+				AddArcaneCounter( world, entity );
+				return;
 			case "info_notnull" when entity.GetString( "think" ) == "SUB_UseTargets" && entity.GetValue<float>( "nextthink" ) > 0:
 			case "trigger_always" or "trigger_relay" or "trigger_counter" or "trigger_counter_timed":
-				AddMapTrigger( new GameObject( true, entity.TargetName ?? entity.TypeName ), entity );
+				AddMapTrigger( new GameObject( true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position }, entity );
 				return;
 			case "info_intermission":
 				var view = SpawnPreview( entity );
@@ -620,7 +759,9 @@ partial class MapBuilder
 
 		if ( entity.TypeName is not null && AmbientSounds.TryGetValue( entity.TypeName, out var ambient ) )
 		{
-			SpawnAmbientSound( entity, ambient.Path, ambient.Volume );
+			if ( copperCampaign && entity.TypeName.StartsWith( "ambient_", StringComparison.Ordinal ) )
+				AddCopperAmbience( entity, ambient.Path, ambient.Volume );
+			else SpawnAmbientSound( entity, ambient.Path, ambient.Volume );
 			return;
 		}
 
@@ -635,9 +776,9 @@ partial class MapBuilder
 		else SpawnBrushModel( file, entity );
 	}
 
-	private void SpawnScenery( BSP.File.ObjectEntry entity, string file, int frame = 0 )
+	private ModelRenderer SpawnScenery( BSP.File.ObjectEntry entity, string file, int frame = 0 )
 	{
-		if ( Host.AssetPath( PakDir, file, "vmdl" ) is not { } path || Model.Load( path ) is not { IsError: false } model ) return;
+		if ( Host.AssetPath( PakDir, file, "vmdl" ) is not { } path || Model.Load( path ) is not { IsError: false } model ) return null;
 		var go = new GameObject( true, entity.TargetName ?? entity.TypeName ) { WorldTransform = entity.Transform };
 		ModelRenderer renderer;
 		if ( frame > 0 )
@@ -654,6 +795,7 @@ partial class MapBuilder
 			renderer.Model = model;
 		}
 		RegisterRemoval( entity.TargetName, renderer );
+		return renderer;
 	}
 
 	private void SpawnLegacyAmmo( BSP.File.ObjectEntry entity )
@@ -672,6 +814,7 @@ partial class MapBuilder
 		var pickup = SpawnPrefab( entity.Transform, ammo.Model( large ), ammo.Prefab( large ) )?.GetComponent<AmmoPickup>();
 		if ( pickup.IsValid() )
 		{
+			pickup.SelectStockWeapon = stockProgram;
 			RegisterSupply( entity.TargetName, pickup );
 			Wire( entity, action => pickup.OnPickup = action );
 		}
@@ -713,8 +856,10 @@ partial class MapBuilder
 		var hull = go.AddComponent<BoxCollider>();
 		hull.IsTrigger = true;
 		hull.Scale = new Vector3( 32, 32, 56 );
-		hull.Center = Vector3.Up * 28;
+		hull.Center = Vector3.Up * (stockProgram ? 4 : 28);
 		var pickup = go.AddComponent<MapKey>();
+		pickup.StockPlacement = stockProgram;
+		pickup.Mode = mode;
 		pickup.Color = silver ? KeyRing.KeyColor.Silver : KeyRing.KeyColor.Gold;
 		pickup.PickupSound = BuildSoundEvent( $"sound/misc/{sound}.wav" );
 		Wire( entity, action => pickup.OnPickup = action );
@@ -737,6 +882,7 @@ partial class MapBuilder
 		trap.Kind = laser ? SpikeTrap.ProjectileKind.Laser : (flags & 1) != 0 ? SpikeTrap.ProjectileKind.SuperSpike : SpikeTrap.ProjectileKind.Spike;
 		trap.FireSound = Host.AssetPath( PakDir, laser ? "sound/enforcer/enfire.wav" : "sound/weapons/spike2.wav", "vsnd" );
 		if ( laser ) trap.ImpactSound = Host.AssetPath( PakDir, "sound/enforcer/enfstop.wav", "vsnd" );
+		else trap.Ricochets = Nail.RicochetSounds( Host, PakDir );
 		Mods.Hipnotic.Shooters.Configure( PakDir, trap, flags );
 		if ( entity.TypeName == "trap_shooter" )
 		{
@@ -771,12 +917,38 @@ partial class MapBuilder
 		return null;
 	}
 
+	private void AddSkillGate( GameObject go, BSP.File.ObjectEntry entity )
+	{
+		var value = entity.GetString( "message" );
+		if ( copperCampaign && string.IsNullOrEmpty( value ) ) value = "0";
+		if ( !int.TryParse( value, out var selection ) || selection is < 0 or > 3 ) { go.Destroy(); return; }
+		var gate = go.AddComponent<SkillGate>();
+		gate.Selection = (Skill)selection;
+		gate.Exit = transition;
+		gate.CopperDifficulty = copperDifficulty;
+		if ( entity.TypeName == "target_setskill" ) RegisterInput( entity.TargetName, gate, "Quake.SkillGate.Activate" );
+		RegisterRemoval( entity.TargetName, gate );
+	}
+
 	private void SpawnPlayerStart( Quake.BSP.File.ObjectEntry entity )
 	{
 		var go = new GameObject( true, entity.TypeName );
 		go.WorldPosition = entity.Position;
 		go.WorldRotation = entity.Rotation;
 		var spawn = go.AddComponent<SpawnPoint>();
+		if ( copperCampaign && entity.TypeName == "info_player_coop" )
+		{
+			bool triggerFirst = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+			spawn.Enabled = !triggerFirst;
+			if ( !string.IsNullOrEmpty( entity.TargetName ) )
+			{
+				var start = go.AddComponent<Mods.Copper.CoopStart>();
+				start.Point = spawn;
+				start.AwaitingUse = triggerFirst;
+				RegisterInput( entity.TargetName, start, "Quake.Mods.Copper.CoopStart.Activate" );
+				RegisterRemoval( entity.TargetName, start );
+			}
+		}
 		if ( entity.TypeName == "info_player_coop" && coopSpawns.IsValid() )
 		{
 			bool initial = string.IsNullOrEmpty( entity.TargetName ) || (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
@@ -793,6 +965,7 @@ partial class MapBuilder
 		spawn.Priority = entity.TypeName switch
 		{
 			"info_player_deathmatch" when deathmatch => 4,
+			"info_player_coop" when mode == MatchMode.Cooperative => 4,
 			"info_player_start" => 3,
 			"info_player_coop" => 2,
 			"info_player_start2" => 1,

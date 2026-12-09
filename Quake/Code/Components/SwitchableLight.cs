@@ -8,6 +8,7 @@ public sealed class SwitchableLight : Component
 	[Property] public LightLevels Levels { get; set; }
 	[Sync( SyncFlags.FromHost ), Change( nameof( OnLevelChanged ) )] internal int Level { get; set; } = -1;
 	[Sync( SyncFlags.FromHost ), Change( nameof( OnToggled ) )] private bool Toggled { get; set; }
+	internal bool IsOn => !(StartsOff ^ Toggled);
 
 	protected override void OnStart() => Restore();
 	protected override void OnEnabled() => Restore();
@@ -28,11 +29,15 @@ public sealed class SwitchableLight : Component
 	}
 	private void OnToggled( bool previous, bool current ) => Apply( StartsOff ^ current );
 
-	public void Toggle()
+	public void TurnOn() => SetToggle( StartsOff );
+	public void TurnOff() => SetToggle( !StartsOff );
+	public void Toggle() => SetToggle( !Toggled );
+
+	private void SetToggle( bool toggle )
 	{
 		if ( !Networking.IsHost ) return;
 		Level = -1;
-		Toggled = !Toggled;
+		Toggled = toggle;
 	}
 
 	private void Apply( bool off )
