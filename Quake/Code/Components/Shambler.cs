@@ -4,6 +4,8 @@ namespace Quake;
 
 public class Shambler : Monster
 {
+	private FrameInterpolation pose, chargePose;
+
 	public enum Activity { Stand, Run, Smash, Left, Right, Lightning, Pain, LongLightning }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Property] public bool Nightmare { get; set; }
@@ -61,14 +63,15 @@ public class Shambler : Monster
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Run => TravelGraph, Activity.Smash => Smash, Activity.Left => Left,
 			Activity.Right => Right, Activity.Lightning or Activity.LongLightning => Magic, Activity.Pain => Pain, _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		int tick = System.Math.Clamp( (int)(AttackTime * 10), 0, FirstPulse + 4 );
 		if ( Casting )
-			Renderer.Animation.Parameters.TrySet( "frame", (float)(Action == Activity.LongLightning ? LongMagicFrames[tick] : MagicFrame( tick )) );
+			pose.Show( Renderer, Action == Activity.LongLightning ? LongMagicFrames[tick] : MagicFrame( tick ) );
 		if ( Charge.IsValid() )
 		{
 			Charge.Enabled = Casting && tick >= 2 && tick < FirstPulse;
-			if ( Charge.Enabled ) Charge.Animation.Parameters.TrySet( "frame", (float)ChargeFrames[tick] );
+			if ( Charge.Enabled ) chargePose.Show( Charge, ChargeFrames[tick] );
+			else chargePose = default;
 		}
 	}
 

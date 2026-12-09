@@ -28,6 +28,6 @@ public sealed class Nailgun : Weapon
 		Nail.Launch( Attacker, GameObject, model, new Transform( position, rotation ), heavy ? 18 : 9,
 			impactSound: Nail.Ricochet( Ricochets ), lava: Lava, immuneTag: Lava ? "quake_lava_man" : null,
 			impact: heavy ? Nail.ImpactKind.SuperSpike : Nail.ImpactKind.Spike );
-		ReportShot();
+		ReportShot( 2 );
 	}
 }

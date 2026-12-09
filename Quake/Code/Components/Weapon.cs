@@ -89,6 +89,34 @@ public abstract partial class Weapon : BaseCombatWeapon
 		base.DryFire();
 	}
 
+	private ShotRecoil recoil;
+
+	protected void KickView( float degrees )
+	{
+		if ( degrees <= 0 || IsProxy || Owner is not { ThirdPerson: false } || Scene.Camera is not { } camera ) return;
+		recoil?.Stop();
+		recoil = CameraEffectSystem.Get( Scene ).Add( new ShotRecoil { Camera = camera, Duration = degrees / 10f } );
+	}
+
+	protected override void OnHolstered()
+	{
+		recoil?.Stop();
+		recoil = null;
+		base.OnHolstered();
+	}
+
+	private sealed class ShotRecoil : CameraEffectSystem.BaseEffect
+	{
+		public override void Evaluate( float scale, ref Vector3 position, ref Angles angles, ref float fieldOfView )
+		{
+			angles.pitch -= 10f * Duration * Fraction * scale;
+		}
+	}
+
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	protected void ReportShot() => OnShootEffects( new ShotEffect() );
+	protected void ReportShot( float kick = 0 )
+	{
+		OnShootEffects( new ShotEffect() );
+		KickView( kick );
+	}
 }

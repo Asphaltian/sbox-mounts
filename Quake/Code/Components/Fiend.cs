@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Fiend : Monster
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Stand, Run, Claws, Leap, Land, Pain }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince ActionTime { get; private set; }
@@ -94,11 +96,11 @@ public sealed class Fiend : Monster
 		}
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Claws => Claws, Activity.Leap or Activity.Land => Leap, Activity.Pain => Pain, Activity.Run => TravelGraph, _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		if ( Action is Activity.Land or Activity.Leap )
 		{
 			var frame = (int)(ActionTime * 10);
-			Renderer.Animation.Parameters.TrySet( "frame", (float)(Action == Activity.Land ? 10 + System.Math.Clamp( frame, 0, 1 ) : System.Math.Clamp( frame, 0, 9 )) );
+			pose.Show( Renderer, Action == Activity.Land ? 10 + System.Math.Clamp( frame, 0, 1 ) : System.Math.Clamp( frame, 0, 9 ) );
 		}
 	}
 

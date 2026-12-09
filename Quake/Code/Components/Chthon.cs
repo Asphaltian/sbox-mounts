@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Chthon : Component
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Dormant, Rise, Attack, ShockA, ShockB, ShockC, Death, Finished }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] private TimeSince Elapsed { get; set; }
@@ -72,10 +74,10 @@ public sealed class Chthon : Component
 		Renderer.Enabled = visible;
 		if ( !visible ) return;
 		var graph = Clips[(int)Action - 1];
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		int tick = (int)(Elapsed * 10);
-		if ( Action == Activity.ShockB ) Renderer.Animation.Parameters.TrySet( "frame", (float)(tick % 6) );
-		else if ( Action == Activity.Attack ) Renderer.Animation.Parameters.TrySet( "frame", (float)System.Math.Min( tick, 22 ) );
+		if ( Action == Activity.ShockB ) pose.Show( Renderer, tick % 6 );
+		else if ( Action == Activity.Attack ) pose.Show( Renderer, System.Math.Min( tick, 22 ) );
 	}
 
 	private void Advance()

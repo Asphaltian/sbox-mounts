@@ -21,7 +21,7 @@ public class Launcher : Weapon
 		var rotation = Rotation.LookAt( direction );
 		var origin = Holder is PlayerController player ? player.WorldPosition + Vector3.Up * 24 : AimRay.Position - Vector3.Up * 16;
 		FireVolley( origin, rotation );
-		ReportShot();
+		ReportShot( 2 );
 	}
 
 	protected virtual void FireVolley( Vector3 origin, Rotation rotation )

@@ -7,6 +7,9 @@ partial class AliasModel
 {
 	private readonly record struct Pose( string Name, float Duration );
 	private Pose[] animation;
+	private bool StepAnimation => file.ToLowerInvariant() is "progs/flame.mdl" or "progs/flame2.mdl"
+		or "progs/braztall.mdl" or "progs/brazshrt.mdl" or "progs/longtrch.mdl" or "progs/flame_pyre.mdl"
+		or "progs/v_saw.mdl" or "progs/v_xfist.mdl" or "progs/h2stuff/newfire.mdl" or "progs/ropex.mdl";
 	internal static string Channel( int index ) => $"pose_{index}";
 
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
@@ -46,12 +49,8 @@ partial class AliasModel
 			var name = weapon ? sequence[..^7] + ".loop" : frames ? sequence[..^7] : sequence;
 			var clip = Clip.Load( $"{Parent.Path}/{name}.anim" );
 			if ( !clip.IsValid() ) return null;
+			if ( frames ) return FrameInterpolation.BuildGraph( clip, Path, ((AliasModel)Parent).StepAnimation );
 			var graph = new GraphBuilder().WithSkeleton( clip.Skeleton );
-			if ( frames )
-			{
-				var frame = graph.FloatParameter( "frame", 0, clip.FrameCount - 1 );
-				return graph.Create( graph.Pose( clip, graph.Divide( frame, Math.Max( 1, clip.FrameCount - 1 ) ) ), Path );
-			}
 			if ( weapon )
 			{
 				var fire = graph.BoolParameter( "b_attack" );
@@ -133,7 +132,7 @@ partial class AliasModel
 			}
 
 			int intervals = uniform ? ends.Length : Math.Max( 1, (int)MathF.Round( ends[^1] * 100 ) );
-			var clip = new ClipBuilder { Skeleton = rig, FrameRate = intervals / ends[^1] };
+			var clip = new ClipBuilder { Skeleton = rig, FrameRate = intervals / ends[^1], DisableInterpolation = parent.StepAnimation };
 			var samples = new (int From, int To, float Blend)[intervals + 1];
 			int pose = 0;
 			for ( int sample = 0; sample < intervals; sample++ )
@@ -142,7 +141,7 @@ partial class AliasModel
 				while ( pose + 1 < ends.Length && ends[pose] <= t ) pose++;
 				int next = pose + 1 < ends.Length ? pose + 1 : loop ? 0 : pose;
 				float blend = (t - (pose == 0 ? 0 : ends[pose - 1])) / poses[first + pose].Duration;
-				samples[sample] = (pose, next, blend);
+				samples[sample] = (pose, next, clip.DisableInterpolation ? 0 : blend);
 			}
 			int last = loop ? 0 : ends.Length - 1;
 			samples[^1] = (last, last, 0);

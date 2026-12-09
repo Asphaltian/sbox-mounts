@@ -2,6 +2,8 @@ namespace Quake;
 
 public class FiringWeaponView : BaseWeaponModel
 {
+	private FrameInterpolation pose;
+
 	[Property] public int FrameCount { get; set; } = 6;
 	protected virtual int StartFrame => 1;
 	private int firstFrame;
@@ -12,16 +14,20 @@ public class FiringWeaponView : BaseWeaponModel
 		base.OnAttack( hitPoint, origin );
 		firstFrame = StartFrame;
 		swing = 0;
-		Renderer.Animation.Parameters.TrySet( "frame", (float)firstFrame );
+		pose.Show( Renderer, firstFrame );
 	}
 
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
-		if ( firstFrame == 0 ) return;
+		if ( firstFrame == 0 )
+		{
+			pose.Show( Renderer, 0 );
+			return;
+		}
 		int step = (int)(swing.Relative * 10);
 		if ( step >= FrameCount ) firstFrame = 0;
-		Renderer.Animation.Parameters.TrySet( "frame", firstFrame == 0 ? 0f : firstFrame + step );
+		pose.Show( Renderer, firstFrame == 0 ? 0 : firstFrame + step );
 	}
 }
 

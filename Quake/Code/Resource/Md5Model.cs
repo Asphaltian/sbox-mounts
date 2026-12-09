@@ -1,11 +1,14 @@
 using System;
 using System.Globalization;
+using Sandbox.Animation;
 using System.Runtime.InteropServices;
 
 namespace Quake;
 
 class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 {
+	private Transform[][] viewFrames;
+
 	public string PakDir { get; set; } = pakDir;
 	public string FileName { get; set; } = fileName;
 
@@ -21,15 +24,46 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		{
 			using var animReader = new StreamReader( Host.GetFileStream( PakDir, animFile ) );
 			var animText = animReader.ReadToEnd();
-			ParseMd5Anim( animText, builder );
+			var frames = ParseMd5Anim( animText, out int frameRate );
+			var animation = builder.AddAnimation( "default", frameRate );
+			foreach ( var frame in frames ) animation.AddFrame( frame );
+			if ( System.IO.Path.GetFileName( FileName ).StartsWith( "v_", StringComparison.OrdinalIgnoreCase ) )
+				viewFrames = frames;
 		}
 
 		return builder.WithName( Path ).AddMesh( mesh ).Create();
 	}
 
-	private static void ParseMd5Anim( string text, ModelBuilder builder )
+	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
-		int numFrames = 0, numJoints = 0, frameRate = 24, numAnimatedComponents = 0;
+		type = ResourceType.AnimationGraph;
+		return name == "frames.ag" ? new FramePlayback() : null;
+	}
+
+	private sealed class FramePlayback : ResourceLoader<GameMount>
+	{
+		protected override object Load()
+		{
+			var parent = (Md5Model)Parent;
+			if ( Model.Load( parent.Path ) is not { IsError: false } model || parent.viewFrames is not { Length: > 0 } frames ) return null;
+			var bones = new SkeletonBuilder();
+			foreach ( var bone in model.Bones.AllBones )
+			{
+				var bind = bone.LocalTransform;
+				if ( bone.Parent is { } ancestor ) bind = ancestor.LocalTransform.ToLocal( bind );
+				bones.AddBone( bone.Name, bind, bone.Parent?.Name );
+			}
+			var skeleton = bones.Create( $"{parent.Path}/skeleton.skel" );
+			var clip = new ClipBuilder { Skeleton = skeleton, FrameRate = 10 };
+			foreach ( var frame in frames ) clip.AddFrame( frame );
+			return FrameInterpolation.BuildGraph( clip.Create( $"{parent.Path}/frames.anim" ), Path );
+		}
+	}
+
+	private static Transform[][] ParseMd5Anim( string text, out int frameRate )
+	{
+		frameRate = 24;
+		int numFrames = 0, numJoints = 0, numAnimatedComponents = 0;
 		var hierarchy = new List<(int parent, int flags, int startIndex)>();
 		var baseFrames = new List<(Vector3 pos, Vector3 rot)>();
 		var frameData = new List<float[]>();
@@ -98,7 +132,7 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 			}
 		}
 
-		var anim = builder.AddAnimation( "default", frameRate );
+		var frames = new Transform[numFrames][];
 
 		for ( int frameIndex = 0; frameIndex < numFrames; frameIndex++ )
 		{
@@ -118,14 +152,12 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 				if ( (flags & 16) != 0 ) rot.y = frameData[frameIndex][index++];
 				if ( (flags & 32) != 0 ) rot.z = frameData[frameIndex][index++];
 
-				var position = ConvertPosition( pos );
-				var rotation = ConvertRotation( ParseOrientation( rot.x, rot.y, rot.z ) );
-
-				transforms[i] = new Transform( position, rotation );
+				transforms[i] = new Transform( pos, ParseOrientation( rot.x, rot.y, rot.z ) );
 			}
 
-			anim.AddFrame( transforms );
+			frames[frameIndex] = transforms;
 		}
+		return frames;
 	}
 
 	private Mesh ParseMd5Mesh( string text, ModelBuilder builder )
@@ -151,24 +183,22 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 				var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 				if ( p.Length < 11 ) continue;
 
-				var md5Pos = new Vector3(
+				var pos = new Vector3(
 					float.Parse( p[3], CultureInfo.InvariantCulture ),
 					float.Parse( p[4], CultureInfo.InvariantCulture ),
 					float.Parse( p[5], CultureInfo.InvariantCulture ) );
-				var pos = ConvertPosition( md5Pos );
 
 				var orient = ParseOrientation(
 					float.Parse( p[8], CultureInfo.InvariantCulture ),
 					float.Parse( p[9], CultureInfo.InvariantCulture ),
 					float.Parse( p[10], CultureInfo.InvariantCulture ) );
-				var rot = ConvertRotation( orient );
 
 				joints.Add( new Md5Joint
 				{
 					Name = p[0].Trim( '"' ),
 					Parent = int.Parse( p[1] ),
 					Position = pos,
-					Orientation = rot.Normal
+					Orientation = orient.Normal
 				} );
 			}
 			else if ( inMesh )
@@ -214,11 +244,10 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 					var posTokens = t.Substring( s + 1, e - s - 1 )
 									 .Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
 
-					var md5Pos = new Vector3(
+					var pos = new Vector3(
 						float.Parse( posTokens[0], CultureInfo.InvariantCulture ),
 						float.Parse( posTokens[1], CultureInfo.InvariantCulture ),
 						float.Parse( posTokens[2], CultureInfo.InvariantCulture ) );
-					var pos = ConvertPosition( md5Pos );
 
 					weights.Add( new Md5Weight
 					{
@@ -248,8 +277,8 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		foreach ( var tri in triangles )
 		{
 			var n = Vector3.Cross(
-				positions[tri.Index1] - positions[tri.Index0],
-				positions[tri.Index2] - positions[tri.Index0] ).Normal;
+				positions[tri.Index2] - positions[tri.Index0],
+				positions[tri.Index1] - positions[tri.Index0] ).Normal;
 			normals[tri.Index0] += n;
 			normals[tri.Index1] += n;
 			normals[tri.Index2] += n;
@@ -296,18 +325,22 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		var indices = new List<int>();
 		foreach ( var tri in triangles )
 		{
-			indices.Add( tri.Index0 );
-			indices.Add( tri.Index1 );
 			indices.Add( tri.Index2 );
+			indices.Add( tri.Index1 );
+			indices.Add( tri.Index0 );
 		}
+
+		var boneBounds = new BBox[joints.Count];
+		foreach ( var weight in weights )
+			if ( weight.Bias > 0 ) boneBounds[weight.Joint] = boneBounds[weight.Joint].AddPoint( weight.Position );
 
 		for ( int i = 0; i < joints.Count; i++ )
 		{
 			var j = joints[i];
-			builder.AddBone( j.Name, j.Position, j.Orientation, j.Parent >= 0 ? joints[j.Parent].Name : null );
+			builder.AddBone( j.Name, j.Position, j.Orientation, boneBounds[i], j.Parent >= 0 ? joints[j.Parent].Name : null );
 		}
 
-		var material = Material.Create( "model", "simple_color" );
+		var material = Material.Create( $"{Path}/skin.vmat", "simple_color" );
 		material.Attributes.Set( "NeedsLightProbe", true );
 		material.Attributes.Set( "UsesBakedLightingFromProbe", true );
 
@@ -336,20 +369,10 @@ class Md5Model( string pakDir, string fileName ) : ResourceLoader<GameMount>
 		return mesh;
 	}
 
-	private static Vector3 ConvertPosition( Vector3 p )
-	{
-		return new Vector3( p.x, -p.y, p.z );
-	}
-
-	private static Rotation ConvertRotation( Rotation r )
-	{
-		return new Rotation( r.x, -r.y, r.z, r.w );
-	}
-
 	private static Rotation ParseOrientation( float x, float y, float z )
 	{
 		var w = MathF.Sqrt( MathF.Max( 0, 1.0f - (x * x + y * y + z * z) ) );
-		return new Rotation( x, y, z, w );
+		return new Rotation( x, y, z, -w );
 	}
 
 	private struct Md5Joint { public string Name; public int Parent; public Vector3 Position; public Rotation Orientation; }

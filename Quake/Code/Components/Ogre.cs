@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Ogre : Monster
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Idle, Run, Shoot, Swing, Smash, PainA, PainB, PainC, PainD, PainE }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
@@ -65,12 +67,12 @@ public sealed class Ogre : Monster
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Run => TravelGraph, Activity.Swing => Swing, Activity.Smash => Smash, Activity.Shoot => Shoot,
 			>= Activity.PainA => Pain?.ElementAtOrDefault( (int)Action - (int)Activity.PainA ), _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		if ( Action == Activity.Shoot )
 		{
 			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 3 + VolleySize * 3 );
 			if ( frame > 0 ) frame -= 3 * System.Math.Min( (frame - 1) / 3, VolleySize - 1 );
-			Renderer.Animation.Parameters.TrySet( "frame", (float)(frame >= 2 ? frame - 1 : frame) );
+			pose.Show( Renderer, frame >= 2 ? frame - 1 : frame );
 		}
 	}
 

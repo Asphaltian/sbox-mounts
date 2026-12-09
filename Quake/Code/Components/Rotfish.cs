@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Rotfish : Monster
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Idle, Swim, Bite, Pain }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince ActionTime { get; private set; }
@@ -51,8 +53,8 @@ public sealed class Rotfish : Monster
 		}
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Swim => TravelGraph, Activity.Bite => Bite, Activity.Pain => Pain, _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
-		if ( Action == Activity.Swim && graph == Run ) Renderer.Animation.Parameters.TrySet( "frame", (float)((int)(ActionTime * 10) % 9 * 2) );
+		pose.SetGraph( Renderer, graph );
+		if ( Action == Activity.Swim && graph == Run ) pose.Show( Renderer, (int)(ActionTime * 10) % 9 * 2 );
 	}
 
 	protected override void OnPain( float damage )

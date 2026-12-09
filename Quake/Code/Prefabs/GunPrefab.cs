@@ -29,8 +29,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			Game.ActiveScene.Enabled = false;
 			var go = new GameObject( true, title ) { NetworkMode = NetworkMode.Object };
 			go.Tags.Add( "nocollide_props" );
-			var pickup = go.AddComponent<ModelRenderer>();
-			pickup.Model = model;
+			var pickup = RotatingPickupRenderer.Add( go, Host, model );
 			var hull = go.AddComponent<BoxCollider>();
 			hull.Center = model.Bounds.Center;
 			hull.Scale = model.Bounds.Size;
@@ -114,6 +113,8 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			{
 				var shotgun = go.AddComponent<Shotgun>();
 				shotgun.DoubleBarreled = definition == Gun.Double;
+				shotgun.SingleShot = Host.SoundEvent( game, Gun.Shotgun.AttackSample );
+				if ( shotgun.DoubleBarreled ) shotgun.DoubleShot = Host.SoundEvent( game, definition.AttackSample );
 				shotgun.HoldType = WeaponHolds.Shotgun;
 				gun = shotgun;
 			}
@@ -129,7 +130,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			gun.StartingAmmo = definition.Rounds;
 			gun.DeployTime = 0;
 			gun.PrimaryDelay = definition.Delay;
-			if ( definition != Gun.Mjolnir ) gun.AttackSound = Host.SoundEvent( game, definition.AttackSample );
+			if ( gun is not Shotgun && definition != Gun.Mjolnir ) gun.AttackSound = Host.SoundEvent( game, definition.AttackSample );
 		}
 		return builder.Create();
 	}
@@ -144,6 +145,16 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 			bool cycling = view && (definition.IsNailgun || definition == Gun.Lightning || definition == Gun.Laser);
 			bool firing = view && (definition == Gun.Shotgun || definition == Gun.Double || definition == Gun.Rocket || definition == Gun.Grenade);
 			var path = !view && axe ? $"{Parent.Path}/axe.vmdl" : Host.AssetPath( game, view ? definition.ViewModel : definition.WorldModel, "vmdl" );
+			Graph enhanced = null;
+			if ( view && game.Equals( "rerelease/id1", System.StringComparison.OrdinalIgnoreCase ) )
+			{
+				var mesh = Host.AssetPath( game, $"progs/{definition.View}.md5mesh", "vmdl" );
+				if ( mesh is not null && Graph.Load( $"{mesh}/frames.ag" ) is { IsValid: true } graph )
+				{
+					enhanced = graph;
+					path = mesh;
+				}
+			}
 			if ( path is null || Model.Load( path ) is not { IsError: false } model ) return null;
 			var builder = new PrefabBuilder().WithName( Path );
 			using ( builder.Scope() )
@@ -174,7 +185,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 						_ when cycling => "shot.frames",
 						_ => "shot.weapon"
 					};
-					renderer.Animation.Graph = Graph.Load( $"{path}/{sequence}.ag" );
+					renderer.Animation.Graph = enhanced ?? Graph.Load( $"{path}/{sequence}.ag" );
 				}
 				BaseWeaponModel presentation = view && axe ? go.AddComponent<AxeView>() : firing ? go.AddComponent<FiringWeaponView>() : cycling ? go.AddComponent<CyclingWeaponView>() : go.AddComponent<BaseWeaponModel>();
 				if ( presentation is AxeView swing ) swing.FrameCount = 4;

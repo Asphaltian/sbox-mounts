@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Enforcer : Monster
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Idle, Run, Attack, PainA, PainB, PainC, PainD }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
@@ -49,11 +51,11 @@ public sealed class Enforcer : Monster
 		}
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Run => TravelGraph, Activity.Attack => Attack, >= Activity.PainA => Pain?.ElementAtOrDefault( (int)Action - (int)Activity.PainA ), _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		if ( Action == Activity.Attack )
 		{
 			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 13 );
-			Renderer.Animation.Parameters.TrySet( "frame", (float)(frame >= 8 ? frame - 4 : frame) );
+			pose.Show( Renderer, frame >= 8 ? frame - 4 : frame );
 		}
 	}
 

@@ -4,6 +4,8 @@ namespace Quake;
 
 public sealed class Scrag : Monster
 {
+	private FrameInterpolation pose;
+
 	public enum Activity { Hover, Fly, Attack, Pain }
 	[Sync( SyncFlags.FromHost )] public Activity Action { get; private set; }
 	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
@@ -53,11 +55,11 @@ public sealed class Scrag : Monster
 		}
 		if ( !Renderer.IsValid() ) return;
 		var graph = Action switch { Activity.Fly => TravelGraph, Activity.Attack => Attack, Activity.Pain => Pain, _ => Idle };
-		if ( Renderer.Animation.Graph != graph ) Renderer.Animation.Graph = graph;
+		pose.SetGraph( Renderer, graph );
 		if ( Action == Activity.Attack )
 		{
 			int frame = System.Math.Clamp( (int)(AttackTime * 10), 0, 9 );
-			Renderer.Animation.Parameters.TrySet( "frame", (float)(frame <= 5 ? frame : 10 - frame) );
+			pose.Show( Renderer, frame <= 5 ? frame : 10 - frame );
 		}
 	}
 
