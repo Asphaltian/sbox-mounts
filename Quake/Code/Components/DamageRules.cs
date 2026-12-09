@@ -10,10 +10,11 @@ internal sealed partial class DamageRules( Scene scene ) : GameObjectSystem<Dama
 	void Component.IDamageable.IEvents.OnDamaging( Component.IDamageable.DamageEvent hit )
 	{
 		if ( !Networking.IsHost || hit.Cancelled || hit.AcceptedDamage <= 0 || !hit.Victim.IsValid() ) return;
-		// The receiving body can apply impact damage in addition to a leap attack.
+		// The receiving body can add physics damage to a leap or grenade hit.
 		if ( hit.DamageInfo.Tags.Has( "impact" ) && hit.DamageInfo.Weapon.IsValid()
 			&& (hit.DamageInfo.Weapon.GetComponent<Spawn>() is { IsLeaping: true }
-				|| hit.DamageInfo.Weapon.GetComponent<LeapContact>() is { InFlight: true }) )
+				|| hit.DamageInfo.Weapon.GetComponent<LeapContact>() is { InFlight: true }
+				|| hit.DamageInfo.Weapon.GetComponent<LauncherProjectile>() is { Grenade: true }) )
 		{
 			hit.Cancelled = true;
 			return;
