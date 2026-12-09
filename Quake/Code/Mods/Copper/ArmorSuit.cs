@@ -27,10 +27,12 @@ public sealed class ArmorSuit : MapPickup
 		return true;
 	}
 
+	internal static float Absorption( Armor.Tier grade ) =>
+		grade switch { Armor.Tier.Red => 0.7f, Armor.Tier.Yellow => 0.5f, _ => 0.3f };
+
 	internal static int SavedDamage( Armor.Tier grade, float damage )
 	{
-		float fraction = grade switch { Armor.Tier.Red => 0.7f, Armor.Tier.Yellow => 0.5f, _ => 0.3f };
-		float exact = fraction * damage;
+		float exact = Absorption( grade ) * damage;
 		int whole = (int)System.MathF.Floor( exact );
 		return whole + (Game.Random.Float() < exact - whole ? 1 : 0);
 	}

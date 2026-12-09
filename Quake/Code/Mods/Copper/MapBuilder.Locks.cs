@@ -38,6 +38,7 @@ partial class MapBuilder
 		wiring.Add( () =>
 		{
 			var exits = new HashSet<LevelExit>();
+			var hurtFields = new HashSet<Mods.Copper.HurtField>();
 			var triggers = new HashSet<MapTrigger>();
 			var relays = new HashSet<Mods.Copper.TriggerRelay>();
 			var doors = new HashSet<Mods.Copper.DoorLock>();
@@ -53,6 +54,7 @@ partial class MapBuilder
 				foreach ( var target in targets )
 				{
 					if ( target.Target is LevelExit exit && exit.CopperField.IsValid() ) exits.Add( exit );
+					if ( target.Target is Mods.Copper.HurtField hurt ) hurtFields.Add( hurt );
 					if ( target.Target is MapTrigger trigger ) triggers.Add( trigger );
 					if ( target.Target is Mods.Copper.TriggerRelay relay ) relays.Add( relay );
 					if ( target.Target is Mods.Copper.DoorLock door ) doors.Add( door );
@@ -63,6 +65,7 @@ partial class MapBuilder
 				}
 			}
 			control.Exits = exits.ToArray();
+			control.HurtFields = hurtFields.ToArray();
 			control.Triggers = triggers.ToArray();
 			control.Relays = relays.ToArray();
 			control.Doors = doors.ToArray();
@@ -71,6 +74,21 @@ partial class MapBuilder
 			control.Starts = starts.ToArray();
 			control.States = states.ToArray();
 		} );
+	}
+
+	private void AddCopperHurt( GameObject go, BSP.File.ObjectEntry entity )
+	{
+		var hurt = go.AddComponent<Mods.Copper.HurtField>();
+		hurt.Field = go.GetComponent<BoxCollider>();
+		int flags = entity.GetValue<int>( "spawnflags" );
+		hurt.Lethal = (flags & 1) != 0;
+		hurt.SuitProtects = (flags & 2) != 0;
+		hurt.Field.Enabled = (flags & 4) == 0;
+		hurt.IgnoreMonsters = (flags & 8) != 0;
+		hurt.Damage = entity.GetValue<float>( "dmg" ) switch { 0 => 5, -1 => 0, var value => value };
+		hurt.Interval = entity.GetValue<float>( "delay" ) switch { 0 => 1, var value => value };
+		RegisterInput( entity.TargetName, hurt, "Quake.Mods.Copper.HurtField.Arm" );
+		RegisterRemoval( entity.TargetName, hurt );
 	}
 
 	private void AddCopperLockableButton( GameObject go, BSP.File.ObjectEntry entity, BSP.Model model )

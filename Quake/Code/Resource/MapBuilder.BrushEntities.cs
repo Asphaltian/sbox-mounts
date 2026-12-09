@@ -487,9 +487,14 @@ partial class MapBuilder
 		return field;
 	}
 
-	private static void AddTriggerHurt( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, Vector3 center )
+	private void AddTriggerHurt( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, Vector3 center )
 	{
 		var go = TriggerBox( entity, model, center );
+		if ( copperCampaign )
+		{
+			AddCopperHurt( go, entity );
+			return;
+		}
 		var dmg = entity.GetValue<float>( "dmg", 0f );
 
 		var hurt = go.AddComponent<TriggerHurt>();

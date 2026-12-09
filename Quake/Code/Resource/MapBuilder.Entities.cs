@@ -181,6 +181,13 @@ partial class MapBuilder
 			case "target_playercount" when copperCampaign:
 				AddCopperPlayerCount( world, entity );
 				return;
+			case "trigger_hurt_box" when copperCampaign:
+				var hurtBox = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
+				var hurtField = hurtBox.AddComponent<BoxCollider>();
+				hurtField.Scale = entity.GetValue<Vector3>( "mangle" );
+				hurtField.IsTrigger = true;
+				AddCopperHurt( hurtBox, entity );
+				return;
 			case "trigger_once_box" or "trigger_multiple_box" when copperCampaign:
 				var triggerBox = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
 				var field = triggerBox.AddComponent<BoxCollider>();
