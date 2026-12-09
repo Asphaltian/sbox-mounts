@@ -1,8 +1,23 @@
+using Sandbox.Rendering;
+
 namespace Quake;
 
 public abstract partial class Weapon : BaseCombatWeapon
 {
 	[Property] public ModelRenderer PickupRenderer { get; set; }
+
+	[ConVar( "quake.crosshair", ConVarFlags.Saved, Help = "Draw the original Quake crosshair." )]
+	private static bool ShowCrosshair { get; set; }
+	[Property] public Texture Charset { get; set; }
+
+	public override void DrawCrosshair( Painter painter, Vector2 center )
+	{
+		if ( !ShowCrosshair ) return;
+		float scale = System.MathF.Min( painter.Bounds.Width / 320, painter.Bounds.Height / 200 );
+		float half = 4 * scale;
+		using var scope = painter.Scope();
+		Glyphs.Draw( painter, Charset, "+", new Rect( center.x - half, center.y - half, 2 * half, 2 * half ), scale );
+	}
 
 	protected override void OnEnabled()
 	{

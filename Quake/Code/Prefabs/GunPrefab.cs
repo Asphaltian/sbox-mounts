@@ -118,6 +118,7 @@ internal sealed class GunPrefab( string game, Gun definition ) : ResourceLoader<
 				gun = shotgun;
 			}
 			gun.PickupRenderer = pickup;
+			gun.Charset = Host.HudPicture( game, "conchars" );
 			gun.DisplayName = title;
 			if ( definition.Icon is { } icon ) gun.DisplayIcon = Host.HudPicture( game, definition.IsLavaNail || definition == Gun.MultiRocket || definition == Gun.MultiGrenade || definition == Gun.Plasma ? icon : $"inv2_{icon}" );
 			gun.ViewModelPrefab = GameObject.GetPrefab( $"{Path}/view.prefab" );
