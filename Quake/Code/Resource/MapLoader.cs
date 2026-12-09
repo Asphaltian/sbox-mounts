@@ -7,7 +7,7 @@ internal sealed class MapLoader : SceneLoader<GameMount>
 
 	private readonly Skill skill;
 	private readonly MatchMode mode;
-	private MapBuilder builder;
+	private MapBuilder.Resources resources;
 
 	public MapLoader( string pakDir, string fileName, Skill skill = Skill.Normal, MatchMode mode = MatchMode.Campaign )
 	{
@@ -47,9 +47,8 @@ internal sealed class MapLoader : SceneLoader<GameMount>
 		if ( mode == MatchMode.Campaign && (PakDir.Equals( "rerelease/ctf", System.StringComparison.OrdinalIgnoreCase )
 			|| (PakDir.EndsWith( "rogue", System.StringComparison.OrdinalIgnoreCase ) && FileName.Equals( "maps/ctf1.bsp", System.StringComparison.OrdinalIgnoreCase ))) )
 			mapMode = MatchMode.CaptureTheFlag;
-		builder = new( Host, PakDir, FileName, skill, mapMode );
-		builder.Build();
+		resources = new MapBuilder( Host, PakDir, FileName, skill, mapMode ).Build();
 	}
 
-	protected override void OnSceneUnloaded() => builder = null;
+	protected override void OnSceneUnloaded() => resources = null;
 }

@@ -42,6 +42,8 @@ internal readonly struct Face
 
 	public readonly int LightmapOffset;
 
+	public byte Style( int slot ) => slot switch { 0 => Style0, 1 => Style1, 2 => Style2, _ => Style3 };
+
 	public Face( uint plane, uint planeSide, uint firstEdge, uint edgeCount, uint textureInfo, byte style0, byte style1, byte style2, byte style3, int lightmapOffset )
 	{
 		Plane = plane;
@@ -90,10 +92,10 @@ internal readonly struct Model
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
 internal readonly struct Lump
 {
-	public readonly int Offset;
+	public readonly long Offset;
 	public readonly int Length;
 
-	public Lump( int offset, int length )
+	public Lump( long offset, int length )
 	{
 		Offset = offset;
 		Length = length;
@@ -105,14 +107,6 @@ internal readonly struct Lump
 		return Length / stride;
 	}
 
-	public static Lump ReadFromStream( BinaryReader reader )
-	{
-		int offset = reader.ReadInt32();
-		int length = reader.ReadInt32();
-		if ( offset < 0 || length < 0 || (long)offset + length > reader.BaseStream.Length )
-			throw new InvalidDataException( $"BSP lump at {offset} with length {length} exceeds the file." );
-		return new Lump( offset, length );
-	}
 }
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
@@ -133,24 +127,33 @@ internal readonly struct Header
 	public readonly Lump SurfEdges;
 	public readonly Lump Models;
 
-	public Header( BinaryReader reader )
+	public Header( BinaryReader reader, long length )
 	{
+		long start = reader.BaseStream.Position;
+		if ( length < 124 ) throw new InvalidDataException( "Truncated BSP header." );
+		Lump Read()
+		{
+			int offset = reader.ReadInt32(), size = reader.ReadInt32();
+			if ( offset < 0 || size < 0 || (long)offset + size > length )
+				throw new InvalidDataException( $"BSP lump at {offset} with length {size} exceeds the file." );
+			return new( start + offset, size );
+		}
 		Version = reader.ReadInt32();
-		Entities = Lump.ReadFromStream( reader );
-		Planes = Lump.ReadFromStream( reader );
-		Textures = Lump.ReadFromStream( reader );
-		Vertices = Lump.ReadFromStream( reader );
-		Lump.ReadFromStream( reader ); // Visibility
-		Nodes = Lump.ReadFromStream( reader );
-		TexInfo = Lump.ReadFromStream( reader );
-		Faces = Lump.ReadFromStream( reader );
-		Lighting = Lump.ReadFromStream( reader );
-		Lump.ReadFromStream( reader ); // ClipNodes
-		Leafs = Lump.ReadFromStream( reader );
-		Lump.ReadFromStream( reader ); // MarkSurfaces
-		Edges = Lump.ReadFromStream( reader );
-		SurfEdges = Lump.ReadFromStream( reader );
-		Models = Lump.ReadFromStream( reader );
+		Entities = Read();
+		Planes = Read();
+		Textures = Read();
+		Vertices = Read();
+		Read(); // Visibility
+		Nodes = Read();
+		TexInfo = Read();
+		Faces = Read();
+		Lighting = Read();
+		Read(); // ClipNodes
+		Leafs = Read();
+		Read(); // MarkSurfaces
+		Edges = Read();
+		SurfEdges = Read();
+		Models = Read();
 	}
 }
 
@@ -168,12 +171,12 @@ internal partial class File
 	public byte[] LightmapData { get; private set; }
 	public List<ObjectEntry> Entities { get; private set; } = [];
 
-	public File( Stream stream, bool readLiquids = false )
+	public File( Stream stream, bool readLiquids = false, int offset = 0, int? length = null )
 	{
-		stream.Seek( 0, SeekOrigin.Begin );
-		using var reader = new BinaryReader( stream );
+		stream.Position = offset;
+		using var reader = new BinaryReader( stream, Encoding.UTF8, leaveOpen: length.HasValue );
 
-		Header = new Header( reader );
+		Header = new Header( reader, length ?? stream.Length );
 
 		bool bsp2;
 		switch ( Header.Version )
@@ -217,6 +220,7 @@ internal partial class File
 
 		reader.BaseStream.Seek( lumpInfo.Offset, SeekOrigin.Begin );
 		if ( lumpInfo.Length == 0 ) { Textures = []; return; }
+		if ( lumpInfo.Length < 4 ) throw new InvalidDataException( "Truncated BSP texture directory." );
 		var textureCount = reader.ReadInt32();
 		if ( textureCount < 0 || textureCount > (lumpInfo.Length - 4) / 4 )
 			throw new InvalidDataException( "Invalid BSP texture directory." );
@@ -244,7 +248,7 @@ internal partial class File
 			var height = reader.ReadInt32();
 			var pixelOffset = reader.ReadUInt32();
 			long count = (long)width * height;
-			if ( width <= 0 || height <= 0 || count > int.MaxValue / 4 || (long)offset + pixelOffset + count > lumpInfo.Length )
+			if ( width <= 0 || height <= 0 || count > int.MaxValue / 4 || pixelOffset < 0 || (long)offset + pixelOffset + count > lumpInfo.Length )
 				throw new InvalidDataException( $"Invalid BSP texture dimensions or offset for '{name}'." );
 
 			reader.BaseStream.Position = (long)lumpInfo.Offset + offset + pixelOffset;

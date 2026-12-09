@@ -42,6 +42,7 @@ Texture2D g_tLightLevels < Attribute( "QuakeLightLevels" ); SrgbRead( false ); >
 
 float GetLightstyleValue(int styleIndex)
 {
+	if ( styleIndex == 255 ) return 0.0;
 	if ( styleIndex >= 32 && styleIndex < 64 )
 	{
 		uint bit = 1u << (styleIndex - 32);

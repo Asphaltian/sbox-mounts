@@ -37,7 +37,7 @@ internal sealed partial class BrushGeometry
 				int stride = (int)Surfaces[id].size.x * (int)Surfaces[id].size.y;
 				for ( int slot = 0; slot < 4; slot++, texel += stride )
 				{
-					byte style = slot switch { 0 => face.Style0, 1 => face.Style1, 2 => face.Style2, _ => face.Style3 };
+					byte style = face.Style( slot );
 					if ( style == 255 || (uint)texel >= file.LightmapData.Length ) break;
 					byte r = colored ? lit[8 + texel * 3] : file.LightmapData[texel];
 					byte g = colored ? lit[9 + texel * 3] : r;
@@ -54,11 +54,11 @@ internal sealed partial class BrushGeometry
 			}
 		} );
 
-		var probes = world.AddComponent<ModelLighting>();
-		probes.Bounds = bounds;
-		probes.Grid = grid;
-		probes.Samples = rgb;
-		probes.Layers = layers.SelectMany( slice => slice ).ToArray();
+		var lighting = world.AddComponent<ModelLighting>();
+		lighting.Bounds = bounds;
+		lighting.Grid = grid;
+		lighting.Probes.Samples = rgb;
+		lighting.Probes.Layers = layers.SelectMany( slice => slice ).ToArray();
 
 		// Walk the BSP front to back along the vertical segment, stopping at the first lightmapped face.
 		(int Face, int Texel) Trace( int index, Vector3 start, Vector3 end, int depth )

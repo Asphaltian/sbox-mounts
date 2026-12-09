@@ -37,6 +37,14 @@ public partial class GameMount : BaseGameMount
 		_palettes.Clear();
 	}
 
+	internal BSP.File ReadBsp( string game, string file, bool readLiquids = false )
+	{
+		if ( content.Resolve( game, file, out var entry ) is null )
+			throw new FileNotFoundException( file );
+		if ( entry.Archive is null ) return new( _fileSystem.OpenRead( entry.LoosePath ), readLiquids );
+		lock ( entry.Archive ) return new( entry.Archive, readLiquids, entry.Offset, entry.Length );
+	}
+
 	public Stream GetFileStream( string game, string file )
 	{
 		var dir = content.Resolve( game, file, out var entry );

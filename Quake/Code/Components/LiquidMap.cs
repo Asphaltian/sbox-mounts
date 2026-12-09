@@ -4,7 +4,14 @@ namespace Quake;
 public sealed partial class LiquidMap : Component
 {
 	public readonly record struct Node( Vector3 Normal, float Distance, int Front, int Back );
-	[Property] public Node[] Nodes { get; set; } = [];
+	public sealed class TreeData : BlobData
+	{
+		public Node[] Nodes { get; set; } = [];
+		public override void Serialize( ref Writer writer ) => writer.Stream.WriteArray( Nodes );
+		public override void Deserialize( ref Reader reader ) => Nodes = reader.Stream.ReadArray<Node>();
+	}
+
+	[Property, Hide] public TreeData Tree { get; set; } = new();
 	[Property] public int Root { get; set; } = -1;
 	[Property] public BBox Bounds { get; set; }
 
@@ -41,7 +48,7 @@ public sealed partial class LiquidMap : Component
 	{
 		var point = WorldTransform.PointToLocal( worldPosition );
 		if ( !Bounds.Contains( point ) ) return Liquid.Dry;
-		return SampleLocal( Nodes, Root, point );
+		return SampleLocal( Tree.Nodes, Root, point );
 	}
 
 	internal static Liquid SampleLocal( Node[] nodes, int index, Vector3 point )
