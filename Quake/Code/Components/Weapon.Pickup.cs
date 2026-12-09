@@ -6,6 +6,7 @@ public abstract partial class Weapon
 
 	[Property] public StockRules StockPickup { get; set; }
 	[Property] public string PickupSound { get; set; }
+	[Property] public string PickupMessage { get; set; }
 	[Property] public bool CampaignPickup { get; set; }
 	[Property] public bool StaysInCoop { get; set; }
 	[Property] public Doo OnPickup { get; set; }
@@ -23,7 +24,7 @@ public abstract partial class Weapon
 			if ( inventory.Pickup( GameObject.PrefabInstanceSource ) is Weapon copy )
 			{
 				if ( hadAmmo ) Mods.Mg3.AmmoUpgrades.Give( inventory, PrimaryAmmoType, StartingAmmo );
-				if ( PickupSound is not null ) MapAudio.Play( PickupSound, inventory.WorldPosition );
+				PlayPickup( inventory );
 				inventory.Switch( copy );
 			}
 			return false;
@@ -90,11 +91,19 @@ public abstract partial class Weapon
 		_ => 0
 	};
 
+	private void PlayPickup( BaseInventoryComponent inventory )
+	{
+		if ( PickupSound is { } sound ) MapAudio.Play( sound, inventory.WorldPosition );
+		if ( PickupMessage is not null && inventory.GetComponentInParent<PlayerController>() is { } player )
+			PickupFeedback.Show( player, PickupMessage );
+	}
+
 	private void Collected( BaseInventoryComponent inventory )
 	{
 		GetComponent<SupplyOrigin>( true )?.Collected( inventory );
-		if ( PickupSound is { } sound ) MapAudio.Play( sound, inventory.WorldPosition );
+		PlayPickup( inventory );
 		PickupSound = null;
+		PickupMessage = null;
 		var action = OnPickup;
 		OnPickup = null;
 		inventory.RunDoo( action, c => c.SetArgument( "user", inventory.GameObject ) );

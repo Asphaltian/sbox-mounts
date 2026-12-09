@@ -517,6 +517,9 @@ partial class MapBuilder
 					gun.CampaignPickup = true;
 					if ( stockProgram )
 					{
+						string pickupName = weapon == Gun.Double ? "Double-barrelled Shotgun" :
+							weapon == Gun.Nail && programDirectory == "id1" ? "nailgun" : weapon.Title;
+						gun.PickupMessage = $"You got the {pickupName}";
 						gun.StockPickup = deathmatch ? Weapon.StockRules.Deathmatch : mode == MatchMode.Cooperative
 							? Weapon.StockRules.Cooperative : Weapon.StockRules.Campaign;
 						var touch = gun.GameObject.AddComponent<BoxCollider>();
