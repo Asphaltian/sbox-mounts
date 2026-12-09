@@ -30,8 +30,7 @@ public sealed class OldOne : Component, Component.IDamageable, ICameraModifier
 		if ( Phase == Stage.Idle || !Viewpoint.IsValid() || camera != Scene.Camera
 			|| GetComponentInParent<MapInstance>() is not { UseMapFromLaunch: true } ) return;
 		presentation.SetCamera( camera );
-		view.Position = Viewpoint.WorldPosition;
-		view.Rotation = Viewpoint.WorldRotation;
+		IntermissionView.Apply( Viewpoint, ref view );
 	}
 	protected override void OnDisabled() => presentation.SetCamera( null );
 

@@ -109,8 +109,7 @@ public sealed partial class LevelTransition : Component, ICameraModifier
 		if ( camera != Scene.Camera ) return;
 		presentation.SetCamera( Intermission ? camera : null );
 		if ( !Intermission || !Viewpoint.IsValid() ) return;
-		view.Position = Viewpoint.WorldPosition;
-		view.Rotation = Viewpoint.WorldRotation;
+		IntermissionView.Apply( Viewpoint, ref view );
 	}
 
 	protected override void OnUpdate()
