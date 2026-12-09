@@ -63,8 +63,7 @@ public sealed class Fiend : Monster
 					{
 						strikes++;
 						if ( !enemy.IsValid() || WorldPosition.DistanceSquared( enemy.WorldPosition ) > 100 * 100 ) continue;
-						if ( Scene.Trace.Ray( EyePosition, enemy.WorldPosition + Vector3.Up * 24 ).IgnoreGameObjectHierarchy( GameObject )
-							.IgnoreGameObjectHierarchy( enemy ).WithoutTags( "trigger" ).Run().Hit ) continue;
+						if ( !CanDamage( enemy ) ) continue;
 						PlayVoice( ClawSound );
 						Hit( enemy, Game.Random.Float( 10, 15 ) );
 					}

@@ -7,6 +7,7 @@ internal sealed class LavaManPrefab( string game ) : MonsterPrefab( game, "progs
 	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
 	{
 		go.Tags.Add( "quake_orb_immune" );
+		go.Tags.Add( "quake_lava_man" );
 		var npc = go.AddComponent<LavaMan>();
 		npc.DisplayName = "Lava Man";
 		npc.Renderer = renderer;

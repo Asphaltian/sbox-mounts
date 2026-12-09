@@ -98,7 +98,7 @@ public sealed class Guardian : Monster
 		if ( volley ) origin += Vector3.Up * 16;
 		float spread = delta.Length > 400 ? 0.04f : 0.1f;
 		for ( int i = -1; i <= 1; i++ )
-			Nail.Launch( GameObject, GameObject, Bolt, new Transform( origin, Rotation.LookAt( delta.Normal + WorldRotation.Right * (i * spread) ) ), 15, 600, 5, ImpactSound );
+			Nail.Launch( GameObject, GameObject, Bolt, new Transform( origin, Rotation.LookAt( delta.Normal + WorldRotation.Right * (i * spread) ) ), 15, 600, 5, ImpactSound, impact: Nail.ImpactKind.Laser );
 		PlayVoice( FireSound );
 	}
 

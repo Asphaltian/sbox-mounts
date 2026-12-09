@@ -1,17 +1,16 @@
 using Sandbox.Animation;
 using Sandbox.Npcs;
 using Sandbox.Npcs.Schedules;
-using Sandbox.Npcs.Layers;
-using Sandbox.Npcs.Tasks;
 
 namespace Quake;
 
-public abstract class Monster : BaseCombatNpc
+public abstract partial class Monster : BaseCombatNpc
 {
 	[Property] public Graph Idle { get; set; }
 	[Property] public Graph Walk { get; set; }
 	[Sync( SyncFlags.FromHost )] private bool Patrolling { get; set; }
 	protected bool IsTravelling => Patrolling || Movement?.IsMoving == true;
+	internal bool HasPatrolOrEnemy => PatrolCorner.IsValid() || ActiveSchedule is CombatEngageSchedule || awakenedBy.IsValid();
 	protected Graph TravelGraph => Patrolling ? Walk ?? Run : Run;
 	[Property] public Graph Run { get; set; }
 	[Property] public Graph Death { get; set; }
@@ -24,6 +23,9 @@ public abstract class Monster : BaseCombatNpc
 	[Property] public Doo OnKilled { get; set; }
 	[Property] public Mods.Mg3.HealthRelay[] HealthRelays { get; set; }
 	[Property] public LevelTransition Level { get; set; }
+	protected bool CanDamage( GameObject target ) =>
+		DamageRules.CanDamage( this, WorldPosition + Vector3.Up * 24, target, Level.IsValid() && Level.CopperDamageTraces );
+
 	protected abstract float GibThreshold { get; }
 	public override Relationship GetRelationship( GameObject other )
 	{
@@ -34,56 +36,7 @@ public abstract class Monster : BaseCombatNpc
 		return relationship;
 	}
 
-	[Property] public Vector3[] Patrol { get; set; }
-	[Property] public int LoopTo { get; set; } = -1;
-	private int patrolIndex;
 	private GameObject awakenedBy;
-
-	private sealed class FollowRoute : BaseSchedule
-	{
-		protected override void OnStart()
-		{
-			var monster = (Monster)Npc;
-			if ( monster.Movement is NavigationLayer nav )
-			{
-				previousMode = nav.MovementMode;
-				nav.MovementMode = NavigationLayer.MovementModes.Kinematic;
-			}
-			var corner = monster.Patrol[monster.patrolIndex];
-			var destination = corner;
-			if ( monster.Movement is FlyingLayer flyer )
-				destination.z -= flyer.HoverHeight + (monster.Renderer.IsValid() ? monster.Renderer.LocalPosition.z : 0);
-			AddTask( new WalkToCorner( monster, corner, destination ) { Speed = monster.Movement.WalkSpeed } );
-		}
-
-		private NavigationLayer.MovementModes previousMode;
-
-		protected override void OnEnd()
-		{
-			((Monster)Npc).Patrolling = false;
-			if ( Npc.Movement is NavigationLayer nav ) nav.MovementMode = previousMode;
-		}
-	}
-
-	private sealed class WalkToCorner( Monster monster, Vector3 point, Vector3 destination ) : MoveToTask( destination, 16 )
-	{
-		private readonly NavMeshAgent agent = monster.GetComponent<NavMeshAgent>();
-		private readonly BoxCollider hull = monster.GetComponent<BoxCollider>();
-		private readonly BBox corner = BBox.FromPositionAndSize( point, 16 );
-
-		protected override TaskResult OnUpdate()
-		{
-			var velocity = agent.IsValid() ? agent.Velocity.WithZ( 0 ) : Vector3.Zero;
-			monster.Patrolling = monster.Movement.IsMoving || velocity.LengthSquared > 1;
-			if ( !monster.Movement.IsMoving && velocity.LengthSquared > 1 )
-				monster.WorldRotation = Rotation.Slerp( monster.WorldRotation, Rotation.LookAt( velocity.Normal ), monster.Movement.TurnSpeed * Time.Delta );
-			// A path_corner fires when the monster hull touches its 16-unit trigger.
-			var result = hull.IsValid() && hull.GetWorldBounds().Overlaps( corner ) ? TaskResult.Success : base.OnUpdate();
-			if ( result == TaskResult.Success )
-				monster.patrolIndex = monster.patrolIndex + 1 < monster.Patrol.Length ? monster.patrolIndex + 1 : monster.LoopTo;
-			return result;
-		}
-	}
 
 	public void Wake( GameObject user )
 	{
@@ -108,11 +61,7 @@ public abstract class Monster : BaseCombatNpc
 			return fight;
 		}
 		var schedule = base.SelectSchedule();
-		if ( schedule is CombatIdleSchedule idle && Patrol is { Length: > 0 } )
-		{
-			if ( patrolIndex >= 0 ) return GetSchedule<FollowRoute>();
-			idle.Post = Patrol[^1];
-		}
+		if ( schedule is CombatIdleSchedule idle ) return SelectPatrol( idle );
 		return schedule;
 	}
 
@@ -157,7 +106,8 @@ public abstract class Monster : BaseCombatNpc
 			}
 			else if ( Level.IsValid() ) Level.MonsterKilled();
 		}
-		RunDoo( OnKilled );
+		var activator = ActiveSchedule is CombatEngageSchedule fight && fight.Target.IsValid() ? fight.Target : death.Instigator;
+		RunDoo( OnKilled, c => c.SetArgument( "user", activator ) );
 		base.OnDeath( death );
 	}
 
@@ -187,6 +137,24 @@ public abstract class Monster : BaseCombatNpc
 
 	protected virtual void ConfigureCorpse( GameObject corpse ) { }
 
+	protected void SwordStep( GameObject target, int distance, bool sideStep = false )
+	{
+		if ( distance == 0 )
+		{
+			Movement?.Stop();
+			return;
+		}
+		var destination = target.WorldPosition;
+		if ( sideStep ) destination -= WorldRotation.Right * 30;
+		Movement?.MoveTo( destination, sideStep ? 0 : 35, distance * 10, target );
+	}
+
+	protected void SwordStrike( GameObject target )
+	{
+		if ( WorldPosition.DistanceSquared( target.WorldPosition ) <= 60 * 60 )
+			Hit( target, (Game.Random.Float() + Game.Random.Float() + Game.Random.Float()) * 3 );
+	}
+
 	internal void Hit( GameObject victim, float damage ) =>
 		victim.GetComponentInParent<IDamageable>()?.OnDamage( new DamageInfo( damage, GameObject, GameObject )
 			{ Origin = WorldPosition, Position = victim.WorldPosition, Tags = ["melee"] } );
@@ -201,10 +169,7 @@ public abstract class Monster : BaseCombatNpc
 		await GameTask.DelaySeconds( 0.2f );
 		if ( !corpse.IsValid() || path is null || PrefabFile.Load( path ) is not { } prefab ) return;
 		var pack = GameObject.Clone( prefab, new Transform( feet ) );
-		pack.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 120;
-		if ( pack.GetComponent<Rigidbody>() is { } body )
-			body.Velocity = new Vector3( Game.Random.Float( -100, 100 ), Game.Random.Float( -100, 100 ), 300 );
-		if ( Networking.IsActive ) pack.NetworkSpawn();
+		PlayerBackpack.Toss( pack );
 	}
 
 	private GameObject ThrowGibs()

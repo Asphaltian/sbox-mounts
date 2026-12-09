@@ -77,8 +77,7 @@ public sealed class Ogre : Monster
 	private void Saw()
 	{
 		if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) > 100 * 100 ) return;
-		if ( Scene.Trace.Ray( EyePosition, enemy.WorldPosition + Vector3.Up * 24 ).IgnoreGameObjectHierarchy( GameObject )
-			.IgnoreGameObjectHierarchy( enemy ).WithoutTags( "trigger" ).Run().Hit ) return;
+		if ( !CanDamage( enemy ) ) return;
 		float damage = (Game.Random.Float() + Game.Random.Float() + Game.Random.Float()) * 4;
 		enemy.GetComponentInParent<IDamageable>()?.OnDamage( new DamageInfo( damage, GameObject, GameObject )
 			{ Position = enemy.WorldPosition, Origin = WorldPosition, Tags = ["melee"] } );

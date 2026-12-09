@@ -1,12 +1,14 @@
 namespace Quake;
 
 [Library]
-internal static class Blast
+internal static partial class Blast
 {
 	internal static void Damage( Component source, GameObject attacker, Vector3 origin, float damage, Component.IDamageable ignore = null, bool discharge = false )
 	{
 		var targets = source.Scene.FindInPhysics( new Sphere( origin, damage + 40 ) )
 			.Select( obj => obj.GetComponentInParent<Component.IDamageable>() ).OfType<Component>().Distinct().ToArray();
+		bool copper = source.Scene.GetAllComponents<LevelTransition>().Any( level => level.CopperDamageTraces
+			&& level.GetComponentInParent<MapInstance>() is { UseMapFromLaunch: true } );
 		foreach ( var target in targets )
 		{
 			if ( !target.IsValid() || ReferenceEquals( target, ignore ) ) continue;
@@ -19,9 +21,7 @@ internal static class Blast
 			if ( distance > damage + 40 || amount <= 0 ) continue;
 			if ( target.GameObject == attacker ) amount *= 0.5f;
 			if ( target is Shambler ) amount *= 0.5f;
-			if ( origin.DistanceSquared( center ) > 0.01f && source.Scene.Trace.Ray( origin, center )
-				.IgnoreGameObjectHierarchy( attacker ).IgnoreGameObjectHierarchy( target.GameObject )
-				.WithoutTags( "trigger", "player", "npc", "projectile" ).Run().Hit ) continue;
+			if ( !DamageRules.CanDamage( source, origin, target.GameObject, copper ) ) continue;
 			PushPlayer( player, origin, DamageRules.FromAttacker( amount, attacker ) );
 			((Component.IDamageable)target).OnDamage( new DamageInfo( amount, attacker, source.GameObject )
 			{ Origin = origin, Position = center, Tags = ["explosion", "quake_blast"] } );
@@ -54,16 +54,18 @@ internal static class Blast
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void Show( string path, Vector3 position )
+	internal static void Show( string path, Vector3 position, float framesPerSecond = 0 )
 	{
 		if ( Application.IsHeadless || GameResource.Load<Sprite>( path ) is not { } sprite ) return;
 		var go = new GameObject( true, "Explosion" ) { NetworkMode = NetworkMode.Never, WorldPosition = position };
 		var renderer = go.AddComponent<SpriteRenderer>();
 		renderer.Sprite = sprite;
 		var animation = sprite.Animations[0];
+		if ( framesPerSecond <= 0 ) framesPerSecond = animation.FrameRate;
+		renderer.PlaybackSpeed = framesPerSecond / animation.FrameRate;
 		var texture = animation.Frames[0].Texture;
 		renderer.Size = new Vector2( System.Math.Max( texture.Width, texture.Height ) );
 		renderer.Shadows = false;
-		go.AddComponent<TemporaryEffect>().DestroyAfterSeconds = animation.Frames.Count / animation.FrameRate;
+		go.AddComponent<TemporaryEffect>().DestroyAfterSeconds = animation.Frames.Count / framesPerSecond;
 	}
 }

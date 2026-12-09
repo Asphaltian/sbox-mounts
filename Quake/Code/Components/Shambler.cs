@@ -92,7 +92,7 @@ public class Shambler : Monster
 			else if ( hits == 0 && AttackTime >= (Action == Activity.Smash ? 0.9f : 0.6f) )
 			{
 				hits++;
-				if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) <= 100 * 100 )
+				if ( WorldPosition.DistanceSquared( enemy.WorldPosition ) <= 100 * 100 && (Action != Activity.Smash || CanDamage( enemy )) )
 				{
 					Hit( enemy, (Game.Random.Float() + Game.Random.Float() + Game.Random.Float()) * (Action == Activity.Smash ? 40 : 20) );
 					PlayVoice( ContactSound );

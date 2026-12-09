@@ -58,8 +58,7 @@ public class Dog : Monster
 				else
 				{
 					PlayVoice( BiteSound );
-					if ( delta.Length <= 100 && !Scene.Trace.Ray( EyePosition, enemy.WorldPosition + Vector3.Up * 24 )
-						.IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( enemy ).WithoutTags( "trigger" ).Run().Hit )
+					if ( delta.Length <= 100 && CanDamage( enemy ) )
 						Hit( enemy, 8 * (Game.Random.Float() + Game.Random.Float() + Game.Random.Float()) );
 				}
 				enemy = null;
