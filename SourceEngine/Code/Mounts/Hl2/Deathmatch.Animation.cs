@@ -1,33 +1,38 @@
+using System;
 using Sandbox.Animation;
 
-namespace Source1.Hl2;
+namespace Source1.Valve;
 
-internal static class CharacterWeaponAim
+public sealed partial class HalfLife2Deathmatch
 {
 	const string Wrist = "ValveBiped.Bip01_R_Hand";
 
 	// Both stances use the standing grip frame, so crouching doesn't change the firing direction.
-	internal static Dictionary<string, Rotation> Frames( Model model, ModelSequences sequences, IEnumerable<string> choices )
+	internal override PoseAdjustment CreatePoseAdjustment( Model model, IEnumerable<string> names, GraphBuilder builder, Func<SourceModelSequenceData.BlendAxis, GraphBuilder.Node> parameter )
 	{
 		var frames = new Dictionary<string, Rotation>();
+		var sequences = ModelSequences.Of( model );
 		var clips = model.AnimationClips();
-		foreach ( var name in choices )
+		var hand = clips.Skeleton.Bones.FirstOrDefault( b => b.Name == Wrist );
+		if ( hand is null ) return null;
+		foreach ( var name in names )
 		{
 			const string prefix = "ACT_HL2MP_IDLE_";
 			var activity = sequences.Get( name )?.Activity;
-			if ( activity?.StartsWith( prefix, System.StringComparison.Ordinal ) != true ) continue;
+			if ( activity?.StartsWith( prefix, StringComparison.Ordinal ) != true ) continue;
 			var hold = activity[prefix.Length..];
-			if ( hold.StartsWith( "CROUCH_", System.StringComparison.Ordinal ) ) hold = hold[7..];
+			if ( hold.StartsWith( "CROUCH_", StringComparison.Ordinal ) ) hold = hold[7..];
 			if ( hold is not ("SHOTGUN" or "PISTOL" or "SMG1" or "AR2" or "CROSSBOW" or "RPG" or "PHYSGUN") ) continue;
 			if ( !clips.TryGetValue( sequences.FindActivity( prefix + hold ), out var idle ) ) continue;
-			var hand = clips.Skeleton.Bones.FirstOrDefault( b => b.Name == Wrist );
-			if ( hand is null ) continue;
 			var rotation = Rotation.Identity;
 			for ( int i = hand.Index; i >= 0; i = clips.Skeleton.Bones[i].ParentIndex )
 				rotation = idle.GetLocalTransform( 0, i ).Rotation * rotation;
 			frames[name] = hold == "CROSSBOW" ? CrossbowFrame( rotation.Inverse ) : rotation.Inverse;
 		}
-		return frames;
+		if ( frames.Count == 0 ) return null;
+		var pitch = parameter( new() { Parameter = "aim_pitch", Min = -90, Max = 90 } );
+		var yaw = parameter( new() { Parameter = "aim_yaw", Min = -180, Max = 180 } );
+		return ( name, pose ) => frames.TryGetValue( name, out var frame ) ? Apply( builder, pose, frame, pitch, yaw ) : pose;
 	}
 
 	static Rotation CrossbowFrame( Rotation fallback )
@@ -39,7 +44,7 @@ internal static class CharacterWeaponAim
 		return weapon.GetBoneTransform( wrist.Index ).Rotation.Inverse * Rotation.LookAt( axis.Up, axis.Left );
 	}
 
-	internal static GraphBuilder.Node Apply( GraphBuilder builder, GraphBuilder.Node pose, Rotation frame, GraphBuilder.Node pitch, GraphBuilder.Node yaw )
+	static GraphBuilder.Node Apply( GraphBuilder builder, GraphBuilder.Node pose, Rotation frame, GraphBuilder.Node pitch, GraphBuilder.Node yaw )
 		=> builder.LookAt( pose, pitch, yaw, new()
 		{
 			ReferenceBone = Wrist, ReferenceRotation = frame, PitchLimit = 90, YawLimit = 180,

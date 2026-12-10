@@ -57,7 +57,7 @@ public sealed class HalfLifeDeathmatchSource : ValveGameMount
 	protected override string[] SharedDirectories => ["hl1", "hl2"];
 }
 
-public sealed class HalfLife2Deathmatch : ValveGameMount
+public sealed partial class HalfLife2Deathmatch : ValveGameMount
 {
 	public override string Ident => "hl2dm";
 	public override string Title => "Half-Life 2: Deathmatch";
