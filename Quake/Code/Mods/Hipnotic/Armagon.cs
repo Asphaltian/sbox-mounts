@@ -42,7 +42,7 @@ public sealed class Armagon : Monster
 		Health = MaxHealth = skill switch { Skill.Easy => 2000, Skill.Normal => 2500, _ => 3500 };
 	}
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Firing != Salvo.None || charging || release > 0 || !Senses.IsValid() ) return;
 		var target = Senses.FindBestTarget();
@@ -197,7 +197,7 @@ public sealed class ArmagonAttack : Launcher
 	[Property] public string LaserSound { get; set; }
 	[Property] public string Ricochet { get; set; }
 	[Property] public string Impact { get; set; }
-	public override void PrimaryAttack() => (Holder as Armagon)?.Attack();
+	public override void PrimaryAttack() => PostWeaponEvent( MonsterAttack.Windup );
 
 	internal void Fire( Armagon boss, GameObject target, bool laser, int barrel = 0 )
 	{

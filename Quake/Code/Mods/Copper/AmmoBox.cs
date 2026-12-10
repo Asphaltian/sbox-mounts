@@ -11,7 +11,7 @@ public sealed class AmmoBox : MapPickup
 
 	protected override bool GiveTo( BaseInventoryComponent inventory )
 	{
-		if ( !Mg3.AmmoUpgrades.Give( inventory, Pool, Amount ) ) return false;
+		if ( !Ammo.Give( inventory, Pool, Amount ) ) return false;
 		if ( Sound is not null ) MapAudio.Play( Sound, inventory.WorldPosition );
 		return true;
 	}

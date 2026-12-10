@@ -22,7 +22,7 @@ public sealed class Scrag : Monster
 	private int remaining;
 	private TimeUntil finish;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || remaining > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -82,7 +82,4 @@ public sealed class Scrag : Monster
 	}
 }
 
-public sealed class ScragSpikes : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Scrag)?.BeginAttack();
-}
+public sealed class ScragSpikes : MonsterAttack { }

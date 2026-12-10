@@ -29,7 +29,7 @@ public sealed class DeathKnight : Monster
 	private int nextFrame;
 	private DeathKnightMeleeSequence meleeSequence;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -120,10 +120,7 @@ public sealed class DeathKnight : Monster
 	}
 }
 
-public sealed class DeathKnightSword : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as DeathKnight)?.BeginAttack();
-}
+public sealed class DeathKnightSword : MonsterAttack { }
 
 [Hide]
 public sealed class DeathKnightMeleeSequence : Component

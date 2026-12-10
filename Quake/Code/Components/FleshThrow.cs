@@ -1,6 +1,6 @@
 namespace Quake;
 
-public sealed class FleshThrow : BaseCombatWeapon
+public sealed class FleshThrow : MonsterAttack
 {
 	[Property] public Model Chunk { get; set; }
 	[Property] public string ThrowSound { get; set; }
@@ -9,28 +9,26 @@ public sealed class FleshThrow : BaseCombatWeapon
 
 	internal string ImmuneTag { get; set; }
 
-	public override void PrimaryAttack() => (Holder as Zombie)?.BeginThrow();
-
-	internal void Release( Zombie zombie, GameObject enemy, int variant )
+	internal void Release( GameObject owner, GameObject enemy, int variant, float damage )
 	{
 		if ( !Networking.IsHost || Chunk is not { IsError: false } ) return;
 		var offset = variant switch { 0 => new Vector3( -10, -22, 30 ), 1 => new Vector3( -10, -24, 29 ), _ => new Vector3( -12, -19, 29 ) };
-		var rotation = zombie.WorldRotation;
-		var origin = zombie.WorldPosition + rotation.Forward * offset.x + rotation.Right * offset.y + Vector3.Up * offset.z;
+		var rotation = owner.WorldRotation;
+		var origin = owner.WorldPosition + rotation.Forward * offset.x + rotation.Right * offset.y + Vector3.Up * offset.z;
 		var go = new GameObject( false, "Flesh" ) { WorldPosition = origin };
 		go.Tags.Add( "projectile" );
 		go.AddComponent<TrailModelRenderer>().Model = Chunk;
 		var impact = go.AddComponent<FleshImpact>();
 		impact.Velocity = ((enemy.WorldPosition + Vector3.Up * 24 - origin).Normal * 600).WithZ( 200 );
-		impact.Thrower = zombie.GameObject;
-		impact.Damage = zombie.ThrowDamage();
+		impact.Thrower = owner;
+		impact.Damage = damage;
 		impact.ImmuneTag = ImmuneTag;
 		impact.HitSound = HitSound;
 		impact.MissSound = MissSound;
 		go.AddComponent<TemporaryEffect>().DestroyAfterSeconds = 2.5f;
 		go.Enabled = true;
 		if ( Networking.IsActive ) go.NetworkSpawn();
-		if ( ThrowSound is not null ) MapAudio.Play( ThrowSound, zombie.WorldPosition );
+		if ( ThrowSound is not null ) MapAudio.Play( ThrowSound, owner.WorldPosition );
 	}
 }
 

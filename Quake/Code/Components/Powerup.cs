@@ -6,6 +6,7 @@ public abstract class Powerup : Component
 	[Sync( SyncFlags.FromHost )] public TimeUntil Expires { get; private set; }
 	internal bool Effective => Expires > 0;
 	private string warning;
+	protected string EffectSound { get; private set; }
 	private bool warned;
 	private TimeUntil nextWarning;
 
@@ -24,44 +25,17 @@ public abstract class Powerup : Component
 		if ( owner.Network.Active ) owner.Network.Refresh( this );
 	}
 
-	internal void Equip( string sound )
-	{
-		Expires = Duration;
-		warning = sound;
-		warned = false;
-		nextWarning = 0;
-	}
-
 	internal static void Grant( PlayerController player, Artifact kind, string warningSound, string hitSound, string eyesPath, string shieldPath = null )
 	{
-		Powerup effect = kind switch
-		{
-			Artifact.LavaSuit => player.GetOrAddComponent<Mods.Mg3.LavaSuit>(),
-			Artifact.AntiGravBelt => player.GetOrAddComponent<Mods.Rogue.AntiGravBelt>(),
-			Artifact.PowerShield => player.GetOrAddComponent<Mods.Rogue.PowerShield>(),
-			Artifact.Wetsuit => player.GetOrAddComponent<Mods.Hipnotic.Wetsuit>(),
-			Artifact.EmpathyShield => player.GetOrAddComponent<Mods.Hipnotic.EmpathyShield>(),
-			Artifact.Ring => player.GetOrAddComponent<RingOfShadows>(),
-			Artifact.QuadDamage => player.GetOrAddComponent<QuadDamage>(),
-			Artifact.Pentagram => player.GetOrAddComponent<Pentagram>(),
-			_ => player.GetOrAddComponent<Biosuit>()
-		};
-		effect.Equip( warningSound );
-		if ( effect is RingOfShadows ring )
-		{
-			ring.EyesPath = eyesPath;
-			ring.IdleSound = hitSound;
-		}
-		if ( effect is Mods.Rogue.AntiGravBelt belt ) belt.UseSound = hitSound;
-		if ( effect is Mods.Rogue.PowerShield powerShield )
-		{
-			powerShield.ModelPath = shieldPath;
-			powerShield.HitSound = hitSound;
-		}
-		if ( effect is Mods.Hipnotic.Wetsuit wetsuit ) wetsuit.BreathSound = hitSound;
-		if ( effect is Mods.Hipnotic.EmpathyShield shield ) shield.HitSound = hitSound;
-		if ( effect is Pentagram protection ) protection.HitSound = hitSound;
-		if ( effect is QuadDamage quad ) quad.AttackSound = hitSound;
+		var item = ArtifactItem.ByKind.GetValueOrDefault( kind ) ?? ArtifactItem.ByKind[Artifact.Biosuit];
+		var effect = item.EquipEffect( player );
+		effect.Expires = effect.Duration;
+		effect.warning = warningSound;
+		effect.warned = false;
+		effect.nextWarning = 0;
+		effect.EffectSound = hitSound;
+		if ( effect is RingOfShadows ring ) ring.EyesPath = eyesPath;
+		if ( effect is Mods.Rogue.PowerShield shield ) shield.ModelPath = shieldPath;
 	}
 
 	protected override void OnFixedUpdate()
@@ -89,14 +63,13 @@ public sealed class Biosuit : Powerup
 public sealed class QuadDamage : Powerup, BaseCombatWeapon.IEvents
 {
 	protected override string WarningMessage => "Quad Damage is wearing off";
-	internal string AttackSound { get; set; }
 	private TimeUntil nextSound;
 
 	void BaseCombatWeapon.IEvents.OnWeaponEvent( BaseCombatWeapon weapon, string name )
 	{
-		if ( !Networking.IsHost || name != WeaponEvents.Attack || !Effective || nextSound > 0 || AttackSound is null ) return;
+		if ( !Networking.IsHost || name != WeaponEvents.Attack || !Effective || nextSound > 0 || EffectSound is null ) return;
 		nextSound = 1;
-		MapAudio.Play( AttackSound, WorldPosition );
+		MapAudio.Play( EffectSound, WorldPosition );
 	}
 }
 
@@ -104,14 +77,13 @@ public sealed class QuadDamage : Powerup, BaseCombatWeapon.IEvents
 public sealed class Pentagram : Powerup
 {
 	protected override string WarningMessage => "Protection is almost burned out";
-	internal string HitSound { get; set; }
 	private TimeUntil nextSound;
 
 	internal void Block( IDamageable.DamageEvent hit )
 	{
 		hit.Cancelled = true;
-		if ( HitSound is null || nextSound > 0 ) return;
-		MapAudio.Play( HitSound, WorldPosition );
+		if ( EffectSound is null || nextSound > 0 ) return;
+		MapAudio.Play( EffectSound, WorldPosition );
 		nextSound = 2;
 	}
 }

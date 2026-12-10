@@ -11,14 +11,14 @@ public class AmmoPickup : BaseAmmoPickup
 
 	protected override bool OnCanPickup( BaseInventoryComponent inventory ) =>
 		TouchSupply.LivingPlayer( inventory ).IsValid() && (ConsumeWhenFull ||
-			(AmmoType is not null && Amount > 0 && inventory.GetAmmo( AmmoType ) < Mods.Mg3.AmmoUpgrades.Limit( inventory, AmmoType )));
+			(AmmoType is not null && Amount > 0 && inventory.GetAmmo( AmmoType ) < Ammo.Limit( inventory, AmmoType )));
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
 		if ( !Networking.IsHost || TouchSupply.LivingPlayer( inventory ) is not { } recipient ) return false;
 		bool updateWeapon = SelectStockWeapon && AmmoType is not null && inventory.GetAmmo( AmmoType ) < 2
 			&& inventory.ActiveItem is Weapon current && current == StockArsenal.BestWeapon( inventory );
-		if ( Mods.Mg3.AmmoUpgrades.Give( inventory, AmmoType, Amount ) || ConsumeWhenFull )
+		if ( Ammo.Give( inventory, AmmoType, Amount ) || ConsumeWhenFull )
 		{
 			if ( updateWeapon && StockArsenal.BestWeapon( inventory ) is { } best && inventory.ActiveItem != best )
 				inventory.Switch( best );
@@ -26,7 +26,7 @@ public class AmmoPickup : BaseAmmoPickup
 				foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 					if ( player.GetComponentInChildren<BaseInventoryComponent>() is { } ally && ally != inventory
 						&& !DamageRules.IsDead( player ) )
-						Mods.Mg3.AmmoUpgrades.Give( ally, AmmoType, Amount );
+						Ammo.Give( ally, AmmoType, Amount );
 			GetComponent<SupplyOrigin>()?.Collected( inventory );
 			if ( PickupMessage is not null ) PickupFeedback.Show( recipient, PickupMessage );
 			GameObject.Destroy();

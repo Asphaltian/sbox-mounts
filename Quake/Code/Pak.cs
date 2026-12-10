@@ -17,18 +17,20 @@ internal static class Pack
 		Span<byte> header = stackalloc byte[12];
 		stream.ReadExactly( header );
 		int offset = Int( header[4..] ), length = Int( header[8..] );
-		if ( !header[..4].SequenceEqual( "PACK"u8 ) || !Fits( offset, length, stream.Length ) || length % 64 != 0 )
+		var archiveLength = stream.Length;
+		if ( !header[..4].SequenceEqual( "PACK"u8 ) || !Fits( offset, length, archiveLength ) || length % 64 != 0 )
 			throw new InvalidDataException( $"Invalid PAK directory in {path}" );
 
 		stream.Position = offset;
 		var directory = new byte[length];
 		stream.ReadExactly( directory );
+		entries.EnsureCapacity( length / 64 );
 		for ( int i = 0; i < length; i += 64 )
 		{
 			var row = directory.AsSpan( i, 64 );
 			var name = Name( row[..56] );
 			int fileOffset = Int( row[56..] ), fileLength = Int( row[60..] );
-			if ( !Fits( fileOffset, fileLength, stream.Length ) ) continue;
+			if ( !Fits( fileOffset, fileLength, archiveLength ) ) continue;
 
 			entries[name] = new( stream, null, fileOffset, fileLength );
 			if ( name.EndsWith( ".wad", StringComparison.OrdinalIgnoreCase ) )

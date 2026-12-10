@@ -122,13 +122,7 @@ public sealed partial class Horde : Component
 	{
 		if ( Application.IsHeadless ) return;
 		if ( Display.IsValid() && !string.IsNullOrEmpty( message ) ) Display.Show( message );
-		if ( Cue is null || SoundFile.Load( Cue ) is not { } file ) return;
-		var sound = Sound.PlayFile( file );
-		if ( !sound.IsValid() ) return;
-		sound.ListenLocal = true;
-		sound.SpacialBlend = 0;
-		sound.DopplerScale = 0;
-		sound.DistanceAttenuation = false;
+		MapAudio.PlayNonSpatial( Cue );
 	}
 
 	private readonly record struct Member( string Name, int X = 0, int Y = 0, int Z = 0 );

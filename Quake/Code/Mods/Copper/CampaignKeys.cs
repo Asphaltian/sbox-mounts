@@ -61,7 +61,7 @@ public sealed class CampaignKeys : Component, Component.INetworkListener
 		Held.Remove( channel.Id );
 	}
 
-	private bool IsCooperative => Cooperative || (!Deathmatch && MachineGames.CoopSpawns.IsMultiplayer);
+	private bool IsCooperative => Cooperative || (!Deathmatch && CampaignLoadout.IsMultiplayer);
 
 	private void Transfer( Guid owner )
 	{

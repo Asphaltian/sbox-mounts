@@ -26,7 +26,7 @@ partial class MapBuilder
 			exit.GameObject.GetOrAddComponent<MapMusic>().EpisodeTrack = track;
 	}
 
-	private void AddFinaleView( BSP.File file, BSP.File.ObjectEntry entity, GameObject world )
+	private void AddFinaleView( BSP.File file, BSP.Entity entity, GameObject world )
 	{
 		if ( entity.GetString( "target" ) is not { Length: > 0 } target ) return;
 		var marker = file.Entities.FirstOrDefault( e => e.TargetName == target );
@@ -34,23 +34,23 @@ partial class MapBuilder
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName )
 		{
 			WorldPosition = marker.Position,
-			WorldRotation = Rotation.From( marker.GetValue<Angles>( "mangle" ) ),
+			WorldRotation = Rotation.From( marker.GetAngles( "mangle" ) ),
 			NetworkMode = NetworkMode.Object
 		};
 		var view = go.AddComponent<Mods.Hipnotic.FinaleView>();
 		view.Transition = transition;
-		if ( (entity.GetValue<int>( "spawnflags" ) & 2) == 0 && entity.GetString( "mdl" ) is { } route
+		if ( (entity.SpawnFlags & 2) == 0 && entity.GetString( "mdl" ) is { } route
 			&& corners.TryGetValue( route, out var first ) && Host.AssetPath( PakDir, "progs/player.mdl", "vmdl" ) is { } model )
 		{
-			view.PlayerStart = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+			view.PlayerStart = (entity.SpawnFlags & 1) != 0;
 			view.Start = first.Position;
-			view.Route = ReadRoute( first, e => new Mods.Hipnotic.Decoy.Stop( e.Position, e.GetValue<float>( "delay" ) ), out var loop );
+			view.Route = ReadRoute( first, e => new Mods.Hipnotic.Decoy.Stop( e.Position, e.GetFloat( "delay" ) ), out var loop );
 			view.LoopTo = loop;
 			view.Ranger = Model.Load( model );
 			view.Run = Sandbox.Animation.Graph.Load( $"{model}/rockrun.loop.ag" );
 			view.Idle = Sandbox.Animation.Graph.Load( $"{model}/stand.loop.ag" );
 		}
-		RegisterInput( entity.TargetName, view, "Quake.Mods.Hipnotic.FinaleView.Activate" );
+		RegisterInput( entity.TargetName, view, nameof( view.Activate ) );
 		RegisterRemoval( entity.TargetName, view );
 	}
 }

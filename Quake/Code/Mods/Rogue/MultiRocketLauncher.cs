@@ -9,7 +9,7 @@ public sealed class MultiRocketLauncher : Launcher
 
 	protected override void FireVolley( Vector3 origin, Rotation rotation )
 	{
-		bool multiplayer = Application.IsHeadless || Connection.All.Count > 1;
+		bool multiplayer = CampaignLoadout.IsMultiplayer;
 		var muzzle = origin + Vector3.Up * 16 + rotation.Forward * 8;
 		foreach ( int offset in Spread )
 		{
@@ -53,6 +53,10 @@ public sealed class MultiRocket : LauncherProjectile
 		base.OnFixedUpdate();
 	}
 
-	protected override float DirectDamage( Component actor ) => Game.Random.Float( 60, 75 ) * (actor is Shambler or Dragon ? 0.5f : 1);
+	protected override float DirectDamage( Component actor )
+	{
+		float amount = Game.Random.Float( 60, 75 );
+		return actor is Dragon ? amount * 0.5f : Blast.ScaleDamage( actor, amount );
+	}
 	protected override void Expire() => Explode( WorldPosition );
 }

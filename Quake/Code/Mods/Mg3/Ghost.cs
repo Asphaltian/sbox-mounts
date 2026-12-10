@@ -2,39 +2,29 @@ using Sandbox.Animation;
 
 namespace Quake.Mods.Mg3;
 
-internal sealed class GhostPrefab( string game ) : ResourceLoader<GameMount>
+internal sealed class GhostPrefab( string game ) : EntityPrefab( game, "progs/player.mdl", "Ghost" )
 {
 	internal const string Item = "npcs/ghost.prefab";
 
-	protected override object Load()
+	protected override void Build( GameObject go, Model model, string path )
 	{
-		var path = Host.AssetPath( game, "progs/player.mdl", "vmdl" );
-		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return null;
-		var builder = new PrefabBuilder().WithName( Path ).WithMetadata( "Title", "Ghost" )
-			.WithMetadata( "Group", Host.Title ).WithMetadata( "PreviewModel", path );
-		using ( builder.Scope() )
-		{
-			Game.ActiveScene.Enabled = false;
-			var go = new GameObject( true, "Ghost" ) { NetworkMode = NetworkMode.Object };
-			var ghost = go.AddComponent<Ghost>();
-			ghost.Visual = go.AddComponent<SkinnedModelRenderer>();
-			ghost.Visual.Model = model;
-			ghost.Visual.UseAnimGraph = true;
-			Graph Clip( string sequence ) => Graph.Load( $"{path}/{sequence}.ag" );
-			ghost.Idle = ghost.Visual.Animation.Graph = Clip( "12-16.loop" );
-			ghost.Run = Clip( "6-11.loop" );
-			ghost.Deaths = [Clip( "50-60" ), Clip( "61-69" ), Clip( "70-84" ), Clip( "85-93" ), Clip( "94-102" )];
-			ghost.Sounds = Enumerable.Range( 1, 5 ).Select( n => Host.AssetPath( game, $"sound/player/death{n}.wav", "vsnd" ) ).Where( s => s is not null ).ToArray();
-			ghost.Colors = PaletteBurst.Colors( Host.GetPalette( game ), 7, 8 );
-			var hull = go.AddComponent<BoxCollider>();
-			hull.Center = Vector3.Up * 4;
-			hull.Scale = new Vector3( 32, 32, 56 );
-			var touch = go.AddComponent<BoxCollider>();
-			touch.Center = hull.Center;
-			touch.Scale = hull.Scale + Vector3.One * 2;
-			touch.IsTrigger = true;
-		}
-		return builder.Create();
+		var ghost = go.AddComponent<Ghost>();
+		ghost.Visual = go.AddComponent<SkinnedModelRenderer>();
+		ghost.Visual.Model = model;
+		ghost.Visual.UseAnimGraph = true;
+		Graph Clip( string sequence ) => Graph.Load( $"{path}/{sequence}.ag" );
+		ghost.Idle = ghost.Visual.Animation.Graph = Clip( "12-16.loop" );
+		ghost.Run = Clip( "6-11.loop" );
+		ghost.Deaths = [Clip( "50-60" ), Clip( "61-69" ), Clip( "70-84" ), Clip( "85-93" ), Clip( "94-102" )];
+		ghost.Sounds = Enumerable.Range( 1, 5 ).Select( n => Host.AssetPath( GameDirectory, $"sound/player/death{n}.wav", "vsnd" ) ).Where( s => s is not null ).ToArray();
+		ghost.Colors = PaletteBurst.Colors( Host.GetPalette( GameDirectory ), 7, 8 );
+		var hull = go.AddComponent<BoxCollider>();
+		hull.Center = Vector3.Up * 4;
+		hull.Scale = new Vector3( 32, 32, 56 );
+		var touch = go.AddComponent<BoxCollider>();
+		touch.Center = hull.Center;
+		touch.Scale = hull.Scale + Vector3.One * 2;
+		touch.IsTrigger = true;
 	}
 }
 

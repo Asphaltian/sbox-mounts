@@ -2,10 +2,10 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddArcaneWall( BSP.File.ObjectEntry entity, ModelRenderer brush, Collider solid = null )
+	private void AddArcaneWall( BSP.Entity entity, ModelRenderer brush, Collider solid = null )
 	{
-		int flags = entity.GetValue<int>( "spawnflags" );
-		bool alternate = (flags & 2) != 0 || entity.GetValue<int>( "frame" ) != 0;
+		int flags = entity.SpawnFlags;
+		bool alternate = (flags & 2) != 0 || entity.GetInt( "frame" ) != 0;
 		bool switchable = brush.Model.MaterialGroupCount >= 2;
 		if ( alternate && switchable ) brush.MaterialGroup = "Alternate";
 		if ( (flags & 32) != 0 ) return;
@@ -23,6 +23,6 @@ partial class MapBuilder
 			if ( !frameTargets.TryGetValue( entity.TargetName, out var frames ) ) frameTargets[entity.TargetName] = frames = [];
 			frames.Add( wall.Frames );
 		}
-		RegisterInput( entity.TargetName, wall, "Quake.Mods.ArcaneDimensions.Wall.Activate" );
+		RegisterInput( entity.TargetName, wall, nameof( wall.Activate ) );
 	}
 }

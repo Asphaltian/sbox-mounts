@@ -101,7 +101,7 @@ partial class MapBuilder
 					{
 						var targets = inputs[member.Name];
 						int input = targets.FindIndex( target => target.Target == member.Door );
-						targets[input] = (gateLock, "Quake.Mods.Copper.DoorLock.Activate", true);
+						targets[input] = (gateLock, nameof( gateLock.Activate ), true);
 					}
 				}
 				if ( required == KeyRing.KeyColor.None ) continue;
@@ -132,21 +132,21 @@ partial class MapBuilder
 			&& a.Mins.z <= b.Maxs.z && a.Maxs.z >= b.Mins.z;
 	}
 
-	private void AddDoor( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
+	private void AddDoor( GameObject go, BSP.Entity entity, Quake.BSP.Model model )
 	{
 		go.NetworkMode = NetworkMode.Object;
 		var door = go.AddComponent<Door>();
 		door.Mode = Door.DoorMode.Sliding;
 		door.AnimationCurve = Curve.Linear;
 		door.SlideOffset = MoveDistance( entity, model, 8f );
-		door.Speed = entity.GetValue<float>( "speed", 100f );
+		door.Speed = entity.GetFloat( "speed", 100f );
 		door.IsUsable = false;
 
-		var wait = entity.GetValue<float>( "wait", 3f );
+		var wait = entity.GetFloat( "wait", 3f );
 		door.AutoClose = wait >= 0f;
 		door.AutoCloseDelay = wait;
 
-		var spawnflags = entity.GetValue<int>( "spawnflags", 0 );
+		var spawnflags = entity.SpawnFlags;
 		// Quake swaps both endpoints, so the displaced position becomes the door's resting position.
 		if ( (spawnflags & 1) != 0 )
 		{
@@ -155,7 +155,7 @@ partial class MapBuilder
 		}
 		if ( entity.GetString( "target" ) == "lightning" ) electrodes.Add( door );
 
-		if ( DoorSounds.TryGetValue( entity.GetValue<int>( "sounds", 0 ), out var sounds ) )
+		if ( DoorSounds.TryGetValue( entity.GetInt( "sounds" ), out var sounds ) )
 		{
 			var move = BuildSoundEvent( sounds.Move );
 			var stop = BuildSoundEvent( sounds.Stop );
@@ -172,7 +172,7 @@ partial class MapBuilder
 		bool dontLink = (spawnflags & 4) != 0;
 		bool toggle = (spawnflags & 32) != 0;
 		if ( toggle ) door.AutoClose = false;
-		var health = entity.GetValue<float>( "health" );
+		var health = entity.GetFloat( "health" );
 		if ( health > 0 )
 		{
 			var target = go.AddComponent<ShootableDoor>();
@@ -184,10 +184,10 @@ partial class MapBuilder
 		_doors.Add( new PendingDoor( door, bounds, dontLink, key, automatic, toggle, entity.TargetName ) );
 		Wire( entity, action => door.OnOpen = action );
 		if ( resetNames.Contains( entity.TargetName ) && (spawnflags & 64) == 0 ) AddDoorReset( entity, door );
-		RegisterInput( entity.TargetName, door, toggle ? "Sandbox.Mapping.Door.Toggle" : "Sandbox.Mapping.Door.Open", passUser: true );
+		RegisterInput( entity.TargetName, door, toggle ? nameof( door.Toggle ) : nameof( door.Open ), passUser: true );
 	}
 
-	private void AddButton( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
+	private void AddButton( GameObject go, BSP.Entity entity, Quake.BSP.Model model )
 	{
 		go.NetworkMode = NetworkMode.Object;
 		if ( entity.TypeName == "func_button" && copperLockNames.Contains( entity.TargetName ) )
@@ -196,7 +196,7 @@ partial class MapBuilder
 			return;
 		}
 		bool axeOnly = entity.TypeName == "func_axe_button";
-		var health = axeOnly ? 1 : entity.GetValue<float>( "health" );
+		var health = axeOnly ? 1 : entity.GetFloat( "health" );
 		// A shootable button keeps its pressable motor off the collision hierarchy.
 		var motor = health > 0 ? new GameObject( go, true, "Motor" ) : go;
 		var button = motor.AddComponent<Button>();
@@ -204,7 +204,7 @@ partial class MapBuilder
 		if ( health > 0 )
 		{
 			var target = axeOnly ? go.AddComponent<Mods.Mg3.AxeButton>() : go.AddComponent<ShootableButton>();
-			if ( target is Mods.Mg3.AxeButton axe ) axe.Silent = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
+			if ( target is Mods.Mg3.AxeButton axe ) axe.Silent = (entity.SpawnFlags & 1) != 0;
 			target.Button = button;
 			target.Threshold = health;
 		}
@@ -216,7 +216,7 @@ partial class MapBuilder
 			trigger.Scale = model.Maxs - model.Mins + Vector3.One * 4;
 			field.AddComponent<ButtonContact>().Button = button;
 		}
-		RegisterInput( entity.TargetName, button, "Sandbox.Mapping.Button.TurnOn", passUser: true );
+		RegisterInput( entity.TargetName, button, nameof( button.TurnOn ), passUser: true );
 		button.Mode = Button.ButtonMode.Toggle;
 		button.Move = true;
 		button.MoveDelta = MoveDistance( entity, model, 4f );
@@ -228,42 +228,42 @@ partial class MapBuilder
 			appearance.PressedPosition = go.LocalPosition + go.LocalRotation * button.MoveDelta;
 		}
 
-		var speed = entity.GetValue<float>( "speed" );
+		var speed = entity.GetFloat( "speed" );
 		if ( speed == 0f ) speed = 40f;
 		button.AnimationTime = MathF.Max( button.MoveDelta.Length / MathF.Max( speed, 1f ), 0.05f );
 
-		var wait = entity.GetValue<float>( "wait" );
+		var wait = entity.GetFloat( "wait" );
 		if ( wait == 0f ) wait = 1f;
 		button.AutoReset = wait >= 0f;
 		if ( button.AutoReset )
 			button.ResetTime = button.AnimationTime + wait;
 
-		if ( ButtonSounds.TryGetValue( entity.GetValue<int>( "sounds", 0 ), out var wav ) )
+		if ( ButtonSounds.TryGetValue( entity.GetInt( "sounds" ), out var wav ) )
 			button.OnSound = BuildSoundEvent( wav );
 
 		Wire( entity, action => button.OnTurnedOn = action, button.AnimationTime );
-		if ( entity.TypeName == "mge2m2_electrode_button" ) WireElectrodeButton( button, entity.GetValue<int>( "cnt" ) );
+		if ( entity.TypeName == "mge2m2_electrode_button" ) WireElectrodeButton( button, entity.GetInt( "cnt" ) );
 		if ( entity.TypeName == "func_elvtr_button" ) WireElevatorButton( button, entity, go.WorldPosition.z + button.MoveDelta.z );
 	}
 
-	private Vector3 MoveDistance( Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model, float lipDefault )
+	private Vector3 MoveDistance( BSP.Entity entity, Quake.BSP.Model model, float lipDefault )
 	{
-		var travel = entity.GetValue<Vector3>( "movedir" );
+		var travel = entity.GetVector( "movedir" );
 		if ( travel != Vector3.Zero ) return travel;
 		var dir = MoveDirection( entity );
 		if ( copperCampaign )
 		{
-			float distanceOverride = entity.GetValue<float>( "distance" );
+			float distanceOverride = entity.GetFloat( "distance" );
 			if ( distanceOverride != 0 ) return distanceOverride == -1 ? Vector3.Zero : dir * distanceOverride;
 		}
 		var size = model.Maxs - model.Mins;
-		var lip = entity.GetValue<float>( "lip" );
+		var lip = entity.GetFloat( "lip" );
 		if ( lip == 0f ) lip = lipDefault;
 		var distance = MathF.Max( MathF.Abs( Vector3.Dot( dir, size ) ) - lip, 0f );
 		return dir * distance;
 	}
 
-	private static Vector3 MoveDirection( Quake.BSP.File.ObjectEntry entity ) => entity.Angles switch
+	private static Vector3 MoveDirection( BSP.Entity entity ) => entity.Angles switch
 	{
 		{ pitch: 0, yaw: -1, roll: 0 } => Vector3.Up,
 		{ pitch: 0, yaw: -2, roll: 0 } => Vector3.Down,

@@ -3,10 +3,9 @@ namespace Quake.Mods.Rogue;
 [Hide]
 public sealed class AntiGravBelt : Powerup
 {
-	internal static readonly ArtifactItem Item = new( Artifact.AntiGravBelt, "Anti-Grav Belt", "progs/beltup.mdl",
+	internal static readonly ArtifactItem Item = new( Artifact.AntiGravBelt, player => player.GetOrAddComponent<AntiGravBelt>(), "Anti-Grav Belt", "progs/beltup.mdl",
 		"items/anti_grav_belt.prefab", "belt/pickup", "belt/fadeout", "belt/use" );
 	protected override float Duration => 45;
-	internal string UseSound { get; set; }
 
 	private Rigidbody body;
 	private float originalGravity;
@@ -28,8 +27,8 @@ public sealed class AntiGravBelt : Powerup
 	protected override void OnFixedUpdate()
 	{
 		base.OnFixedUpdate();
-		if ( !Networking.IsHost || Expires <= 3 || nextPing > 0 || UseSound is null ) return;
+		if ( !Networking.IsHost || Expires <= 3 || nextPing > 0 || EffectSound is null ) return;
 		nextPing = 3;
-		MapAudio.Play( UseSound, WorldPosition, 0.4f );
+		MapAudio.Play( EffectSound, WorldPosition, 0.4f );
 	}
 }

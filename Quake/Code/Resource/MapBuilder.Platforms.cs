@@ -4,19 +4,19 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddPlatform( GameObject go, Quake.BSP.File.ObjectEntry entity, Quake.BSP.Model model )
+	private void AddPlatform( GameObject go, BSP.Entity entity, Quake.BSP.Model model )
 	{
 		var bounds = new BBox( entity.Position + model.Mins, entity.Position + model.Maxs ).Grow( 1 );
-		var height = entity.GetValue<float>( "height" );
-		if ( copperCampaign && height == 0 ) height = entity.GetValue<float>( "distance" );
+		var height = entity.GetFloat( "height" );
+		if ( copperCampaign && height == 0 ) height = entity.GetFloat( "distance" );
 		if ( height == 0 ) height = bounds.Size.z - 8;
 		if ( !copperCampaign && height <= 0 ) return;
 
 		var travel = Vector3.Up * height;
 		if ( copperCampaign )
 		{
-			var top = entity.GetValue<Vector3>( "pos1" );
-			var bottom = entity.GetValue<Vector3>( "pos2" );
+			var top = entity.GetVector( "pos1" );
+			var bottom = entity.GetVector( "pos2" );
 			if ( top != Vector3.Zero || bottom != Vector3.Zero )
 			{
 				var shift = top - entity.Position;
@@ -29,7 +29,7 @@ partial class MapBuilder
 			}
 		}
 		var lift = CreatePlatform( go, entity, travel, !string.IsNullOrEmpty( entity.TargetName ) );
-		var field = CreatePlatformField( bounds, height, (entity.GetValue<int>( "spawnflags" ) & 1) != 0 );
+		var field = CreatePlatformField( bounds, height, (entity.SpawnFlags & 1) != 0 );
 		var control = field.GameObject.AddComponent<PlatformTrigger>();
 		control.Lift = lift;
 		control.Field = field;
@@ -37,8 +37,7 @@ partial class MapBuilder
 		if ( copperCampaign )
 		{
 			control.Copper = true;
-			float wait = entity.GetValue<float>( "wait" );
-			control.TopWait = wait == 0 ? 3 : wait;
+			control.TopWait = entity.GetNonZeroFloat( "wait", 3 );
 			if ( entity.GetString( "target" ) is { Length: > 0 } target )
 				wiring.Add( () =>
 				{
@@ -48,19 +47,19 @@ partial class MapBuilder
 					field.Enabled = false;
 				} );
 		}
-		RegisterInput( entity.TargetName, control, "Quake.PlatformTrigger.Activate" );
+		RegisterInput( entity.TargetName, control, nameof( control.Activate ) );
 	}
 
-	private PlatformLift CreatePlatform( GameObject go, BSP.File.ObjectEntry entity, Vector3 travel, bool startAtTop )
+	private PlatformLift CreatePlatform( GameObject go, BSP.Entity entity, Vector3 travel, bool startAtTop )
 	{
 		go.NetworkMode = NetworkMode.Object;
 		var lift = go.AddComponent<PlatformLift>();
 		lift.StartOpen = startAtTop;
 		lift.SlideOffset = travel;
 		go.WorldPosition -= lift.SlideOffset;
-		var speed = entity.GetValue<float>( "speed" );
+		var speed = entity.GetFloat( "speed" );
 		lift.Speed = speed > 0 ? speed : 150;
-		var sound = entity.GetValue<int>( "sounds" );
+		var sound = entity.GetInt( "sounds" );
 		if ( sound is 0 or 1 or 2 )
 		{
 			var prefix = sound == 1 ? "plat" : "medplat";

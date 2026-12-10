@@ -3,10 +3,9 @@ namespace Quake.Mods.Rogue;
 [Hide]
 public sealed class PowerShield : Powerup
 {
-	internal static readonly ArtifactItem Item = new( Artifact.PowerShield, "Power Shield", "progs/shield.mdl",
+	internal static readonly ArtifactItem Item = new( Artifact.PowerShield, player => player.GetOrAddComponent<PowerShield>(), "Power Shield", "progs/shield.mdl",
 		"items/power_shield.prefab", "shield/pickup", "shield/fadeout", "shield/hit" );
 	internal string ModelPath { get; set; }
-	internal string HitSound { get; set; }
 	private TimeUntil nextFlash, nextSound;
 
 	internal bool Protect( IDamageable.DamageEvent hit )
@@ -24,10 +23,10 @@ public sealed class PowerShield : Powerup
 			nextFlash = 0.3f;
 			Flash( ModelPath, facing );
 		}
-		if ( nextSound <= 0 && HitSound is not null )
+		if ( nextSound <= 0 && EffectSound is not null )
 		{
 			nextSound = 0.5f;
-			MapAudio.Play( HitSound, WorldPosition );
+			MapAudio.Play( EffectSound, WorldPosition );
 		}
 		return true;
 	}

@@ -2,11 +2,11 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddCopperPlatform( BSP.File.ObjectEntry entity, GameObject go, Model model, Vector3 modelCenter )
+	private void AddCopperPlatform( BSP.Entity entity, GameObject go, Model model, Vector3 modelCenter )
 	{
 		go.NetworkMode = NetworkMode.Object;
 		go.AddComponent<ModelRenderer>().Model = model;
-		if ( entity.GetValue<int>( "solid" ) != -1 )
+		if ( entity.GetInt( "solid" ) != -1 )
 		{
 			go.Tags.Add( "world" );
 			go.AddComponent<ModelCollider>().Model = model;
@@ -16,25 +16,24 @@ partial class MapBuilder
 		}
 
 		var platform = go.AddComponent<Mods.Copper.BobbingPlatform>();
-		Vector3 first = entity.GetValue<Vector3>( "pos1" ), second = entity.GetValue<Vector3>( "pos2" );
+		Vector3 first = entity.GetVector( "pos1" ), second = entity.GetVector( "pos2" );
 		if ( first == Vector3.Zero && second == Vector3.Zero )
 		{
-			float distance = entity.GetValue<float>( "distance" );
-			var offset = MoveDirection( entity ) * ((distance == 0 ? 64 : distance) * 0.5f);
+			var offset = MoveDirection( entity ) * (entity.GetNonZeroFloat( "distance", 64 ) * 0.5f);
 			first = entity.Position + offset;
 			second = entity.Position - offset;
 		}
 		platform.First = modelCenter + first;
 		platform.Second = modelCenter + second;
-		float period = entity.GetValue<float>( "wait" );
+		float period = entity.GetFloat( "wait" );
 		platform.Period = period > 0 ? period : 4;
-		platform.StartPhase = entity.GetValue<float>( "delay" );
-		int flags = entity.GetValue<int>( "spawnflags" );
+		platform.StartPhase = entity.GetFloat( "delay" );
+		int flags = entity.SpawnFlags;
 		platform.StartsOff = (flags & 1) != 0;
 		platform.Crusher = (flags & 2) != 0;
-		float damage = entity.GetValue<float>( "dmg" );
+		float damage = entity.GetFloat( "dmg" );
 		platform.Damage = damage switch { 0 => 2, -1 => 0, _ => damage };
-		int sounds = entity.GetValue<int>( "sounds" );
+		int sounds = entity.GetInt( "sounds" );
 		string Sample( string key, int index )
 		{
 			var sample = sounds switch
@@ -46,7 +45,7 @@ partial class MapBuilder
 		platform.MoveSound = Sample( "noise1", 1 );
 		platform.StopSound = Sample( "noise", 2 );
 		go.LocalPosition = platform.PositionAt( platform.StartPhase );
-		RegisterInput( entity.TargetName, platform, "Quake.Mods.Copper.BobbingPlatform.Toggle" );
+		RegisterInput( entity.TargetName, platform, nameof( platform.Toggle ) );
 		RegisterRemoval( entity.TargetName, platform );
 	}
 }

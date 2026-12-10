@@ -52,7 +52,7 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 		}
 		for ( int face = 1; face < 6; ++face )
 			Array.Copy( colors, 0, colors, face * count * 8, count * 8 );
-		animated = Probes.Layers?.Any( sample => sample.Style < BrushGeometry.DefaultLightstyles.Length ) == true;
+		animated = Probes.Layers?.Any( sample => sample.Style < LightStyles.Patterns.Length ) == true;
 		levels = GetComponent<LightLevels>();
 		UpdateStyles();
 		texture = Texture.CreateVolume( Grid.x, Grid.y, Grid.z * 6, ImageFormat.RGBA16161616F ).WithData( colors ).Finish();
@@ -82,9 +82,9 @@ public sealed class ModelLighting : Component, Component.ExecuteInEditor, Compon
 
 		Span<float> weights = stackalloc float[256];
 		weights.Fill( 1 );
-		for ( int i = 1; i < BrushGeometry.DefaultLightstyles.Length; i++ )
+		for ( int i = 1; i < LightStyles.Patterns.Length; i++ )
 		{
-			var pattern = BrushGeometry.DefaultLightstyles[i];
+			var pattern = LightStyles.Patterns[i];
 			weights[i] = (pattern[tick % pattern.Length] - 'a') / 12f;
 		}
 		uint off = overrides ^ 0x80000000u;

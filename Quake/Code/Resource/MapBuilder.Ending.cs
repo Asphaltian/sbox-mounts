@@ -48,56 +48,27 @@ partial class MapBuilder
 			exit.GameObject.GetOrAddComponent<MapMusic>().EpisodeTrack = track;
 	}
 
-	private Dictionary<string, string> campaignText;
-
-	private string MapMessage( BSP.File.ObjectEntry entity )
+	private string MapMessage( BSP.Entity entity )
 	{
 		var message = entity.GetString( "message" );
 		return message is { Length: > 1 } && message[0] == '$' ? CampaignText( message[1..] ) ?? message : message;
 	}
 
-	private string CampaignText( string key )
-	{
-		if ( campaignText is null )
-		{
-			campaignText = new( StringComparer.OrdinalIgnoreCase );
-			const string english = "localization/loc_english.txt";
-			var game = Host.FileExists( PakDir, english ) ? PakDir : "rerelease/id1";
-			ReadTable( game, english );
-			ReadTable( PakDir, "localization/loc_english_mod.txt" );
-		}
-		return campaignText.GetValueOrDefault( key );
-
-		void ReadTable( string game, string path )
-		{
-			using var reader = new StreamReader( Host.GetFileStream( game, path ) );
-			while ( reader.ReadLine() is { } line )
-			{
-				int split = line.IndexOf( '=' );
-				if ( split < 1 ) continue;
-				var name = line[..split].Trim();
-				if ( name.StartsWith( "//", StringComparison.Ordinal ) ) continue;
-				var value = line[(split + 1)..].Trim();
-				int end = value.LastIndexOf( '"' );
-				if ( end > 0 && value[0] == '"' )
-					campaignText[name] = value[1..end].Replace( "\\n", "\n" );
-			}
-		}
-	}
+	private string CampaignText( string key ) => Host.CampaignText( PakDir, key );
 
 	private byte[] finaleStrings;
 
-	private byte[] LoadFinaleStrings()
+	private byte[] LoadFinaleStrings() => Host.ReadFile( PakDir, "progs.dat", static (stream, size) =>
 	{
-		using var stream = Host.GetFileStream( PakDir, "progs.dat" );
-		if ( stream.Length < 48 ) return [];
-		using var reader = new BinaryReader( stream );
-		stream.Position = 40;
+		if ( size < 48 ) return Array.Empty<byte>();
+		var start = stream.Position;
+		using var reader = new BinaryReader( stream, System.Text.Encoding.UTF8, leaveOpen: true );
+		stream.Position = start + 40;
 		int offset = reader.ReadInt32(), length = reader.ReadInt32();
-		if ( offset < 0 || length <= 0 || length > stream.Length - offset ) return [];
-		stream.Position = offset;
+		if ( offset < 0 || length <= 0 || length > size - offset ) return [];
+		stream.Position = start + offset;
 		return reader.ReadBytes( length );
-	}
+	} ) ?? [];
 
 	private string ReadFinaleText( ReadOnlySpan<byte> marker, bool wholeString = false )
 	{

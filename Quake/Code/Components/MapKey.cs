@@ -57,7 +57,7 @@ public sealed class MapKey : Component, Component.ITriggerListener
 		if ( PickupSound is not null ) PlayPickup( PickupSound, player.WorldPosition );
 		if ( PickupMessage is not null ) PickupFeedback.Show( player, PickupMessage );
 		player.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
-		bool persistent = StockPlacement && (Mode == MatchMode.Cooperative || (Mode == MatchMode.Campaign && Mods.MachineGames.CoopSpawns.IsMultiplayer));
+		bool persistent = StockPlacement && (Mode == MatchMode.Cooperative || (Mode == MatchMode.Campaign && CampaignLoadout.IsMultiplayer));
 		if ( !persistent ) GameObject.Destroy();
 	}
 

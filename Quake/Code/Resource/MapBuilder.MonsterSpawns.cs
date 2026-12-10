@@ -6,23 +6,23 @@ partial class MapBuilder
 {
 	private string MonsterPath( string name )
 	{
-		if ( MonsterPrefab.Types.TryGetValue( name == "monster_boss_final" ? "monster_boss" : name, out var npc ) ) return Host.PrefabPath( PakDir, npc.Model, npc.Path );
+		if ( MonsterDefinition.ByClass.TryGetValue( name == "monster_boss_final" ? "monster_boss" : name, out var npc ) ) return Host.PrefabPath( PakDir, npc.Model, npc.Path );
 		if ( mg3Campaign && name == "monster_slime" ) return $"mount://{Host.Ident}/{PakDir}/{Mods.Mg3.Slime.Item}";
 		if ( !Mods.Mg3.InfectedPrefab.Types.ContainsKey( name ) ) return null;
 		var path = $"mount://{Host.Ident}/{PakDir}/{Mods.Mg3.InfectedPrefab.Item( name )}";
 		return Host.GetByPath( path ) is Mods.Mg3.InfectedPrefab ? path : null;
 	}
 
-	private void SpawnMonster( BSP.File file, BSP.File.ObjectEntry entity, GameObject world, string monsterClass, string npcPath )
+	private void SpawnMonster( BSP.File file, BSP.Entity entity, GameObject world, string monsterClass, string npcPath )
 	{
 		if ( PrefabFile.Load( npcPath ) is not { } npc ) return;
-		if ( copperCampaign && (entity.GetValue<int>( "spawnflags" ) & 16) != 0
+		if ( copperCampaign && (entity.SpawnFlags & 16) != 0
 			&& monsterClass is not ("monster_boss" or "monster_oldone" or "monster_boss_final") )
 		{
 			AddCopperMonsterSpawn( entity, npcPath, monsterClass, world );
 			return;
 		}
-		if ( monsterClass == "monster_lava_man" && (entity.GetValue<int>( "spawnflags" ) & 2) != 0 )
+		if ( monsterClass == "monster_lava_man" && (entity.SpawnFlags & 2) != 0 )
 		{
 			var spot = new GameObject( world, true, entity.TargetName ?? monsterClass ) { WorldTransform = entity.Transform };
 			var spawn = spot.AddComponent<Mods.Rogue.LavaManSpawn>();
@@ -31,7 +31,7 @@ partial class MapBuilder
 			spawn.Skill = skill;
 			Game.ActiveScene.NavMesh.IsEnabled = true;
 			if ( transition.IsValid() ) transition.TotalMonsters++;
-			RegisterInput( entity.TargetName, spawn, "Quake.Mods.Rogue.LavaManSpawn.Activate", passUser: true );
+			RegisterInput( entity.TargetName, spawn, nameof( spawn.Activate ), passUser: true );
 			RegisterRemoval( entity.TargetName, spawn );
 			Wire( entity, action => spawn.OnKilled = action );
 			return;
@@ -45,7 +45,7 @@ partial class MapBuilder
 			dragon.LoopTo = loop;
 			dragon.Triggered = !string.IsNullOrEmpty( entity.TargetName );
 			if ( transition.IsValid() ) transition.TotalMonsters++;
-			RegisterInput( entity.TargetName, dragon, "Quake.Mods.Rogue.Dragon.Activate" );
+			RegisterInput( entity.TargetName, dragon, nameof( dragon.Activate ) );
 			RegisterRemoval( entity.TargetName, dragon );
 			Wire( "dragondoor", null, 0, action => dragon.OnDeathFinished = action );
 		}
@@ -61,17 +61,17 @@ partial class MapBuilder
 			else lavaBoss ??= chthon;
 			chthon.Skill = skill;
 			chthon.Triggered = true;
-			RegisterInput( entity.TargetName, chthon, "Quake.Chthon.Activate" );
+			RegisterInput( entity.TargetName, chthon, nameof( chthon.Activate ) );
 			Wire( entity, action => chthon.OnKilled = action );
 		}
 		if ( instance.GetComponent<Shambler>() is { } shambler ) shambler.Nightmare = skill == Skill.Nightmare && programDirectory != "rerelease/id1";
 		if ( skill == Skill.Nightmare && programDirectory == "id1" && instance.GetComponent<Vore>()?.Weapon is VoreSpike spike )
 			spike.HomingSpeed = 350;
 		if ( instance.GetComponent<Mods.Rogue.PhantomSwordsman>() is { } phantom
-			&& entity.TryGetValue<float>( "delay", out var wakeDelay ) && wakeDelay != 0 ) phantom.WakeDelay = wakeDelay;
+			&& entity.TryGetFloat( "delay", out var wakeDelay ) && wakeDelay != 0 ) phantom.WakeDelay = wakeDelay;
 		if ( instance.GetComponent<Mods.Rogue.Mummy>() is { } mummy )
 		{
-			int flags = entity.GetValue<int>( "spawnflags" );
+			int flags = entity.SpawnFlags;
 			mummy.StartsLying = (flags & 2) != 0;
 			if ( (flags & 4) != 0 ) mummy.Health = mummy.MaxHealth = 1000;
 		}
@@ -95,12 +95,12 @@ partial class MapBuilder
 					if ( inputs.TryGetValue( healthTarget, out var targets ) )
 						monster.HealthRelays = targets.Select( t => t.Target ).OfType<Mods.Mg3.HealthRelay>().ToArray();
 				} );
-			if ( monster is Mods.Mg3.RangedKnight && (entity.GetValue<int>( "spawnflags" ) & 2) != 0 )
+			if ( monster is Mods.Mg3.RangedKnight && (entity.SpawnFlags & 2) != 0 )
 			{
 				monster.Run = monster.Walk;
 				monster.Movement.RunSpeed = monster.Movement.WalkSpeed;
 			}
-			if ( monster is Mods.Rogue.Overlord bossWrath && (entity.GetValue<int>( "spawnflags" ) & 2) != 0 )
+			if ( monster is Mods.Rogue.Overlord bossWrath && (entity.SpawnFlags & 2) != 0 )
 			{
 				bossWrath.Destinations = ArenaDestinations( file );
 				bossWrath.TeleportColors = TeleportColors();
@@ -122,7 +122,7 @@ partial class MapBuilder
 			if ( monster is Mods.Hipnotic.Armagon armagon ) armagon.SetSkill( skill );
 			if ( monster is Mods.Rogue.LavaMan lava )
 				lava.SetSkill( skill );
-			int corpseFlags = entity.GetValue<int>( "spawnflags" ) & (65536 | 8388608);
+			int corpseFlags = entity.SpawnFlags & (65536 | 8388608);
 			if ( monsterClass == "monster_hell_knight_infected" && corpseFlags != 0 && monster is DeathKnight knight )
 			{
 				var corpse = instance.AddComponent<Mods.Mg3.DormantKnight>();
@@ -130,11 +130,11 @@ partial class MapBuilder
 				corpse.SecondPose = (corpseFlags & 65536) == 0;
 				corpse.RiseSound = Host.AssetPath( PakDir, "sound/infected/death1_rev.wav", "vsnd" );
 				corpse.SetDormant();
-				RegisterInput( entity.TargetName, corpse, "Quake.Mods.Mg3.DormantKnight.Activate", passUser: true );
+				RegisterInput( entity.TargetName, corpse, nameof( corpse.Activate ), passUser: true );
 			}
-			else if ( mg3Campaign && (entity.GetValue<int>( "spawnflags" ) & 4) != 0 )
+			else if ( mg3Campaign && (entity.SpawnFlags & 4) != 0 )
 				AddTriggeredMonster( entity, monster, world );
-			else RegisterInput( entity.TargetName, monster, "Quake.Monster.Wake", passUser: true );
+			else RegisterInput( entity.TargetName, monster, nameof( monster.Wake ), passUser: true );
 			RegisterRemoval( entity.TargetName, monster );
 			if ( transition.IsValid() ) transition.TotalMonsters++;
 			Wire( entity, action => monster.OnKilled = action );

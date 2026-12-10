@@ -3,15 +3,14 @@ namespace Quake.Mods.Hipnotic;
 [Hide]
 public sealed class Wetsuit : Powerup
 {
-	internal static readonly ArtifactItem Item = new( Artifact.Wetsuit, "Wetsuit", "progs/wetsuit.mdl",
+	internal static readonly ArtifactItem Item = new( Artifact.Wetsuit, player => player.GetOrAddComponent<Wetsuit>(), "Wetsuit", "progs/wetsuit.mdl",
 		"items/wetsuit.prefab", "misc/weton", "items/suit2", "misc/wetsuit" );
-	internal string BreathSound { get; set; }
 	private TimeUntil nextBreath;
 
 	internal void Breathe()
 	{
-		if ( BreathSound is null || nextBreath > 0 ) return;
+		if ( EffectSound is null || nextBreath > 0 ) return;
 		nextBreath = 7;
-		MapAudio.Play( BreathSound, WorldPosition );
+		MapAudio.Play( EffectSound, WorldPosition );
 	}
 }

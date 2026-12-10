@@ -23,7 +23,7 @@ public sealed class Ogre : Monster
 	private TimeUntil finish;
 	private int nextFrame;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -58,7 +58,7 @@ public sealed class Ogre : Monster
 				if ( Action == Activity.Shoot && Weapon is OgreWeapon gun )
 				{
 					PlayVoice( FireSound );
-					gun.Fire( this, enemy, frame / 3 - 1 );
+					gun.Fire( GameObject, enemy, frame / 3 - 1 );
 				}
 				else if ( Action != Activity.Shoot ) Saw();
 			}
@@ -98,12 +98,12 @@ public sealed class Ogre : Monster
 
 public class OgreWeapon : Launcher
 {
-	public override void PrimaryAttack() => (Holder as Ogre)?.BeginAttack();
+	public override void PrimaryAttack() => PostWeaponEvent( MonsterAttack.Windup );
 
-	internal virtual void Fire( Ogre ogre, GameObject target, int shot )
+	internal virtual void Fire( GameObject owner, GameObject target, int shot )
 	{
 		if ( Missile is not { IsError: false } ) return;
-		var direction = (target.WorldPosition - ogre.WorldPosition).Normal;
-		SpawnProjectile( ogre.GameObject, ogre.WorldPosition + Vector3.Up * 24, ogre.WorldRotation, (direction * 600).WithZ( 200 ), 40 );
+		var direction = (target.WorldPosition - owner.WorldPosition).Normal;
+		SpawnProjectile( owner, owner.WorldPosition + Vector3.Up * 24, owner.WorldRotation, (direction * 600).WithZ( 200 ), 40 );
 	}
 }

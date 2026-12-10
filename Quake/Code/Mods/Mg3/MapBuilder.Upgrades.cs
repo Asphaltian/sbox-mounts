@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddUpgrade( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddUpgrade( BSP.Entity entity, GameObject world )
 	{
 		var (asset, ammo) = entity.TypeName switch
 		{
@@ -16,7 +16,7 @@ partial class MapBuilder
 		if ( ammo is not null && pool is null ) return;
 		var path = Host.AssetPath( PakDir, $"progs/{asset}.mdl", "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
-		int flag = entity.GetValue<int>( "upgrade_flag" );
+		int flag = entity.GetInt( "upgrade_flag" );
 		if ( flag == 0 )
 		{
 			int index = System.Array.IndexOf( UpgradeMaps, System.IO.Path.GetFileNameWithoutExtension( FileName ) );
@@ -25,10 +25,7 @@ partial class MapBuilder
 		var go = new GameObject( world, true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
 		if ( ammo is null ) go.WorldPosition += Vector3.Up * 8;
 		go.AddComponent<ModelRenderer>().Model = model;
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Center = Vector3.Up * (ammo is null ? 20 : 28);
-		hull.Scale = new Vector3( 32, 32, 56 );
+		BoxPickupPrefab.AddTrigger( go, Vector3.Up * (ammo is null ? 20 : 28) );
 		var upgrade = go.AddComponent<Mods.Mg3.CapacityPickup>();
 		upgrade.Flag = flag;
 		upgrade.Pool = pool;

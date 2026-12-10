@@ -25,7 +25,7 @@ partial class MapBuilder
 				slide.OpenSound = BuildSoundEvent( DoorSounds[1].Move );
 				slide.OpenFinishedSound = BuildSoundEvent( DoorSounds[1].Stop );
 			}
-			RegisterInput( opener.TargetName, slide, "Sandbox.Mapping.Door.Open", passUser: true );
+			RegisterInput( opener.TargetName, slide, nameof( slide.Open ), passUser: true );
 		}
 	}
 
@@ -45,9 +45,9 @@ partial class MapBuilder
 		return gate;
 	}
 
-	private void AddRuneRelay( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddRuneRelay( BSP.Entity entity, GameObject world )
 	{
-		var flags = entity.GetValue<int>( "spawnflags" );
+		var flags = entity.SpawnFlags;
 		if ( (flags & 32768) != 0 ) return;
 		var relay = new GameObject( world, true, entity.TargetName ?? entity.TypeName ).AddComponent<Mods.Mg3.RuneRelay>();
 		relay.Progress = runes;
@@ -61,17 +61,16 @@ partial class MapBuilder
 		}
 		else if ( entity.TypeName == "trigger_rune_counter" )
 		{
-			int count = entity.GetValue<int>( "count" );
-			relay.Minimum = count == 0 ? 2 : count;
+			relay.Minimum = entity.GetNonZeroInt( "count", 2 );
 		}
-		RegisterInput( entity.TargetName, relay, "Quake.Mods.Mg3.RuneRelay.Activate", passUser: true );
+		RegisterInput( entity.TargetName, relay, nameof( relay.Activate ), passUser: true );
 		RegisterRemoval( entity.TargetName, relay );
 		Wire( entity, action => relay.Output = action );
 	}
 
-	private void AddRuneIndicator( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddRuneIndicator( BSP.Entity entity, GameObject world )
 	{
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		int mask = FirstRune( flags & 63 );
 		if ( RuneModel( mask ) is not { } path || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( world, true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
@@ -82,6 +81,6 @@ partial class MapBuilder
 		indicator.Mask = mask;
 		indicator.StartsLit = (flags & 64) != 0;
 		Wire( entity, action => indicator.OnLit = action );
-		RegisterInput( entity.TargetName, indicator, "Quake.Mods.MachineGames.RuneIndicator.Light" );
+		RegisterInput( entity.TargetName, indicator, nameof( indicator.Light ) );
 	}
 }

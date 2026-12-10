@@ -10,14 +10,12 @@ public sealed class CoopSpawns : Component
 	private string selected;
 	private bool? multiplayer;
 
-	internal static bool IsMultiplayer => Application.IsHeadless || Connection.All.Count > 1;
-
 	protected override void OnStart() => Refresh();
 
 	internal void Refresh()
 	{
 		if ( !Networking.IsHost ) return;
-		bool connected = IsMultiplayer;
+		bool connected = CampaignLoadout.IsMultiplayer;
 		if ( multiplayer == connected ) return;
 		multiplayer = connected;
 		if ( !connected )

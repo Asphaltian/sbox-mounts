@@ -3,9 +3,8 @@ namespace Quake.Mods.Hipnotic;
 [Hide]
 public sealed class EmpathyShield : Powerup
 {
-	internal static readonly ArtifactItem Item = new( Artifact.EmpathyShield, "Empathy Shields", "progs/empathy.mdl",
+	internal static readonly ArtifactItem Item = new( Artifact.EmpathyShield, player => player.GetOrAddComponent<EmpathyShield>(), "Empathy Shields", "progs/empathy.mdl",
 		"items/empathy_shields.prefab", "hipitems/empathy", "items/suit2", "hipitems/empathy2" );
-	internal string HitSound { get; set; }
 	private TimeUntil nextSound;
 
 	internal void Reflect( IDamageable.DamageEvent hit )
@@ -19,8 +18,8 @@ public sealed class EmpathyShield : Powerup
 				target.OnDamage( new DamageInfo( hit.AcceptedDamage, GameObject, GameObject )
 					{ Origin = WorldPosition, Position = attacker.WorldPosition } );
 		}
-		if ( HitSound is null || nextSound > 0 ) return;
+		if ( EffectSound is null || nextSound > 0 ) return;
 		nextSound = 0.5f;
-		MapAudio.Play( HitSound, WorldPosition );
+		MapAudio.Play( EffectSound, WorldPosition );
 	}
 }

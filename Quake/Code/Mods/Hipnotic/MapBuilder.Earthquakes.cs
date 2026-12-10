@@ -4,7 +4,7 @@ partial class MapBuilder
 {
 	private Mods.Hipnotic.Earthquake shaking;
 
-	private void AddHipnoticEarthquake( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddHipnoticEarthquake( BSP.Entity entity, GameObject world )
 	{
 		if ( !shaking.IsValid() )
 		{
@@ -16,9 +16,8 @@ partial class MapBuilder
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
 		var trigger = go.AddComponent<Mods.Hipnotic.EarthquakeTrigger>();
 		trigger.Controller = shaking;
-		float duration = entity.GetValue<float>( "dmg" );
-		trigger.Duration = duration == 0 ? 0.8f : duration;
-		RegisterInput( entity.TargetName, trigger, "Quake.Mods.Hipnotic.EarthquakeTrigger.Activate" );
+		trigger.Duration = entity.GetNonZeroFloat( "dmg", 0.8f );
+		RegisterInput( entity.TargetName, trigger, nameof( trigger.Activate ) );
 		RegisterRemoval( entity.TargetName, trigger );
 	}
 }

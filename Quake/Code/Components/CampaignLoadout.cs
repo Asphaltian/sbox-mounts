@@ -5,6 +5,8 @@ namespace Quake;
 [Hide]
 public sealed class CampaignLoadout : Component
 {
+	internal static bool IsMultiplayer => Application.IsHeadless || Connection.All.Count > 1;
+
 	private const string Setting = "quake.player_arrival";
 	[ConVar( Setting )] private static string Arrival { get; set; } = "";
 	[Property] public FlagMatch FlagMatch { get; set; }
@@ -60,7 +62,7 @@ public sealed class CampaignLoadout : Component
 				guns |= 1 << index;
 				if ( item == inventory.ActiveItem ) selected = index;
 			}
-			states[Owner( player )] = new( Math.Clamp( vitals.Health, NightmareHealth ? 25 : 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) ), armor?.Grade ?? default,
+			states[Owner( player )] = new( Math.Clamp( vitals.Health, NightmareHealth ? 25 : 50, DamageRules.HealthLimit( vitals ) ), armor?.Grade ?? default,
 				armor?.Points ?? 0, guns, selected, AmmoPools.Select( inventory.GetAmmo ).ToArray(), player.GetComponent<Mods.Mg3.HealthUpgrades>()?.Flags ?? 0,
 				inventory.GetComponent<Mods.Mg3.AmmoUpgrades>()?.Flags.ToDictionary( p => p.Key, p => p.Value ) );
 		}
@@ -134,7 +136,7 @@ public sealed class CampaignLoadout : Component
 			if ( state?.AmmoFlags is { } flags )
 				foreach ( var (key, value) in flags ) upgrades.Flags[key] = value;
 			player.GetOrAddComponent<Mods.Mg3.HealthUpgrades>().Flags = state?.HealthFlags ?? 0;
-			if ( state is null && Vitals( player ) is { } initial ) initial.Health = System.Math.Min( initial.Health, Mods.Mg3.HealthUpgrades.Limit( initial ) );
+			if ( state is null && Vitals( player ) is { } initial ) initial.Health = System.Math.Min( initial.Health, DamageRules.HealthLimit( initial ) );
 		}
 		int checkpoint = CoopSpawns.IsValid() ? CoopSpawns.Weapons : 0;
 		int guns = (state?.Guns ?? 3) | checkpoint;
@@ -156,11 +158,11 @@ public sealed class CampaignLoadout : Component
 				if ( i == 2 && (guns & 96) != 0 ) reserve = 4;
 				if ( i == 3 && (guns & 128) != 0 ) reserve = 12;
 			}
-			inventory.SetAmmo( pool, Math.Clamp( reserve, i == 0 ? 25 : 0, Mods.Mg3.AmmoUpgrades.Limit( inventory, pool ) ) );
+			inventory.SetAmmo( pool, Math.Clamp( reserve, i == 0 ? 25 : 0, Ammo.Limit( inventory, pool ) ) );
 		}
 		if ( state is not null && Vitals( player ) is { } vitals )
 		{
-			vitals.Health = Math.Clamp( state.Health, NightmareHealth ? 25 : 50, Mods.Mg3.HealthUpgrades.Limit( vitals ) );
+			vitals.Health = Math.Clamp( state.Health, NightmareHealth ? 25 : 50, DamageRules.HealthLimit( vitals ) );
 			if ( state.Armor > 0 ) player.GetOrAddComponent<Armor>().Equip( state.Grade, state.Armor, CopperDifficulty.IsValid() ? 500 : 200 );
 		}
 		if ( selected.IsValid() ) inventory.Switch( selected );

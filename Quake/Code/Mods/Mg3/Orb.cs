@@ -17,11 +17,7 @@ internal sealed class OrbPrefab( string game ) : MonsterPrefab( game, "progs/tel
 		orb.PainSound = Host.AssetPath( game, "sound/orb/orb_pain.wav", "vsnd" );
 		orb.DeathColors = PaletteBurst.Colors( Host.GetPalette( game ), 244, 3 );
 		if ( Host.AssetPath( game, "progs/rogue/sphere.mdl", "vmdl" ) is { } sphere ) orb.Sphere = Model.Load( sphere );
-		var attack = new GameObject( go, true, "Orb volley" ).AddComponent<OrbVolley>();
-		attack.UsesAmmo = attack.UsesClips = false;
-		attack.PrimaryDelay = 0.1f;
-		attack.Npc = new() { MaxRange = 1000, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		orb.Weapon = attack;
+		orb.Weapon = AddAttack<OrbVolley>( go, "Orb volley", range: 1000, delay: 0.1f );
 		go.Tags.Add( "quake_orb_immune" );
 	}
 }
@@ -38,7 +34,7 @@ public sealed class Orb : Monster
 	private TimeUntil nextShot;
 	private TimeUntil ready;
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || ready > 0 || volleys > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -103,10 +99,7 @@ public sealed class Orb : Monster
 	}
 }
 
-public sealed class OrbVolley : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Orb)?.Attack();
-}
+public sealed class OrbVolley : MonsterAttack { }
 
 [Hide]
 public sealed class OrbImpact : Component, Component.ICollisionListener

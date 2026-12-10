@@ -11,17 +11,10 @@ public sealed class Horn : BaseInventoryItem
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
 		if ( !Networking.IsHost || inventory.GetComponentInParent<PlayerController>() is not { } player ) return false;
-		Play( SoundPath, player.WorldPosition );
+		MapAudio.Play( SoundPath, player.WorldPosition, attenuation: 0 );
 		inventory.RunDoo( OnPickup, c => c.SetArgument( "user", player.GameObject ) );
 		GameObject.Destroy();
 		return false;
-	}
-
-	[Rpc.Broadcast( NetFlags.HostOnly )]
-	private static void Play( string path, Vector3 position )
-	{
-		var sound = MapAudio.PlayLocal( path, position, 1 );
-		if ( sound.IsValid() ) sound.DistanceAttenuation = false;
 	}
 }
 

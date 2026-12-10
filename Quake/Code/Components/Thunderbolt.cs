@@ -36,10 +36,9 @@ public sealed class Thunderbolt : LightningWeapon
 		if ( Application.IsHeadless ) return;
 		KickView( 2 );
 		if ( first ) PlayAttackSound();
-		if ( nextSound <= 0 && PulseSound is not null && SoundFile.Load( PulseSound ) is { } sample )
+		if ( nextSound <= 0 )
 		{
-			var sound = Sound.PlayFile( sample );
-			if ( sound.IsValid() ) sound.Position = start;
+			MapAudio.PlayLocal( PulseSound, start, 1 );
 			nextSound = 0.6f;
 		}
 		WeaponModel?.OnAttack();

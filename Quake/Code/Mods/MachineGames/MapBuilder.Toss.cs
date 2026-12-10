@@ -4,15 +4,15 @@ partial class MapBuilder
 {
 	private readonly List<(string Group, Vector3 Center, float Speed)> tossWaves = [];
 
-	private void AddTossBrush( GameObject go, BSP.File.ObjectEntry entity, Vector3 center, Vector3 size, int flags )
+	private void AddTossBrush( GameObject go, BSP.Entity entity, Vector3 center, Vector3 size, int flags )
 	{
 		go.NetworkMode = NetworkMode.Object;
 		var toss = go.AddComponent<Mods.MachineGames.TossBrush>();
-		var direction = entity.GetValue<Vector3>( "movedir" );
+		var direction = entity.GetVector( "movedir" );
 		toss.Velocity = direction == Vector3.Zero ? Vector3.Up * 200 : direction;
-		toss.Variation = entity.GetValue<Vector3>( "dest" );
+		toss.Variation = entity.GetVector( "dest" );
 		toss.Hull = Vector3.Max( size - new Vector3( 8, 8, 0 ), Vector3.One );
-		toss.Delay = entity.GetValue<float>( "delay" );
+		toss.Delay = entity.GetFloat( "delay" );
 		toss.Bounce = (flags & 4) == 0;
 		toss.RemoveAtRest = (flags & 2) != 0;
 		toss.MinimumTravel = (flags & 8) != 0 ? 64 : 0;
@@ -21,8 +21,7 @@ partial class MapBuilder
 
 		if ( (flags & 1) != 0 )
 		{
-			var speed = entity.GetValue<float>( "speed" );
-			tossWaves.Add( (entity.TargetName, center, speed == 0 ? 200 : speed) );
+			tossWaves.Add( (entity.TargetName, center, entity.GetNonZeroFloat( "speed", 200 )) );
 		}
 		else if ( toss.Delay == 0 )
 		{
@@ -35,6 +34,6 @@ partial class MapBuilder
 				if ( float.IsFinite( earliest ) ) toss.Delay = earliest;
 			} );
 		}
-		RegisterInput( entity.TargetName, toss, "Quake.Mods.MachineGames.TossBrush.Activate" );
+		RegisterInput( entity.TargetName, toss, nameof( toss.Activate ) );
 	}
 }

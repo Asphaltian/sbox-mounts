@@ -6,7 +6,7 @@ partial class MapBuilder
 {
 	private GameObject timeCore;
 
-	private void AddTimeMachinePart( BSP.File file, BSP.File.ObjectEntry entity, GameObject world )
+	private void AddTimeMachinePart( BSP.File file, BSP.Entity entity, GameObject world )
 	{
 		bool core = entity.TypeName == "item_time_core";
 		string fileName = core ? "progs/timecore.mdl" : "progs/timemach.mdl";

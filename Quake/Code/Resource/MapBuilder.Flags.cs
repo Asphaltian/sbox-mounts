@@ -4,7 +4,7 @@ partial class MapBuilder
 {
 	private FlagMatch flags;
 
-	private void AddFlagGoal( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddFlagGoal( BSP.Entity entity, GameObject world )
 	{
 		var go = new GameObject( world, true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
 		var goal = go.AddComponent<FlagGoal>();
@@ -23,13 +23,13 @@ partial class MapBuilder
 		touch.Scale = new Vector3( 16, 16, 8 );
 	}
 
-	private void AddTeamStart( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddTeamStart( BSP.Entity entity, GameObject world )
 	{
 		var point = new GameObject( world, true, entity.TypeName ) { WorldTransform = entity.Transform };
 		flags.Starts.Add( new( point, entity.TypeName == "info_player_team1" ? FlagMatch.Team.Red : FlagMatch.Team.Blue ) );
 	}
 
-	private void AddTeamFlag( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddTeamFlag( BSP.Entity entity, GameObject world )
 	{
 		bool rogue = PakDir.EndsWith( "rogue", System.StringComparison.OrdinalIgnoreCase );
 		var path = Host.AssetPath( PakDir, rogue ? "progs/ctfmodel.mdl" : "progs/flag.mdl", "vmdl" );

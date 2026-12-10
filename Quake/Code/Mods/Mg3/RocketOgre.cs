@@ -20,15 +20,15 @@ internal sealed class RocketOgrePrefab( string game ) : OgrePrefab( game, "progs
 
 public sealed class RocketOgreWeapon : OgreWeapon
 {
-	internal override void Fire( Ogre ogre, GameObject target, int shot )
+	internal override void Fire( GameObject owner, GameObject target, int shot )
 	{
 		if ( Missile is not { IsError: false } ) return;
 		var lead = target.GetComponent<Rigidbody>()?.Velocity.WithZ( 0 ) ?? Vector3.Zero;
-		var offset = ogre.WorldRotation.Right * (shot * 64 * (Game.Random.Float() > 0.5f ? -1 : 1));
-		var aim = target.WorldPosition - ogre.WorldPosition;
+		var offset = owner.WorldRotation.Right * (shot * 64 * (Game.Random.Float() > 0.5f ? -1 : 1));
+		var aim = target.WorldPosition - owner.WorldPosition;
 		var direction = (aim + lead * (aim.Length / 1200) + offset + Vector3.Down * 24).Normal;
-		var origin = ogre.WorldPosition + Vector3.Up * 40 + ogre.WorldRotation.Forward * 8;
-		SpawnProjectile( ogre.GameObject, origin, Rotation.LookAt( direction ), direction * 600, 40 );
+		var origin = owner.WorldPosition + Vector3.Up * 40 + owner.WorldRotation.Forward * 8;
+		SpawnProjectile( owner, origin, Rotation.LookAt( direction ), direction * 600, 40 );
 	}
 
 	protected override LauncherProjectile CreateProjectile( GameObject go )
@@ -43,7 +43,7 @@ public sealed class RocketOgreWeapon : OgreWeapon
 public sealed class OgreRocket : LauncherProjectile
 {
 	private TimeSince flight = 0;
-	protected override float DirectDamage( Component actor ) => flight < 0.2f || actor is Shambler ? 20 : actor is Zombie ? 60 : 40;
+	protected override float DirectDamage( Component actor ) => flight < 0.2f ? 20 : Blast.ScaleDamage( actor, actor is Zombie ? 60 : 40 );
 	protected override void OnRocketImpact( Vector3 position, IDamageable target )
 	{
 		if ( flight < 0.2f ) GameObject.Destroy();

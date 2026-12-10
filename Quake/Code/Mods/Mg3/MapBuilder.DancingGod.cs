@@ -4,7 +4,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddDancingGod( BSP.File file, BSP.File.ObjectEntry entity, GameObject world )
+	private void AddDancingGod( BSP.File file, BSP.Entity entity, GameObject world )
 	{
 		var path = Host.AssetPath( PakDir, "progs/oldone.mdl", "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;
@@ -12,7 +12,7 @@ partial class MapBuilder
 		go.Tags.Add( "npc", "quake_dancing_god", "quake_oldone_family" );
 		var hull = go.AddComponent<BoxCollider>();
 		hull.Static = true;
-		bool small = (entity.GetValue<int>( "spawnflags" ) & 128) != 0;
+		bool small = (entity.SpawnFlags & 128) != 0;
 		hull.Center = small ? new Vector3( 1, 1, -12 ) : Vector3.Up * 116;
 		hull.Scale = small ? new Vector3( 0.1f, 0.1f, 24 ) : new Vector3( 256, 256, 280 );
 		var boss = go.AddComponent<Mods.Mg3.DancingGod>();
@@ -49,7 +49,7 @@ partial class MapBuilder
 		}
 		Wire( entity.GetString( "wave1" ), null, 0, x => boss.Wave1 = x );
 		Wire( entity.GetString( "wave2" ), null, 0, x => boss.Wave2 = x );
-		RegisterInput( entity.TargetName, boss, "Quake.Mods.Mg3.DancingGod.Activate", passUser: true );
+		RegisterInput( entity.TargetName, boss, nameof( boss.Activate ), passUser: true );
 		RegisterRemoval( entity.TargetName, boss );
 	}
 }

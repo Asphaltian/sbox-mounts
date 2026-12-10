@@ -13,12 +13,8 @@ internal sealed class GuardianPrefab( string game, string variant, string title 
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
 		var npc = go.AddComponent<Guardian>();
-		npc.DisplayName = title;
-		npc.Health = npc.MaxHealth = 2000;
 		npc.EyeHeight = 49;
-		npc.Renderer = renderer;
-		npc.Idle = renderer.Animation.Graph = Clip( "mfstand.loop" );
-		npc.Run = Clip( "mfrun.loop" );
+		ConfigureMonster( npc, renderer, 2000, Clip( "mfstand.loop" ), Clip( "mfrun.loop" ) );
 		npc.Rise = Clip( "start" );
 		npc.Volley = Clip( "mfata" );
 		npc.Stab = Clip( "mfatb" );
@@ -32,10 +28,6 @@ internal sealed class GuardianPrefab( string game, string variant, string title 
 		npc.FireSound = Sound( "enforcer/enfire" );
 		npc.ImpactSound = Sound( "enforcer/enfstop" );
 		if ( Host.AssetPath( game, "progs/laser.mdl", "vmdl" ) is { } bolt ) npc.Bolt = Model.Load( bolt );
-		var weapon = new GameObject( go, true, "Guardian attacks" ).AddComponent<GuardianAttack>();
-		weapon.UsesAmmo = weapon.UsesClips = false;
-		weapon.PrimaryDelay = 0.1f;
-		weapon.Npc = new() { MaxRange = 2048, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		npc.Weapon = weapon;
+		npc.Weapon = AddAttack<GuardianAttack>( go, "Guardian attacks", range: 2048, delay: 0.1f );
 	}
 }

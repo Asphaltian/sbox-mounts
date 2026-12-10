@@ -2,17 +2,15 @@ namespace Quake;
 
 public abstract class PelletWeapon : ImpactWeapon
 {
+	protected virtual Vector3 PelletOrigin => Holder is PlayerController player
+		? player.WorldPosition + Vector3.Up * (System.MathF.Min( 56, player.CurrentHeight ) * 0.7f)
+		: AimRay.Position;
+
 	protected void FirePellets( int count, Vector2 spread )
 	{
 		var aim = AimRay;
 		var rotation = Rotation.LookAt( aim.Forward );
-		var origin = Holder switch
-		{
-			PlayerController player => player.WorldPosition + Vector3.Up * (System.MathF.Min( 56, player.CurrentHeight ) * 0.7f),
-			Grunt grunt when grunt.GetComponent<BoxCollider>() is { } hull => grunt.WorldPosition.WithZ( hull.GetWorldBounds().Mins.z + hull.GetWorldBounds().Size.z * 0.7f ),
-			_ => aim.Position
-		};
-		origin += (aim.Forward * 10).WithZ( 0 );
+		var origin = PelletOrigin + (aim.Forward * 10).WithZ( 0 );
 		var right = rotation.Right * spread.x;
 		var up = rotation.Up * spread.y;
 		var volley = new ShotEffect[count];

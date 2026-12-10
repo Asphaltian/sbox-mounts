@@ -20,7 +20,7 @@ public class Spawn : Monster
 	private IDamageable lastContact;
 	private float speedSquared;
 
-	internal void BeginJump()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action is Activity.Jump or Activity.Fly || !IsOnGround || !Senses.IsValid() ) return;
 		Enemy = Senses.FindBestTarget();
@@ -105,10 +105,7 @@ public class Spawn : Monster
 	protected virtual SpawnExplosion AddExplosion( GameObject corpse ) => corpse.AddComponent<SpawnExplosion>();
 }
 
-public sealed class BounceAttack : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Spawn)?.BeginJump();
-}
+public sealed class BounceAttack : MonsterAttack { }
 
 [Hide]
 public sealed class BounceContact : Component, Component.ICollisionListener

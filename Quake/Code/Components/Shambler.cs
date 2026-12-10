@@ -2,7 +2,7 @@ using Sandbox.Animation;
 
 namespace Quake;
 
-public class Shambler : Monster
+public class Shambler : Monster, IBlastResistance
 {
 	private FrameInterpolation pose, chargePose;
 
@@ -21,13 +21,14 @@ public class Shambler : Monster
 	[Property] public string DischargeSound { get; set; }
 	[Property] public string PainSound { get; set; }
 	protected override float GibThreshold => -60;
+	float IBlastResistance.BlastDamageScale => 0.5f;
 	private GameObject enemy;
 	[Sync( SyncFlags.FromHost )] public TimeSince AttackTime { get; private set; }
 	[Property] public SkinnedModelRenderer Charge { get; set; }
 	private TimeUntil finish;
 	private int hits;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -125,7 +126,7 @@ public class Shambler : Monster
 
 public sealed class ShamblerAttack : LightningWeapon
 {
-	public override void PrimaryAttack() => (Holder as Shambler)?.BeginAttack();
+	public override void PrimaryAttack() => PostWeaponEvent( MonsterAttack.Windup );
 
 	[Property] public float MaxReach { get; set; } = 600;
 

@@ -14,10 +14,7 @@ internal sealed class RunePrefab( string game, int episode )
 
 	internal static Rune AddPickup( GameObject go, GameMount host, string game, int mask, float touchHeight )
 	{
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Center = Vector3.Up * touchHeight;
-		hull.Scale = new Vector3( 32, 32, 56 );
+		BoxPickupPrefab.AddTrigger( go, Vector3.Up * touchHeight );
 		var rune = go.AddComponent<Rune>();
 		rune.Mask = mask;
 		rune.Sound = host.AssetPath( game, "sound/misc/runekey.wav", "vsnd" );

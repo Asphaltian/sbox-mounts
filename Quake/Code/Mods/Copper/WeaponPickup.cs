@@ -11,7 +11,7 @@ public sealed class WeaponPickup : MapPickup
 	protected override bool GiveTo( BaseInventoryComponent inventory )
 	{
 		if ( !GiveWeapon( inventory, true ) ) return false;
-		if ( Cooperative || (!Deathmatch && Mods.MachineGames.CoopSpawns.IsMultiplayer) )
+		if ( Cooperative || (!Deathmatch && CampaignLoadout.IsMultiplayer) )
 		{
 			foreach ( var player in Scene.GetAllComponents<PlayerController>() )
 				if ( player.GetComponentInChildren<BaseInventoryComponent>() is { } ally && ally != inventory )

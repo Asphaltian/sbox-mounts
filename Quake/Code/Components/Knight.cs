@@ -21,7 +21,7 @@ public sealed class Knight : Monster
 	private TimeSince attackTime;
 	private int nextFrame;
 
-	internal void Swing()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -80,7 +80,4 @@ public sealed class Knight : Monster
 	}
 }
 
-public sealed class KnightSword : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Knight)?.Swing();
-}
+public sealed class KnightSword : MonsterAttack { }

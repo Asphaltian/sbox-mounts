@@ -12,14 +12,10 @@ internal class DogPrefab( string game, string model = "progs/dog.mdl", string ti
 	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
 	{
 		var dog = CreateDog( go );
-		dog.Renderer = renderer;
-		dog.DisplayName = title;
-		dog.Health = dog.MaxHealth = 25;
 		dog.EyeHeight = 49;
 		Graph Clip( string name ) => Graph.Load( $"{path}/{Sequence( name )}.ag" );
-		dog.Idle = renderer.Animation.Graph = Clip( "stand.loop" );
+		ConfigureMonster( dog, renderer, 25, Clip( "stand.loop" ), Clip( "run.loop" ) );
 		dog.Walk = Clip( "walk.loop" );
-		dog.Run = Clip( "run.loop" );
 		dog.Bite = Clip( "attack" );
 		dog.Leap = Clip( "leap" );
 		dog.Pain = Clip( "pain" );
@@ -32,11 +28,8 @@ internal class DogPrefab( string game, string model = "progs/dog.mdl", string ti
 		dog.PainSound = Sound( "dog/dpain1" );
 		dog.DeathSound = Sound( "dog/ddeath" );
 		dog.GibSound = Sound( "player/udeath" );
-		var jaws = new GameObject( go, true, "Jaws" ).AddComponent<DogJaws>();
-		jaws.UsesAmmo = jaws.UsesClips = false;
-		jaws.PrimaryDelay = 0.8f;
 		// Combat movement closes to 80% of this range before choosing an attack.
-		jaws.Npc = new() { MaxRange = 150 / 0.8f, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
+		var jaws = AddAttack<DogJaws>( go, "Jaws", range: 150 / 0.8f, delay: 0.8f );
 		dog.Weapon = jaws;
 		dog.Contact = CreateContact( go );
 		dog.Contact.Monster = dog;

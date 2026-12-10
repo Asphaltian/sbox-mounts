@@ -2,10 +2,10 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddPendulum( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddPendulum( BSP.Entity entity, GameObject world )
 	{
 		if ( Host.AssetPath( PakDir, "progs/pendulum.mdl", "vmdl" ) is not { } path || Model.Load( path ) is not { IsError: false } model ) return;
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		bool alongX = (flags & 3) == 1;
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName )
 		{ WorldPosition = entity.Position, WorldRotation = Rotation.FromYaw( alongX ? 270 : 0 ), NetworkMode = NetworkMode.Object };
@@ -20,12 +20,12 @@ partial class MapBuilder
 		trap.Field = field;
 		trap.AlongX = alongX;
 		trap.Automatic = (flags & 8) == 0;
-		trap.Delay = entity.GetValue<float>( "delay" );
-		trap.Damage = entity.GetValue<float>( "currentammo" );
+		trap.Delay = entity.GetFloat( "delay" );
+		trap.Damage = entity.GetFloat( "currentammo" );
 		trap.SwingSound = Host.AssetPath( PakDir, "sound/pendulum/swing.wav", "vsnd" );
 		trap.HitSound = Host.AssetPath( PakDir, "sound/pendulum/hit.wav", "vsnd" );
 		if ( Host.AssetPath( PakDir, "progs/zom_gib.mdl", "vmdl" ) is { } debris ) trap.Debris = Model.Load( debris );
-		if ( !trap.Automatic ) RegisterInput( entity.TargetName, trap, "Quake.Mods.Rogue.Pendulum.Activate" );
+		if ( !trap.Automatic ) RegisterInput( entity.TargetName, trap, nameof( trap.Activate ) );
 		RegisterRemoval( entity.TargetName, trap );
 	}
 }

@@ -4,7 +4,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddGasFlame( GameObject world, BSP.File.ObjectEntry entity )
+	private void AddGasFlame( GameObject world, BSP.Entity entity )
 	{
 		var path = Host.AssetPath( PakDir, "progs/flame3.mdl", "vmdl" );
 		if ( path is null || Model.Load( path ) is not { IsError: false } model ) return;

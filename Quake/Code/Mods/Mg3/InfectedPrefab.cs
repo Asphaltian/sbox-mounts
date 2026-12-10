@@ -14,8 +14,8 @@ internal sealed class InfectedPrefab( string game, string first, string second, 
 
 	protected override object Load()
 	{
-		var initial = MonsterPrefab.Types[first];
-		var next = MonsterPrefab.Types[second];
+		var initial = MonsterDefinition.ByClass[first];
+		var next = MonsterDefinition.ByClass[second];
 		var source = Host.PrefabPath( game, initial.Model, initial.Path );
 		var replacement = Host.PrefabPath( game, next.Model, next.Path );
 		if ( source is null || replacement is null || PrefabFile.Load( source ) is not { } prefab ) return null;

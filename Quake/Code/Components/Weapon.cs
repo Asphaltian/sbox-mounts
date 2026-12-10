@@ -115,9 +115,20 @@ public abstract partial class Weapon : BaseCombatWeapon
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	protected void ReportShot( float kick = 0 )
+	protected void ReportShot( float kick = 0, SoundEvent sound = null )
 	{
 		OnShootEffects( new ShotEffect() );
+		PlayDischarge( sound, kick );
+	}
+
+	protected void PlayDischarge( SoundEvent sound, float kick )
+	{
+		if ( Application.IsHeadless ) return;
+		if ( sound is not null )
+		{
+			var handle = GameObject.PlaySound( sound );
+			if ( handle.IsValid() && Owner.IsValid() && !IsProxy ) handle.SpacialBlend = 0;
+		}
 		KickView( kick );
 	}
 }

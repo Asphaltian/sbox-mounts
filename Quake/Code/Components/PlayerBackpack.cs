@@ -11,7 +11,7 @@ public sealed class PlayerBackpack : BaseInventoryItem
 
 	internal static void Drop( CampaignLoadout loadout, BaseInventoryComponent inventory, Weapon active, Vector3 feet )
 	{
-		if ( loadout.Mode == MatchMode.Campaign && !Mods.MachineGames.CoopSpawns.IsMultiplayer ) return;
+		if ( loadout.Mode == MatchMode.Campaign && !CampaignLoadout.IsMultiplayer ) return;
 		if ( loadout.Backpack is null || PrefabFile.Load( loadout.Backpack ) is not { } prefab ) return;
 		var go = GameObject.Clone( prefab, new Transform( feet ), startEnabled: false );
 		var pack = go.GetComponent<PlayerBackpack>( true );

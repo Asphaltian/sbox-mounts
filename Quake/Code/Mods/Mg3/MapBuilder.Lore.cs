@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddLore( GameObject volume, BSP.File.ObjectEntry entity )
+	private void AddLore( GameObject volume, BSP.Entity entity )
 	{
 		var key = entity.GetString( "message" );
 		if ( string.IsNullOrEmpty( key ) ) return;

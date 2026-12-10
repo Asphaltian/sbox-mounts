@@ -4,7 +4,7 @@ using Sandbox.Npcs.Schedules;
 
 namespace Quake;
 
-public abstract partial class Monster : BaseCombatNpc
+public abstract partial class Monster : BaseCombatNpc, BaseCombatWeapon.IEvents
 {
 	[Property] public Graph Idle { get; set; }
 	[Property] public Graph Walk { get; set; }
@@ -25,6 +25,14 @@ public abstract partial class Monster : BaseCombatNpc
 	[Property] public LevelTransition Level { get; set; }
 	protected bool CanDamage( GameObject target ) =>
 		DamageRules.CanDamage( this, WorldPosition + Vector3.Up * 24, target, Level.IsValid() && Level.CopperDamageTraces );
+
+	public virtual void OnWeaponEvent( BaseCombatWeapon weapon, string name )
+	{
+		if ( Networking.IsHost && name == MonsterAttack.Windup && weapon == Weapon && weapon.Holder == this )
+			BeginWeaponAttack();
+	}
+
+	protected virtual void BeginWeaponAttack() { }
 
 	protected abstract float GibThreshold { get; }
 	public override Relationship GetRelationship( GameObject other )

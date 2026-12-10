@@ -4,32 +4,32 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddCopperRelay( GameObject world, BSP.File.ObjectEntry entity )
+	private void AddCopperRelay( GameObject world, BSP.Entity entity )
 	{
 		if ( string.IsNullOrEmpty( entity.TargetName ) ) return;
 		var go = new GameObject( world, true, entity.TargetName ) { WorldPosition = entity.Position };
 		var relay = go.AddComponent<TriggerRelay>();
 		relay.Map = runes;
-		relay.Count = entity.GetValue<int>( "count" );
+		relay.Count = entity.GetInt( "count" );
 		if ( relay.Count > 0 || relay.Count == -4 ) go.NetworkMode = NetworkMode.Object;
 		relay.Cooperative = mode == MatchMode.Cooperative;
-		relay.Delay = entity.GetValue<float>( "delay" );
+		relay.Delay = entity.GetFloat( "delay" );
 		relay.Message = entity.GetString( "message" );
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		relay.MessageOnce = (flags & 1) != 0;
 		relay.RandomTarget = (flags & 2) != 0;
 		string sound = entity.GetString( "noise" );
 		if ( string.IsNullOrEmpty( sound ) )
-			sound = entity.GetValue<int>( "sounds" ) switch { 1 => "misc/secret.wav", 2 => "misc/talk.wav", 3 => "misc/trigger1.wav", _ => null };
+			sound = entity.GetInt( "sounds" ) switch { 1 => "misc/secret.wav", 2 => "misc/talk.wav", 3 => "misc/trigger1.wav", _ => null };
 		if ( sound is not null ) relay.Sound = Host.AssetPath( PakDir, $"sound/{sound}", "vsnd" );
 		else if ( !string.IsNullOrEmpty( relay.Message ) ) relay.MessageSound = Host.AssetPath( PakDir, "sound/misc/talk.wav", "vsnd" );
 		if ( relay.RandomTarget ) wiring.Add( () => WireRandomRelay( relay, entity ) );
 		else Wire( entity, output => relay.Output = output, includeDelay: false );
-		RegisterInput( entity.TargetName, relay, "Quake.Mods.Copper.TriggerRelay.Activate", true );
+		RegisterInput( entity.TargetName, relay, nameof( relay.Activate ), true );
 		RegisterRemoval( entity.TargetName, relay );
 	}
 
-	private void WireRandomRelay( TriggerRelay relay, BSP.File.ObjectEntry entity )
+	private void WireRandomRelay( TriggerRelay relay, BSP.Entity entity )
 	{
 		var choices = new List<TriggerRelay.Choice>();
 		foreach ( var key in CopperTargetKeys )

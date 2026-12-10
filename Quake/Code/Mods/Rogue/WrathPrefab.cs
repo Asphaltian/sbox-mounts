@@ -8,13 +8,9 @@ internal sealed class WrathPrefab( string game, bool overlord = false ) : Monste
 	protected override void Configure( GameObject go, SkinnedModelRenderer renderer, string path, string game )
 	{
 		Wrath npc = overlord ? go.AddComponent<Overlord>() : go.AddComponent<Wrath>();
-		npc.DisplayName = overlord ? "Overlord" : "Wrath";
-		npc.Health = npc.MaxHealth = overlord ? 1000 : 400;
-		npc.Renderer = renderer;
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string prefix = overlord ? "s_wt" : "wrth";
-		npc.Idle = renderer.Animation.Graph = Clip( overlord ? "s_wrtfrm.loop" : "wrthfrme.loop" );
-		npc.Run = Clip( prefix + "wk.loop" );
+		ConfigureMonster( npc, renderer, overlord ? 1000 : 400, Clip( overlord ? "s_wrtfrm.loop" : "wrthfrme.loop" ), Clip( prefix + "wk.loop" ) );
 		npc.Casts = [Clip( prefix + "aa" ), Clip( prefix + "ab" ), Clip( prefix + "ac" )];
 		npc.Pains = [Clip( prefix + "pa" ), Clip( prefix + "pb" )];
 		npc.Death = Clip( prefix + "dt.frames" );
@@ -35,10 +31,6 @@ internal sealed class WrathPrefab( string game, bool overlord = false ) : Monste
 			npc.BurstColors = Enumerable.Range( 0, 4 ).Select( i => new Color32( colors[i * 3], colors[i * 3 + 1], colors[i * 3 + 2] ) ).ToArray();
 		npc.Explosion = Host.AssetPath( game, "progs/s_explod.spr", "sprite" );
 		if ( Host.AssetPath( game, "progs/w_ball.mdl", "vmdl" ) is { } ball ) npc.Ball = Model.Load( ball );
-		var cast = new GameObject( go, true, "Energy ball" ).AddComponent<WrathCast>();
-		cast.UsesAmmo = cast.UsesClips = false;
-		cast.PrimaryDelay = 0.1f;
-		cast.Npc = new() { MaxRange = 1000, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		npc.Weapon = cast;
+		npc.Weapon = AddAttack<WrathCast>( go, "Energy ball", range: 1000, delay: 0.1f );
 	}
 }

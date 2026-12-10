@@ -1,7 +1,7 @@
 namespace Quake.Mods.Mg3;
 
 [Hide]
-public sealed class AmmoUpgrades : Component
+public sealed class AmmoUpgrades : Component, IAmmoCapacity
 {
 	[Sync( SyncFlags.FromHost )] public NetDictionary<string, int> Flags { get; set; } = new();
 
@@ -16,21 +16,9 @@ public sealed class AmmoUpgrades : Component
 		}
 	}
 
-	internal static int Limit( BaseInventoryComponent inventory, BaseAmmoResource pool )
+	public int Limit( BaseAmmoResource pool )
 	{
-		var upgrades = inventory.GetComponent<AmmoUpgrades>();
-		if ( !upgrades.IsValid() ) return pool.MaxReserve;
-		int flags = upgrades.Flags.GetValueOrDefault( pool.ResourcePath );
-		return upgrades.BaseLimits.GetValueOrDefault( pool.ResourcePath, pool.MaxReserve ) + 10 * System.Numerics.BitOperations.PopCount( (uint)flags );
-	}
-
-	internal static bool Give( BaseInventoryComponent inventory, BaseAmmoResource pool, int amount )
-	{
-		if ( pool is null || amount <= 0 ) return false;
-		int have = inventory.GetAmmo( pool );
-		int grant = System.Math.Min( amount, Limit( inventory, pool ) - have );
-		if ( grant <= 0 ) return false;
-		inventory.SetAmmo( pool, have + grant );
-		return true;
+		int flags = Flags.GetValueOrDefault( pool.ResourcePath );
+		return BaseLimits.GetValueOrDefault( pool.ResourcePath, pool.MaxReserve ) + 10 * System.Numerics.BitOperations.PopCount( (uint)flags );
 	}
 }

@@ -37,7 +37,7 @@ public sealed class LavaMan : Monster
 		events = 0;
 	}
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action.IsValid() || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -53,7 +53,7 @@ public sealed class LavaMan : Monster
 			if ( Action == Rise )
 			{
 				if ( events == 0 && elapsed >= 0.1f ) { events++; PlayVoice( SightSound ); }
-				if ( elapsed >= 1.7f ) { Action = null; Attack(); }
+				if ( elapsed >= 1.7f ) { Action = null; BeginWeaponAttack(); }
 			}
 			else if ( Action == Cast )
 			{
@@ -101,10 +101,7 @@ public sealed class LavaMan : Monster
 	}
 }
 
-public sealed class LavaThrow : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as LavaMan)?.Attack();
-}
+public sealed class LavaThrow : MonsterAttack { }
 
 [Hide]
 public sealed class LavaManDeath : Component

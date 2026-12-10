@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddCopperMonsterSpawn( BSP.File.ObjectEntry entity, string prefab, string monsterClass, GameObject world )
+	private void AddCopperMonsterSpawn( BSP.Entity entity, string prefab, string monsterClass, GameObject world )
 	{
 		if ( string.IsNullOrEmpty( entity.TargetName ) ) return;
 		var go = new GameObject( world, true, entity.TargetName ) { WorldTransform = entity.Transform };
@@ -11,12 +11,12 @@ partial class MapBuilder
 		spawn.Level = transition;
 		spawn.Prefab = prefab;
 		spawn.Skill = skill;
-		spawn.Count = entity.GetValue<int>( "count" );
+		spawn.Count = entity.GetInt( "count" );
 		if ( spawn.Count == 0 || (spawn.Count == -4 && mode != MatchMode.Cooperative) ) spawn.Count = 1;
 		if ( transition.IsValid() && spawn.Count > 0 ) transition.TotalMonsters += spawn.Count;
-		spawn.Wait = entity.GetValue<float>( "wait" );
-		spawn.Variation = entity.GetValue<float>( "rand" );
-		int flags = entity.GetValue<int>( "spawnflags" );
+		spawn.Wait = entity.GetFloat( "wait" );
+		spawn.Variation = entity.GetFloat( "rand" );
+		int flags = entity.SpawnFlags;
 		spawn.WaitForClear = (flags & 64) != 0;
 		spawn.WakeOnArrival = (flags & 128) != 0;
 		if ( (flags & 32) == 0 )
@@ -24,8 +24,8 @@ partial class MapBuilder
 			spawn.Colors = TeleportColors();
 			spawn.Sounds = TeleportSounds();
 		}
-		var relative = entity.GetValue<Vector3>( "rmovedir" );
-		spawn.Velocity = relative == Vector3.Zero ? entity.GetValue<Vector3>( "movedir" ) :
+		var relative = entity.GetVector( "rmovedir" );
+		spawn.Velocity = relative == Vector3.Zero ? entity.GetVector( "movedir" ) :
 			entity.Rotation.Forward * relative.x + entity.Rotation.Right * relative.y + entity.Rotation.Up * relative.z;
 		if ( entity.GetString( "target" ) is { Length: > 0 } name && copperCorners.TryGetValue( name, out var route ) )
 		{
@@ -34,7 +34,7 @@ partial class MapBuilder
 		}
 		go.Scene.NavMesh.IsEnabled = true;
 		Wire( entity, action => spawn.OnKilled = action );
-		RegisterInput( entity.TargetName, spawn, "Quake.Mods.Copper.MonsterSpawn.Activate", true );
+		RegisterInput( entity.TargetName, spawn, nameof( spawn.Activate ), true );
 		RegisterRemoval( entity.TargetName, spawn );
 	}
 }

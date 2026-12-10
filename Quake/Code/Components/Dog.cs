@@ -19,7 +19,7 @@ public class Dog : Monster
 	[Property] public LeapContact Contact { get; set; }
 	private bool Leaping => Contact.IsValid() && Contact.InFlight;
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || Leaping || !Senses.IsValid() ) return;
 		var target = Senses.FindBestTarget();
@@ -87,7 +87,4 @@ public class Dog : Monster
 	}
 }
 
-public sealed class DogJaws : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Dog)?.Attack();
-}
+public sealed class DogJaws : MonsterAttack { }

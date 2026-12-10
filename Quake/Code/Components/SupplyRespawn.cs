@@ -31,7 +31,7 @@ public sealed class SupplyRespawn : Component
 		{
 			await GameTask.DelaySeconds( 5 );
 			while ( IsValid && megaHealthOwner.IsValid() && CampaignLoadout.Vitals( megaHealthOwner ) is { } health
-				&& health.Health > Mods.Mg3.HealthUpgrades.Limit( health ) )
+				&& health.Health > DamageRules.HealthLimit( health ) )
 				await GameTask.DelaySeconds( 1 );
 		}
 		await GameTask.DelaySeconds( Delay );

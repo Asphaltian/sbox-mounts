@@ -11,12 +11,8 @@ internal sealed class ShamblerPrefab( string game, bool super = false )
 		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
 		var npc = super ? go.AddComponent<Mods.Mg3.SuperShambler>() : go.AddComponent<Shambler>();
 		if ( super ) go.Tags.Add( "quake_orb_immune" );
-		npc.Renderer = renderer;
-		npc.DisplayName = go.Name;
-		npc.Health = npc.MaxHealth = super ? 2000 : 600;
-		npc.Idle = renderer.Animation.Graph = Clip( "stand.loop", "0-16.loop" );
+		ConfigureMonster( npc, renderer, super ? 2000 : 600, Clip( "stand.loop", "0-16.loop" ), Clip( "run.loop", "29-34.loop" ) );
 		npc.Walk = Clip( "walk.loop", "17-28.loop" );
-		npc.Run = Clip( "run.loop", "29-34.loop" );
 		npc.Smash = Clip( "smash", "35-46" );
 		npc.Left = Clip( "swingl", "56-64" );
 		npc.Right = Clip( "swingr", "47-55" );
@@ -43,12 +39,9 @@ internal sealed class ShamblerPrefab( string game, bool super = false )
 			npc.Charge = charge;
 		}
 
-		var attack = new GameObject( go, true, "Attack" ).AddComponent<ShamblerAttack>();
+		var attack = AddAttack<ShamblerAttack>( go, "Attack", range: super ? 1000 : 600, delay: 0.1f );
 		if ( Host.AssetPath( game, "progs/bolt.mdl", "vmdl" ) is { } bolt ) attack.Bolt = Model.Load( bolt );
-		attack.UsesAmmo = attack.UsesClips = false;
-		attack.PrimaryDelay = 0.1f;
-		attack.MaxReach = super ? 1000 : 600;
-		attack.Npc = new() { MaxRange = attack.MaxReach, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
+		attack.MaxReach = attack.Npc.MaxRange;
 		npc.Weapon = attack;
 	}
 }

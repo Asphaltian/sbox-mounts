@@ -18,7 +18,7 @@ public sealed class Rotfish : Monster
 	private int bites;
 	private TimeUntil nextIdleSound;
 
-	internal void BeginBite()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action is Activity.Bite or Activity.Pain || !Senses.IsValid() ) return;
 		prey = Senses.FindBestTarget();
@@ -64,7 +64,4 @@ public sealed class Rotfish : Monster
 	}
 }
 
-public sealed class FishTeeth : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Rotfish)?.BeginBite();
-}
+public sealed class FishTeeth : MonsterAttack { }

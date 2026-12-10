@@ -17,7 +17,7 @@ public sealed class Grunt : Monster
 	private TimeUntil finish;
 	private TimeUntil fire = float.PositiveInfinity;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( finish > 0 ) return;
 		Action = Activity.Attack;
@@ -63,9 +63,13 @@ public sealed class Grunt : Monster
 
 public sealed class GruntGun : PelletWeapon
 {
-	public override void PrimaryAttack() => (Holder as Grunt)?.BeginAttack();
+	public override void PrimaryAttack() => PostWeaponEvent( MonsterAttack.Windup );
 
-	public override Transform GetMuzzleTransform() => Holder is Grunt grunt ? new Transform( grunt.EyePosition, grunt.WorldRotation ) : WorldTransform;
+	public override Transform GetMuzzleTransform() => Holder is Sandbox.Npcs.BaseNpc npc ? new Transform( npc.EyePosition, npc.WorldRotation ) : WorldTransform;
+
+	protected override Vector3 PelletOrigin => Holder is Sandbox.Npcs.BaseNpc npc && npc.GetComponent<BoxCollider>()?.GetWorldBounds() is { } bounds
+		? npc.WorldPosition.WithZ( bounds.Mins.z + bounds.Size.z * 0.7f )
+		: base.PelletOrigin;
 
 	internal void Discharge() => FirePellets( 4, new Vector2( 0.1f, 0.1f ) );
 }

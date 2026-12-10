@@ -1,8 +1,16 @@
 namespace Quake;
 
+internal interface IHealthCapacity
+{
+	float Maximum { get; }
+}
+
 internal sealed partial class DamageRules( Scene scene ) : GameObjectSystem<DamageRules>( scene ), Component.IDamageable.IEvents
 {
 	internal LevelTransition Intermission { get; set; }
+
+	internal static float HealthLimit( Component.IDamageable target ) =>
+		(target as Component)?.GetComponent<IHealthCapacity>()?.Maximum ?? target.MaxHealth;
 
 	internal static bool IsDead( PlayerController player ) =>
 		player.GetComponents<Component.IDamageable>().Any( target => target.MaxHealth > 0 && target.Health <= 0 );

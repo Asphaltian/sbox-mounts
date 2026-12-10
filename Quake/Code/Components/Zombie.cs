@@ -22,7 +22,7 @@ public class Zombie : Monster
 	private bool resumeMovement;
 	internal virtual float ThrowDamage() => 10;
 
-	internal void BeginThrow()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action is not (Activity.Stand or Activity.Run) || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -126,7 +126,7 @@ public class Zombie : Monster
 		}
 		if ( Action is >= Activity.ThrowA and <= Activity.ThrowC && enemy.IsValid() && finish <= 0.1f )
 		{
-			if ( Weapon is FleshThrow hand ) hand.Release( this, enemy, (int)Action - (int)Activity.ThrowA );
+			if ( Weapon is FleshThrow hand ) hand.Release( GameObject, enemy, (int)Action - (int)Activity.ThrowA, ThrowDamage() );
 			enemy = null;
 		}
 		if ( finish > 0 ) return;

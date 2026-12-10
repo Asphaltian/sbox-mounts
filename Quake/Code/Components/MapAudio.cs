@@ -9,6 +9,18 @@ internal static class MapAudio
 	public static void Play( string path, Vector3 position, float volume = 1, float delay = 0, float attenuation = 1 )
 		=> PlayLocal( path, position, volume, delay, attenuation );
 
+	internal static SoundHandle PlayNonSpatial( string path )
+	{
+		if ( Application.IsHeadless || path is null || SoundFile.Load( path ) is not { } file ) return null;
+		var sound = Sound.PlayFile( file );
+		if ( !sound.IsValid() ) return null;
+		sound.ListenLocal = true;
+		sound.SpacialBlend = 0;
+		sound.DopplerScale = 0;
+		sound.DistanceAttenuation = false;
+		return sound;
+	}
+
 	internal static SoundHandle PlayLocal( string path, Vector3 position, float volume, float delay = 0, float attenuation = 1 )
 	{
 		if ( Application.IsHeadless || path is null || SoundFile.Load( path ) is not { } sample ) return null;

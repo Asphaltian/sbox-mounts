@@ -25,15 +25,15 @@ partial class MapBuilder
 		copperLockOnlyNames.ExceptWith( otherTargets );
 	}
 
-	private void AddCopperLock( GameObject world, BSP.File.ObjectEntry entity )
+	private void AddCopperLock( GameObject world, BSP.Entity entity )
 	{
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
 		var control = go.AddComponent<Mods.Copper.TargetLock>();
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		control.StartsLocked = (flags & 1) != 0;
 		control.LockOnly = (flags & 2) != 0;
 		control.UnlockOnly = (flags & 4) != 0;
-		RegisterInput( entity.TargetName, control, "Quake.Mods.Copper.TargetLock.Activate" );
+		RegisterInput( entity.TargetName, control, nameof( control.Activate ) );
 		RegisterRemoval( entity.TargetName, control );
 		wiring.Add( () =>
 		{
@@ -76,31 +76,31 @@ partial class MapBuilder
 		} );
 	}
 
-	private void AddCopperHurt( GameObject go, BSP.File.ObjectEntry entity )
+	private void AddCopperHurt( GameObject go, BSP.Entity entity )
 	{
 		var hurt = go.AddComponent<Mods.Copper.HurtField>();
 		hurt.Field = go.GetComponent<BoxCollider>();
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		hurt.Lethal = (flags & 1) != 0;
 		hurt.SuitProtects = (flags & 2) != 0;
 		hurt.Field.Enabled = (flags & 4) == 0;
 		hurt.IgnoreMonsters = (flags & 8) != 0;
-		hurt.Damage = entity.GetValue<float>( "dmg" ) switch { 0 => 5, -1 => 0, var value => value };
-		hurt.Interval = entity.GetValue<float>( "delay" ) switch { 0 => 1, var value => value };
-		RegisterInput( entity.TargetName, hurt, "Quake.Mods.Copper.HurtField.Arm" );
+		hurt.Damage = entity.GetFloat( "dmg" ) switch { 0 => 5, -1 => 0, var value => value };
+		hurt.Interval = entity.GetFloat( "delay" ) switch { 0 => 1, var value => value };
+		RegisterInput( entity.TargetName, hurt, nameof( hurt.Arm ) );
 		RegisterRemoval( entity.TargetName, hurt );
 	}
 
-	private void AddCopperLockableButton( GameObject go, BSP.File.ObjectEntry entity, BSP.Model model )
+	private void AddCopperLockableButton( GameObject go, BSP.Entity entity, BSP.Model model )
 	{
 		var button = go.AddComponent<Mods.Copper.LockableButton>();
 		button.Rest = go.LocalPosition;
 		button.Pressed = button.Rest + go.LocalRotation * MoveDistance( entity, model, 4 );
-		button.Speed = entity.GetValue<float>( "speed" );
+		button.Speed = entity.GetFloat( "speed" );
 		if ( button.Speed <= 0 ) button.Speed = 40;
-		button.Wait = entity.GetValue<float>( "wait" );
+		button.Wait = entity.GetFloat( "wait" );
 		if ( button.Wait == 0 ) button.Wait = 1;
-		button.HealthThreshold = entity.GetValue<float>( "health" );
+		button.HealthThreshold = entity.GetFloat( "health" );
 		if ( button.HealthThreshold <= 0 )
 		{
 			button.Field = go.AddComponent<BoxCollider>();
@@ -109,14 +109,14 @@ partial class MapBuilder
 		}
 		if ( go.GetComponent<ModelRenderer>() is { Model.MaterialGroupCount: >= 2 } )
 			button.Frame = go.AddComponent<SwitchableWall>();
-		int sounds = entity.GetValue<int>( "sounds" );
+		int sounds = entity.GetInt( "sounds" );
 		var sample = sounds == 4 ? "sound/misc/trigger1.wav" : ButtonSounds.GetValueOrDefault( sounds );
 		if ( sample is null && entity.GetString( "noise" ) is { Length: > 0 } custom ) sample = $"sound/{custom}";
 		if ( sample is not null ) button.Sound = Host.AssetPath( PakDir, sample, "vsnd" );
 		button.Message = entity.GetString( "message" );
 		Wire( entity, action => button.Output = action, includeDelay: false );
-		button.Delay = entity.GetValue<float>( "delay" );
+		button.Delay = entity.GetFloat( "delay" );
 		button.Map = runes;
-		RegisterInput( entity.TargetName, button, "Quake.Mods.Copper.LockableButton.Activate", true );
+		RegisterInput( entity.TargetName, button, nameof( button.Activate ), true );
 	}
 }

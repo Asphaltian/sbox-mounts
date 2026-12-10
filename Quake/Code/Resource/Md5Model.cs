@@ -80,101 +80,84 @@ internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoade
 	private static Transform[][] ParseMd5Anim( string text, out int frameRate )
 	{
 		frameRate = 24;
-		int numFrames = 0, numJoints = 0, numAnimatedComponents = 0;
-		var hierarchy = new List<(int parent, int flags, int startIndex)>();
-		var baseFrames = new List<(Vector3 pos, Vector3 rot)>();
-		var frameData = new List<float[]>();
+		int numJoints = 0;
+		var hierarchy = new List<(int Flags, int Start)>();
+		var baseFrames = new List<(Vector3 Position, Vector3 Rotation)>();
+		Transform[][] frames = [];
+		float[] values = [];
+		string section = null;
+		int frame = 0, cursor = 0;
 
-		var lines = text.Split( '\n' );
-		bool inHierarchy = false, inBaseframe = false, inFrame = false;
-		int currentFrame = -1;
-		int writeCursor = 0;
-
-		foreach ( var raw in lines )
+		foreach ( var line in text.AsSpan().EnumerateLines() )
 		{
-			var t = raw.Trim();
-			if ( string.IsNullOrWhiteSpace( t ) ) continue;
-
-			if ( t.StartsWith( "numFrames" ) ) numFrames = int.Parse( t.Split()[1] );
-			else if ( t.StartsWith( "numJoints" ) ) numJoints = int.Parse( t.Split()[1] );
-			else if ( t.StartsWith( "frameRate" ) ) frameRate = int.Parse( t.Split()[1] );
-			else if ( t.StartsWith( "numAnimatedComponents" ) ) numAnimatedComponents = int.Parse( t.Split()[1] );
-			else if ( t.StartsWith( "hierarchy" ) ) { inHierarchy = true; continue; }
-			else if ( t.StartsWith( "baseframe" ) ) { inBaseframe = true; continue; }
-			else if ( t.StartsWith( "frame" ) )
+			var row = new Md5Row( line );
+			if ( row.Empty ) continue;
+			if ( row.EndOfBlock )
 			{
-				inFrame = true;
-				currentFrame = int.Parse( t.Split()[1] );
-				frameData.Insert( currentFrame, new float[numAnimatedComponents] );
-				writeCursor = 0;
+				if ( section == "frame" )
+				{
+					if ( cursor != values.Length ) throw new InvalidDataException( "Incomplete MD5 frame" );
+					frames[frame] = DecodeFrame();
+				}
+				section = null;
 				continue;
 			}
-			else if ( t.StartsWith( "}" ) )
+			switch ( section )
 			{
-				inHierarchy = false;
-				inBaseframe = false;
-				inFrame = false;
-				continue;
-			}
-
-			if ( inHierarchy )
-			{
-				var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-				hierarchy.Add( (int.Parse( p[1] ), int.Parse( p[2] ), int.Parse( p[3] )) );
-			}
-			else if ( inBaseframe )
-			{
-				int s0 = t.IndexOf( '(' ); int e0 = t.IndexOf( ')', s0 + 1 );
-				var pos = t.Substring( s0 + 1, e0 - s0 - 1 ).Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-				int s1 = t.IndexOf( '(', e0 + 1 ); int e1 = t.IndexOf( ')', s1 + 1 );
-				var rot = t.Substring( s1 + 1, e1 - s1 - 1 ).Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-
-				var pVec = new Vector3(
-					float.Parse( pos[0], CultureInfo.InvariantCulture ),
-					float.Parse( pos[1], CultureInfo.InvariantCulture ),
-					float.Parse( pos[2], CultureInfo.InvariantCulture ) );
-
-				var rQuat = new Vector3(
-					float.Parse( rot[0], CultureInfo.InvariantCulture ),
-					float.Parse( rot[1], CultureInfo.InvariantCulture ),
-					float.Parse( rot[2], CultureInfo.InvariantCulture ) );
-
-				baseFrames.Add( (pVec, rQuat) );
-			}
-			else if ( inFrame && currentFrame >= 0 )
-			{
-				var values = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-				for ( int i = 0; i < values.Length; i++ )
-					frameData[currentFrame][writeCursor++] = float.Parse( values[i], CultureInfo.InvariantCulture );
+				case "hierarchy":
+					row.Word();
+					row.Int();
+					hierarchy.Add( (row.Int(), row.Int()) );
+					break;
+				case "baseframe":
+					baseFrames.Add( (row.Vector(), row.Vector()) );
+					break;
+				case "frame":
+					while ( !row.Empty ) values[cursor++] = row.Float();
+					break;
+				default:
+					switch ( row.Word() )
+					{
+						case "numFrames": frames = new Transform[row.Int()][]; break;
+						case "numJoints": numJoints = row.Int(); break;
+						case "frameRate": frameRate = row.Int(); break;
+						case "numAnimatedComponents": values = new float[row.Int()]; break;
+						case "hierarchy": section = "hierarchy"; break;
+						case "baseframe": section = "baseframe"; break;
+						case "frame":
+							section = "frame";
+							frame = row.Int();
+							cursor = 0;
+							break;
+					}
+					break;
 			}
 		}
 
-		var frames = new Transform[numFrames][];
+		return frames;
 
-		for ( int frameIndex = 0; frameIndex < numFrames; frameIndex++ )
+		Transform[] DecodeFrame()
 		{
 			var transforms = new Transform[numJoints];
 
 			for ( int i = 0; i < numJoints; i++ )
 			{
-				var (parent, flags, startIndex) = hierarchy[i];
-				var pos = baseFrames[i].pos;
-				var rot = baseFrames[i].rot;
+				var (flags, index) = hierarchy[i];
+				var pos = baseFrames[i].Position;
+				var rot = baseFrames[i].Rotation;
 
-				int index = startIndex;
-				if ( (flags & 1) != 0 ) pos.x = frameData[frameIndex][index++];
-				if ( (flags & 2) != 0 ) pos.y = frameData[frameIndex][index++];
-				if ( (flags & 4) != 0 ) pos.z = frameData[frameIndex][index++];
-				if ( (flags & 8) != 0 ) rot.x = frameData[frameIndex][index++];
-				if ( (flags & 16) != 0 ) rot.y = frameData[frameIndex][index++];
-				if ( (flags & 32) != 0 ) rot.z = frameData[frameIndex][index++];
+				if ( (flags & 1) != 0 ) pos.x = values[index++];
+				if ( (flags & 2) != 0 ) pos.y = values[index++];
+				if ( (flags & 4) != 0 ) pos.z = values[index++];
+				if ( (flags & 8) != 0 ) rot.x = values[index++];
+				if ( (flags & 16) != 0 ) rot.y = values[index++];
+				if ( (flags & 32) != 0 ) rot.z = values[index++];
 
-				transforms[i] = new Transform( pos, ParseOrientation( rot.x, rot.y, rot.z ) );
+				transforms[i] = new Transform( pos, ParseOrientation( rot ) );
 			}
 
-			frames[frameIndex] = transforms;
+			return transforms;
 		}
-		return frames;
 	}
 
 	private Mesh ParseMd5Mesh( string text, ModelBuilder builder )
@@ -183,96 +166,38 @@ internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoade
 		var vertices = new List<Md5Vertex>();
 		var weights = new List<Md5Weight>();
 		var triangles = new List<Md5Triangle>();
-		var inJoints = false;
-		var inMesh = false;
-		var shaderName = string.Empty;
-
-		foreach ( var raw in text.Split( '\n' ) )
+		bool inJoints = false;
+		string shaderName = string.Empty;
+		foreach ( var line in text.AsSpan().EnumerateLines() )
 		{
-			var t = raw.Trim();
-			if ( string.IsNullOrWhiteSpace( t ) ) continue;
-			if ( t.StartsWith( "joints" ) ) { inJoints = true; continue; }
-			if ( t.StartsWith( "mesh" ) ) { inMesh = true; continue; }
-			if ( t.StartsWith( "}" ) ) { inJoints = false; inMesh = false; continue; }
-
+			var row = new Md5Row( line );
+			if ( row.Empty ) continue;
+			if ( row.EndOfBlock ) { inJoints = false; continue; }
 			if ( inJoints )
 			{
-				var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-				if ( p.Length < 11 ) continue;
-
-				var pos = new Vector3(
-					float.Parse( p[3], CultureInfo.InvariantCulture ),
-					float.Parse( p[4], CultureInfo.InvariantCulture ),
-					float.Parse( p[5], CultureInfo.InvariantCulture ) );
-
-				var orient = ParseOrientation(
-					float.Parse( p[8], CultureInfo.InvariantCulture ),
-					float.Parse( p[9], CultureInfo.InvariantCulture ),
-					float.Parse( p[10], CultureInfo.InvariantCulture ) );
-
-				joints.Add( new Md5Joint
-				{
-					Name = p[0].Trim( '"' ),
-					Parent = int.Parse( p[1] ),
-					Position = pos,
-					Orientation = orient.Normal
-				} );
+				var name = row.Word().ToString();
+				int parent = row.Int();
+				var position = row.Vector();
+				var rotation = row.Vector();
+				joints.Add( new( name, parent, position, ParseOrientation( rotation ).Normal ) );
+				continue;
 			}
-			else if ( inMesh )
+			switch ( row.Word() )
 			{
-				if ( t.StartsWith( "shader" ) )
-				{
-					int start = t.IndexOf( '"' ) + 1;
-					int end = t.LastIndexOf( '"' );
-					shaderName = t[start..end];
-				}
-				else if ( t.StartsWith( "vert" ) )
-				{
-					var s = t.IndexOf( '(' );
-					var e = t.IndexOf( ')' );
-					var uv = t.Substring( s + 1, e - s - 1 )
-							   .Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-					var parts = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-
-					vertices.Add( new Md5Vertex
-					{
-						UV = new Vector2(
-							float.Parse( uv[0], CultureInfo.InvariantCulture ),
-							float.Parse( uv[1], CultureInfo.InvariantCulture ) ),
-						StartWeight = int.Parse( parts[^2] ),
-						WeightCount = int.Parse( parts[^1] )
-					} );
-				}
-				else if ( t.StartsWith( "tri" ) )
-				{
-					var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-					triangles.Add( new Md5Triangle
-					{
-						Index0 = int.Parse( p[2] ),
-						Index1 = int.Parse( p[3] ),
-						Index2 = int.Parse( p[4] )
-					} );
-				}
-				else if ( t.StartsWith( "weight" ) )
-				{
-					var p = t.Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-					var s = t.IndexOf( '(' );
-					var e = t.IndexOf( ')' );
-					var posTokens = t.Substring( s + 1, e - s - 1 )
-									 .Split( (char[])null, StringSplitOptions.RemoveEmptyEntries );
-
-					var pos = new Vector3(
-						float.Parse( posTokens[0], CultureInfo.InvariantCulture ),
-						float.Parse( posTokens[1], CultureInfo.InvariantCulture ),
-						float.Parse( posTokens[2], CultureInfo.InvariantCulture ) );
-
-					weights.Add( new Md5Weight
-					{
-						Joint = int.Parse( p[2] ),
-						Bias = float.Parse( p[3], CultureInfo.InvariantCulture ),
-						Position = pos
-					} );
-				}
+				case "joints": inJoints = true; break;
+				case "shader": shaderName = row.Word().ToString(); break;
+				case "vert":
+					row.Int();
+					vertices.Add( new( new Vector2( row.Float(), row.Float() ), row.Int(), row.Int() ) );
+					break;
+				case "tri":
+					row.Int();
+					triangles.Add( new( row.Int(), row.Int(), row.Int() ) );
+					break;
+				case "weight":
+					row.Int();
+					weights.Add( new( row.Int(), row.Float(), row.Vector() ) );
+					break;
 			}
 		}
 
@@ -354,16 +279,37 @@ internal sealed class Md5Model( string pakDir, string fileName ) : ResourceLoade
 		return mesh;
 	}
 
-	private static Rotation ParseOrientation( float x, float y, float z )
-	{
-		var w = MathF.Sqrt( MathF.Max( 0, 1.0f - (x * x + y * y + z * z) ) );
-		return new Rotation( x, y, z, -w );
-	}
+	private static Rotation ParseOrientation( Vector3 xyz ) =>
+		new( xyz.x, xyz.y, xyz.z, -MathF.Sqrt( MathF.Max( 0, 1 - xyz.LengthSquared ) ) );
 
-	private struct Md5Joint { public string Name; public int Parent; public Vector3 Position; public Rotation Orientation; }
-	private struct Md5Weight { public int Joint; public float Bias; public Vector3 Position; }
-	private struct Md5Vertex { public Vector2 UV; public int StartWeight; public int WeightCount; }
-	private struct Md5Triangle { public int Index0, Index1, Index2; }
+	private readonly record struct Md5Joint( string Name, int Parent, Vector3 Position, Rotation Orientation );
+	private readonly record struct Md5Weight( int Joint, float Bias, Vector3 Position );
+	private readonly record struct Md5Vertex( Vector2 UV, int StartWeight, int WeightCount );
+	private readonly record struct Md5Triangle( int Index0, int Index1, int Index2 );
+
+	private ref struct Md5Row( ReadOnlySpan<char> line )
+	{
+		private const string Separators = " \t()";
+		private ReadOnlySpan<char> remaining = line.Trim().TrimStart( Separators );
+		public readonly bool Empty => remaining.IsEmpty || remaining.StartsWith( "//" );
+		public readonly bool EndOfBlock => remaining.StartsWith( "}" );
+
+		public ReadOnlySpan<char> Word()
+		{
+			if ( remaining.IsEmpty ) throw new InvalidDataException( "Missing MD5 field" );
+			bool quoted = remaining[0] == '"';
+			var value = quoted ? remaining[1..] : remaining;
+			int end = quoted ? value.IndexOf( '"' ) : value.IndexOfAny( Separators );
+			if ( end < 0 && quoted ) throw new InvalidDataException( "Unclosed MD5 string" );
+			if ( end < 0 ) end = value.Length;
+			remaining = value[(end + (quoted ? 1 : 0))..].TrimStart( Separators );
+			return value[..end];
+		}
+
+		public int Int() => int.Parse( Word(), CultureInfo.InvariantCulture );
+		public float Float() => float.Parse( Word(), NumberStyles.Float, CultureInfo.InvariantCulture );
+		public Vector3 Vector() => new( Float(), Float(), Float() );
+	}
 }
 
 [StructLayout( LayoutKind.Sequential )]

@@ -15,7 +15,7 @@ public sealed class HealthBox : MapPickup
 	{
 		var collector = inventory.GetComponentInParent<PlayerController>();
 		if ( !Heal( collector, Amount, Overheal ) ) return false;
-		if ( Overheal && (Cooperative || (!Deathmatch && Mods.MachineGames.CoopSpawns.IsMultiplayer)) )
+		if ( Overheal && (Cooperative || (!Deathmatch && CampaignLoadout.IsMultiplayer)) )
 			foreach ( var ally in Scene.GetAllComponents<PlayerController>() )
 				if ( ally != collector ) Heal( ally, 100, false );
 		return true;

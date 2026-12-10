@@ -35,7 +35,8 @@ public sealed class Earthquake : Component
 		if ( audible != Shaking )
 		{
 			audible = Shaking;
-			Play( Shaking ? Rumble : EndSound );
+			playback?.Stop();
+			playback = MapAudio.PlayNonSpatial( Shaking ? Rumble : EndSound );
 		}
 		if ( !Shaking ) return;
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
@@ -44,18 +45,6 @@ public sealed class Earthquake : Component
 			player.PreventGrounding( Time.Delta );
 			player.Body.Velocity += Vector3.Up * Game.Random.Float( 0, 150 );
 		}
-	}
-
-	private void Play( string path )
-	{
-		playback?.Stop();
-		if ( Application.IsHeadless || path is null || SoundFile.Load( path ) is not { } file ) return;
-		playback = Sound.PlayFile( file );
-		if ( !playback.IsValid() ) return;
-		playback.ListenLocal = true;
-		playback.SpacialBlend = 0;
-		playback.DopplerScale = 0;
-		playback.DistanceAttenuation = false;
 	}
 
 	protected override void OnDisabled()

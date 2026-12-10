@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddFinalEncounter( BSP.File file, BSP.File.ObjectEntry entity, Chthon boss, GameObject world )
+	private void AddFinalEncounter( BSP.File file, BSP.Entity entity, Chthon boss, GameObject world )
 	{
 		var encounter = boss.GameObject.AddComponent<Mods.Mg3.FinalEncounter>();
 		encounter.Boss = boss;

@@ -20,10 +20,6 @@ internal sealed class EelPrefab( string game ) : MonsterPrefab( game, "progs/eel
 		eel.PainSound = Sound( "epain3" );
 		eel.ChargeSound = Sound( "eatt1" );
 		eel.Gibs = new[] { "eelgib", "gib1", "gib1", "gib1" }.Select( name => Host.AssetPath( game, $"progs/{name}.mdl", "vmdl" ) ).ToArray();
-		var zap = new GameObject( go, true, "Discharge" ).AddComponent<EelDischarge>();
-		zap.UsesAmmo = zap.UsesClips = false;
-		zap.PrimaryDelay = 1.2f;
-		zap.Npc = new() { MaxRange = 80, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		eel.Weapon = zap;
+		eel.Weapon = AddAttack<EelDischarge>( go, "Discharge", range: 80, delay: 1.2f );
 	}
 }

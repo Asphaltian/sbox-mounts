@@ -10,7 +10,7 @@ public sealed class Eel : Monster
 	private GameObject prey;
 	private TimeSince attackTime;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || PainEnds > 0 || prey.IsValid() || !Senses.IsValid() ) return;
 		prey = Senses.FindBestTarget();
@@ -89,10 +89,7 @@ public sealed class Eel : Monster
 	}
 }
 
-public sealed class EelDischarge : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Eel)?.BeginAttack();
-}
+public sealed class EelDischarge : MonsterAttack { }
 
 [Hide]
 public sealed class EelDeath : Component

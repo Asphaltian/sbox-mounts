@@ -9,12 +9,8 @@ internal sealed class RangedKnightPrefab( string game ) : MonsterPrefab( game, "
 		Graph Clip( string name ) => Graph.Load( $"{path}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
 		var knight = go.AddComponent<RangedKnight>();
-		knight.Renderer = renderer;
-		knight.DisplayName = go.Name;
-		knight.Health = knight.MaxHealth = 250;
-		knight.Idle = renderer.Animation.Graph = Clip( "0-8.loop" );
+		ConfigureMonster( knight, renderer, 250, Clip( "0-8.loop" ), Clip( "29-36.loop" ) );
 		knight.Walk = Clip( "9-28.loop" );
-		knight.Run = Clip( "29-36.loop" );
 		knight.Pain = Clip( "37-41" );
 		knight.Death = Clip( "42-53" );
 		knight.DeathC = Clip( "54-62" );
@@ -27,18 +23,11 @@ internal sealed class RangedKnightPrefab( string game ) : MonsterPrefab( game, "
 		knight.PainSounds = new[] { Sound( "rknight/pain_01" ), Sound( "rknight/pain_02" ), Sound( "rknight/pain_03" ) };
 		knight.FireSound = Sound( "hknight/attack1" );
 		if ( Host.AssetPath( game, "progs/diamond_trail.mdl", "vmdl" ) is { } spike ) knight.Spike = Model.Load( spike );
-		var weapon = new GameObject( go, true, "Magic" ).AddComponent<KnightMagic>();
-		weapon.UsesAmmo = weapon.UsesClips = false;
-		weapon.PrimaryDelay = 0.1f;
-		weapon.Npc = new() { MaxRange = 2048, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		knight.Weapon = weapon;
+		knight.Weapon = AddAttack<KnightMagic>( go, "Magic", range: 2048, delay: 0.1f );
 	}
 }
 
-public sealed class KnightMagic : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as RangedKnight)?.Cast();
-}
+public sealed class KnightMagic : MonsterAttack { }
 
 public sealed class RangedKnight : Monster
 {
@@ -60,7 +49,7 @@ public sealed class RangedKnight : Monster
 	private int ShotCount => Action switch { Activity.Vertical => 5, Activity.Burst => 6 + ExtraShots, _ => 6 };
 	private int Length => Action switch { Activity.Vertical => 14, Activity.Burst => 13 + ExtraShots, _ => 11 };
 
-	internal void Cast()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action >= Activity.Pain || Senses.FindBestTarget() is not { } target ) return;
 		var delta = target.WorldPosition - WorldPosition;

@@ -52,8 +52,7 @@ public sealed class Earthquake : Component
 		}
 		if ( !Application.IsHeadless && rumble <= 0 )
 		{
-			var sound = MapAudio.PlayLocal( Sound, WorldPosition, 1 );
-			if ( sound.IsValid() ) sound.DistanceAttenuation = false;
+			MapAudio.PlayLocal( Sound, WorldPosition, 1, attenuation: 0 );
 			rumble = 1;
 		}
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() ) Shake( player );

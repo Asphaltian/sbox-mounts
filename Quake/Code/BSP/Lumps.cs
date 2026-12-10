@@ -27,50 +27,15 @@ internal readonly struct TexInfo
 }
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
-internal readonly struct Face
+internal readonly record struct Face(
+	uint Plane, uint PlaneSide, uint FirstEdge, uint EdgeCount, uint TextureInfo,
+	byte Style0, byte Style1, byte Style2, byte Style3, int LightmapOffset )
 {
-	public readonly uint Plane;
-	public readonly uint PlaneSide;
-	public readonly uint FirstEdge;
-	public readonly uint EdgeCount;
-	public readonly uint TextureInfo;
-
-	public readonly byte Style0;
-	public readonly byte Style1;
-	public readonly byte Style2;
-	public readonly byte Style3;
-
-	public readonly int LightmapOffset;
-
 	public byte Style( int slot ) => slot switch { 0 => Style0, 1 => Style1, 2 => Style2, _ => Style3 };
-
-	public Face( uint plane, uint planeSide, uint firstEdge, uint edgeCount, uint textureInfo, byte style0, byte style1, byte style2, byte style3, int lightmapOffset )
-	{
-		Plane = plane;
-		PlaneSide = planeSide;
-		FirstEdge = firstEdge;
-		EdgeCount = edgeCount;
-		TextureInfo = textureInfo;
-		Style0 = style0;
-		Style1 = style1;
-		Style2 = style2;
-		Style3 = style3;
-		LightmapOffset = lightmapOffset;
-	}
 }
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
-internal readonly struct Edge
-{
-	public readonly uint Vertex0;
-	public readonly uint Vertex1;
-
-	public Edge( uint vertex0, uint vertex1 )
-	{
-		Vertex0 = vertex0;
-		Vertex1 = vertex1;
-	}
-}
+internal readonly record struct Edge( uint Vertex0, uint Vertex1 );
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
 internal readonly struct Model
@@ -90,23 +55,13 @@ internal readonly struct Model
 }
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
-internal readonly struct Lump
+internal readonly record struct Lump( long Offset, int Length )
 {
-	public readonly long Offset;
-	public readonly int Length;
-
-	public Lump( long offset, int length )
-	{
-		Offset = offset;
-		Length = length;
-	}
-
 	public int Count( int stride )
 	{
 		if ( Length % stride != 0 ) throw new InvalidDataException( $"Incomplete {stride}-byte BSP record at lump offset {Offset}." );
 		return Length / stride;
 	}
-
 }
 
 [StructLayout( LayoutKind.Sequential, Pack = 1 )]
@@ -169,28 +124,20 @@ internal partial class File
 	public int[] SurfEdges { get; private set; }
 	public Model[] Models { get; private set; }
 	public byte[] LightmapData { get; private set; }
-	public List<ObjectEntry> Entities { get; private set; } = [];
+	public List<Entity> Entities { get; private set; } = [];
 
-	public File( Stream stream, bool readLiquids = false, int offset = 0, int? length = null )
+	public File( Stream stream, long length, bool readLiquids )
 	{
-		stream.Position = offset;
-		using var reader = new BinaryReader( stream, Encoding.UTF8, leaveOpen: length.HasValue );
+		using var reader = new BinaryReader( stream, Encoding.UTF8, leaveOpen: true );
 
-		Header = new Header( reader, length ?? stream.Length );
+		Header = new Header( reader, length );
 
-		bool bsp2;
-		switch ( Header.Version )
+		bool bsp2 = Header.Version switch
 		{
-			case 29:
-				bsp2 = false;
-				break;
-			case Bsp2Magic:
-			case Bsp2psbMagic:
-				bsp2 = true;
-				break;
-			default:
-				throw new ArgumentException( "Not a Quake 1 BSP file" );
-		}
+			29 => false,
+			Bsp2Magic or Bsp2psbMagic => true,
+			_ => throw new ArgumentException( "Not a Quake 1 BSP file" )
+		};
 
 		Planes = ReadLump<Plane>( stream, Header.Planes );
 		Vertices = ReadLump<Vector3>( stream, Header.Vertices );
@@ -305,18 +252,11 @@ internal partial class File
 		return faces;
 	}
 
-	private static T[] ReadLump<T>( Stream stream, Lump lumpInfo ) where T : unmanaged
+	private static T[] ReadLump<T>( Stream stream, Lump lump ) where T : unmanaged
 	{
-		var count = lumpInfo.Count( Unsafe.SizeOf<T>() );
-		var items = new T[count];
-
-		using var bs = ByteStream.CreateReader( ReadBytes( stream, lumpInfo ) );
-
-		for ( var i = 0; i < count; ++i )
-		{
-			items[i] = bs.Read<T>();
-		}
-
+		var items = new T[lump.Count( Unsafe.SizeOf<T>() )];
+		using var reader = ByteStream.CreateReader( ReadBytes( stream, lump ) );
+		for ( int i = 0; i < items.Length; i++ ) items[i] = reader.Read<T>();
 		return items;
 	}
 
@@ -326,33 +266,40 @@ internal partial class File
 		var end = text.IndexOf( '\0' );
 		if ( end >= 0 ) text = text[..end];
 
-		Dictionary<string, string> fields = null;
+		var keys = new HashSet<string>( StringComparer.Ordinal ).GetAlternateLookup<ReadOnlySpan<char>>();
+		var fields = new KeyValuePair<string, string>[text.Count( '"' ) / 4];
+		int firstField = -1, nextField = 0;
 		string key = null;
 		while ( !(text = text.TrimStart()).IsEmpty )
 		{
 			switch ( text[0] )
 			{
 				case '{':
-					fields = [];
+					firstField = nextField;
 					key = null;
 					break;
 				case '}':
-					if ( fields is not null ) Entities.Add( new ObjectEntry( fields ) );
-					fields = null;
+					if ( firstField >= 0 ) Entities.Add( new Entity( fields.AsMemory( firstField, nextField - firstField ) ) );
+					firstField = -1;
 					break;
 				case '"':
 					text = text[1..];
 					var quote = text.IndexOf( '"' );
 					if ( quote < 0 ) return;
-					if ( fields is not null )
+					if ( firstField >= 0 )
 					{
-						if ( key is null ) key = text[..quote].Trim().ToString();
+						if ( key is null )
+						{
+							var field = text[..quote].Trim();
+							if ( !keys.TryGetValue( field, out key ) )
+							{
+								key = field.ToString();
+								keys.Set.Add( key );
+							}
+						}
 						else
 						{
-							// Both spellings assign the same Quake entity field in file order.
-							if ( key == "angle" ) fields.Remove( "angles" );
-							else if ( key == "angles" ) fields.Remove( "angle" );
-							fields[key] = text[..quote].ToString();
+							fields[nextField++] = new( key, text[..quote].ToString() );
 							key = null;
 						}
 					}
@@ -367,81 +314,4 @@ internal partial class File
 			text = text[1..];
 		}
 	}
-	internal readonly struct ObjectEntry
-	{
-		public string TypeName { get; init; }
-		public string TargetName { get; init; }
-		public string ParentName { get; init; }
-		public Vector3 Position { get; init; }
-		public Angles Angles { get; init; }
-		public Rotation Rotation { get; init; }
-		public Vector3 Scales { get; init; }
-		public Transform Transform { get; init; }
-
-		private readonly Dictionary<string, string> KeyValues;
-
-		internal ObjectEntry( Dictionary<string, string> keyValues )
-		{
-			KeyValues = keyValues;
-			TypeName = GetValueString( "classname", null );
-			TargetName = GetValueString( "targetname", null );
-			ParentName = GetValueString( "parentname", null );
-			Position = GetValue<Vector3>( "origin" );
-			Angles = TryGetValue<Angles>( "angles", out var angles ) ? angles : new Angles( 0, GetValue<float>( "angle" ), 0 );
-			Scales = GetValue( "scales", Vector3.One );
-			Rotation = Rotation.From( Angles );
-			Transform = new( Position, Rotation, Scales );
-		}
-
-		private string GetValueString( string key, string defaultValue )
-		{
-			if ( KeyValues.TryGetValue( key, out var value ) )
-			{
-				return value;
-			}
-
-			return defaultValue;
-		}
-
-		private static T ParseValue<T>( string value )
-		{
-			if ( typeof( T ) != typeof( int ) ) return (T)value.ToType( typeof( T ) );
-
-			// Map fields may have trailing text after their numeric value.
-			var text = value.AsSpan().TrimStart();
-			int end = text[0] is '+' or '-' ? 1 : 0;
-			while ( end < text.Length && char.IsAsciiDigit( text[end] ) ) end++;
-			int.TryParse( text[..end], System.Globalization.NumberStyles.AllowLeadingSign,
-				System.Globalization.CultureInfo.InvariantCulture, out int number );
-			return (T)(object)number;
-		}
-
-		public readonly T GetValue<T>( string key, T defaultValue = default )
-		{
-			var value = GetValueString( key, null );
-			if ( string.IsNullOrWhiteSpace( value ) )
-				return defaultValue;
-
-			return ParseValue<T>( value );
-		}
-
-		public readonly bool TryGetValue<T>( string key, out T outValue )
-		{
-			var value = GetValueString( key, null );
-			if ( string.IsNullOrWhiteSpace( value ) )
-			{
-				outValue = default;
-				return false;
-			}
-
-			outValue = ParseValue<T>( value );
-			return true;
-		}
-
-		public readonly string GetString( string key, string defaultValue = default )
-		{
-			return GetValueString( key, defaultValue );
-		}
-	}
 }
-

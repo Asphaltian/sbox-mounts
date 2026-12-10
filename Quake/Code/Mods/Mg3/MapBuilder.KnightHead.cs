@@ -2,16 +2,13 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddKnightHead( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddKnightHead( BSP.Entity entity, GameObject world )
 	{
 		Model ItemModel( string name ) => Host.AssetPath( PakDir, $"progs/{name}.mdl", "vmdl" ) is { } path ? Model.Load( path ) : null;
 		if ( ItemModel( "item_h_hellkn" ) is not { IsError: false } model ) return;
 		var go = new GameObject( world, true, entity.TypeName ) { WorldTransform = entity.Transform, NetworkMode = NetworkMode.Object };
 		go.AddComponent<ModelRenderer>().Model = model;
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Center = Vector3.Up * 12;
-		hull.Scale = new Vector3( 32, 32, 56 );
+		BoxPickupPrefab.AddTrigger( go, Vector3.Up * 12 );
 		var pickup = go.AddComponent<Mods.Mg3.KnightHead>();
 		pickup.Progress = runes;
 		pickup.Level = transition;

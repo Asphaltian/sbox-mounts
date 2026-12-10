@@ -40,7 +40,7 @@ public sealed class Guardian : Monster
 		strike = contact;
 	}
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action.IsValid() || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -146,7 +146,4 @@ public sealed class Guardian : Monster
 
 }
 
-public sealed class GuardianAttack : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Guardian)?.Attack();
-}
+public sealed class GuardianAttack : MonsterAttack { }

@@ -22,7 +22,7 @@ public sealed class Enforcer : Monster
 	private TimeUntil finish;
 	private int shots;
 
-	internal void BeginAttack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();
@@ -70,7 +70,4 @@ public sealed class Enforcer : Monster
 	}
 }
 
-public sealed class LaserRifle : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Enforcer)?.BeginAttack();
-}
+public sealed class LaserRifle : MonsterAttack { }

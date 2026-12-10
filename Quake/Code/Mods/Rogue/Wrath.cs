@@ -18,7 +18,7 @@ public class Wrath : Monster
 	private GameObject target;
 	private int cast;
 
-	internal virtual void BeginCast()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || finish > 0 || cooldown > 0 || !Senses.IsValid() ) return;
 		target = Senses.FindBestTarget();
@@ -74,10 +74,7 @@ public class Wrath : Monster
 	}
 }
 
-public sealed class WrathCast : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Wrath)?.BeginCast();
-}
+public sealed class WrathCast : MonsterAttack { }
 
 [Hide]
 public sealed class WrathDeath : Component

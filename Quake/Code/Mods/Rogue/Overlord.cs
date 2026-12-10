@@ -15,7 +15,7 @@ public sealed class Overlord : Wrath
 	private int hits;
 	private float duration;
 
-	internal override void BeginCast()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action.IsValid() || !Senses.IsValid() ) return;
 		enemy = Senses.FindBestTarget();

@@ -43,7 +43,7 @@ public sealed class PhantomSwordsman : Monster
 		EndCurrentSchedule();
 	}
 
-	internal void Swing()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || !Awake || SlashEnds > 0 || !Senses.IsValid() ) return;
 		victim = Senses.FindBestTarget();
@@ -84,7 +84,4 @@ public sealed class PhantomSwordsman : Monster
 	}
 }
 
-public sealed class PhantomSlash : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as PhantomSwordsman)?.Swing();
-}
+public sealed class PhantomSlash : MonsterAttack { }

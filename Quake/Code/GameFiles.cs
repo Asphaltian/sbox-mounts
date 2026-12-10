@@ -7,16 +7,29 @@ internal sealed class GameFiles : IDisposable
 {
 	internal readonly record struct Entry( Stream Archive, string LoosePath, int Offset = 0, int Length = 0 )
 	{
-		internal byte[] ReadArchiveBytes( int maxLength = -1 )
+		internal T Read<T>( BaseFileSystem fs, Func<Stream, long, T> decode )
 		{
-			var bytes = new byte[maxLength < 0 ? Length : Math.Min( Length, maxLength )];
+			if ( Archive is null )
+			{
+				using var stream = fs.OpenRead( LoosePath );
+				return decode( stream, stream.Length );
+			}
 			lock ( Archive )
 			{
 				Archive.Position = Offset;
-				Archive.ReadExactly( bytes );
+				return decode( Archive, Length );
 			}
-			return bytes;
 		}
+
+		internal byte[] ReadBytes( BaseFileSystem fs, int maxLength = -1 ) => Read( fs, (stream, length) =>
+		{
+			var bytes = new byte[maxLength < 0 ? length : Math.Min( maxLength, length )];
+			stream.ReadExactly( bytes );
+			return bytes;
+		} );
+
+		internal Stream OpenRead( BaseFileSystem fs ) =>
+			Archive is null ? fs.OpenRead( LoosePath ) : new MemoryStream( ReadBytes( fs ), false );
 	}
 
 	private static readonly StringComparer Comparer = StringComparer.OrdinalIgnoreCase;
@@ -35,17 +48,20 @@ internal sealed class GameFiles : IDisposable
 			IndexArchive( fs, context, path, path[..slash] );
 		}
 
+		var directories = Games.GetAlternateLookup<ReadOnlySpan<char>>();
 		foreach ( var path in paths )
 		{
 			int root = path.IndexOf( '/' );
 			if ( path.StartsWith( "rerelease/", StringComparison.OrdinalIgnoreCase ) ) root = path.IndexOf( '/', root + 1 );
 			if ( root < 0 || path.EndsWith( ".pak", StringComparison.OrdinalIgnoreCase ) ) continue;
 			int end = path.LastIndexOf( '/' );
-			while ( end > root && !Games.ContainsKey( path[..end] ) ) end = path.LastIndexOf( '/', end - 1 );
-			var game = path[..end];
+			Dictionary<string, Entry> files;
+			while ( !directories.TryGetValue( path.AsSpan( 0, end ), out files ) && end > root )
+				end = path.LastIndexOf( '/', end - 1 );
+			if ( files is null ) Games[path[..end]] = files = new( Comparer );
 			var file = path[(end + 1)..];
-			if ( Directory( game ).TryAdd( file, new( null, path ) ) && file.Equals( "gfx.wad", StringComparison.OrdinalIgnoreCase ) )
-				IndexArchive( fs, context, path, game );
+			if ( files.TryAdd( file, new( null, path ) ) && file.Equals( "gfx.wad", StringComparison.OrdinalIgnoreCase ) )
+				IndexArchive( fs, context, path, path[..end] );
 		}
 	}
 
@@ -56,8 +72,11 @@ internal sealed class GameFiles : IDisposable
 		{
 			stream = fs.OpenRead( path );
 			var entries = Pack.ReadDirectory( stream, path );
-			var files = Directory( game );
-			foreach ( var (name, entry) in entries ) files.TryAdd( name, entry );
+			if ( !Games.TryAdd( game, entries ) )
+			{
+				var files = Games[game];
+				foreach ( var (name, entry) in entries ) files.TryAdd( name, entry );
+			}
 			archives.Add( stream );
 			stream = null;
 		}
@@ -76,12 +95,6 @@ internal sealed class GameFiles : IDisposable
 		var stem = Path.GetFileNameWithoutExtension( path.AsSpan() );
 		return stem.StartsWith( "pak", StringComparison.OrdinalIgnoreCase )
 			&& int.TryParse( stem[3..], NumberStyles.None, CultureInfo.InvariantCulture, out int number ) ? number : -1;
-	}
-
-	private Dictionary<string, Entry> Directory( string name )
-	{
-		if ( !Games.TryGetValue( name, out var files ) ) Games[name] = files = new( Comparer );
-		return files;
 	}
 
 	internal string Resolve( string game, string file, out Entry entry )

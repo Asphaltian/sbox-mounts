@@ -9,10 +9,7 @@ internal sealed record KeyStyle( string Prefix, string Sound, string Title, stri
 
 	internal MapKey AddPickup( GameObject go, GameMount mount, string game, bool silver, bool stockPlacement, MatchMode mode )
 	{
-		var hull = go.AddComponent<BoxCollider>();
-		hull.IsTrigger = true;
-		hull.Center = Vector3.Up * (stockPlacement ? 4 : 28);
-		hull.Scale = new Vector3( 32, 32, 56 );
+		BoxPickupPrefab.AddTrigger( go, Vector3.Up * (stockPlacement ? 4 : 28) );
 		var key = go.AddComponent<MapKey>();
 		key.Color = silver ? KeyRing.KeyColor.Silver : KeyRing.KeyColor.Gold;
 		key.PickupMessage = $"You got the {(silver ? "silver" : "gold")} {ItemName}";

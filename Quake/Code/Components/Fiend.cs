@@ -20,7 +20,7 @@ public sealed class Fiend : Monster
 	private GameObject enemy;
 	private int strikes;
 
-	internal void Attack()
+	protected override void BeginWeaponAttack()
 	{
 		if ( !Networking.IsHost || Action is not (Activity.Stand or Activity.Run) || !Senses.IsValid() ) return;
 		var target = Senses.FindBestTarget();
@@ -113,7 +113,4 @@ public sealed class Fiend : Monster
 	}
 }
 
-public sealed class FiendClaws : BaseCombatWeapon
-{
-	public override void PrimaryAttack() => (Holder as Fiend)?.Attack();
-}
+public sealed class FiendClaws : MonsterAttack { }

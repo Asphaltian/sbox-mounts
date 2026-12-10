@@ -5,7 +5,7 @@ namespace Quake;
 
 partial class AliasModel
 {
-	private readonly record struct Pose( string Name, float Duration );
+	private readonly record struct Pose( string Name, float Duration, int Frame );
 	private Pose[] animation;
 	private bool StepAnimation => file.ToLowerInvariant() is "progs/flame.mdl" or "progs/flame2.mdl"
 		or "progs/braztall.mdl" or "progs/brazshrt.mdl" or "progs/longtrch.mdl" or "progs/flame_pyre.mdl"
@@ -97,8 +97,12 @@ partial class AliasModel
 			var poses = parent.animation;
 			bool loop = name.EndsWith( ".loop", StringComparison.OrdinalIgnoreCase );
 			string action = loop ? name[..^5] : name;
+			int frameIndex = -1;
+			bool indexedFrame = action.StartsWith( "frame[", StringComparison.Ordinal ) && action.EndsWith( ']' )
+				&& int.TryParse( action.AsSpan( 6, action.Length - 7 ), out frameIndex );
 			bool Matches( Pose pose )
 			{
+				if ( indexedFrame ) return pose.Frame == frameIndex;
 				var frame = pose.Name.AsSpan();
 				// Some models keep the source mesh filename, e.g. spike1.asc through spike9.asc.
 				if ( frame.EndsWith( ".asc", StringComparison.OrdinalIgnoreCase ) && !action.EndsWith( ".asc", StringComparison.OrdinalIgnoreCase ) )

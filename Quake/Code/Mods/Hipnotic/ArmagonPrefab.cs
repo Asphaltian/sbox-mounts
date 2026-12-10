@@ -8,12 +8,8 @@ internal sealed class ArmagonPrefab( string game ) : MonsterPrefab( game, "progs
 	{
 		var torsoPath = Host.AssetPath( game, "progs/armabody.mdl", "vmdl" );
 		var npc = go.AddComponent<Armagon>();
-		npc.DisplayName = "Armagon";
-		npc.Renderer = legs;
-		npc.Health = npc.MaxHealth = 2500;
 		npc.EyeHeight = 84;
-		npc.Idle = legs.Animation.Graph = Graph.Load( $"{path}/lstand.frames.ag" );
-		npc.Run = Graph.Load( $"{path}/lwalk.frames.ag" );
+		ConfigureMonster( npc, legs, 2500, Graph.Load( $"{path}/lstand.frames.ag" ), Graph.Load( $"{path}/lwalk.frames.ag" ) );
 		npc.LegsFire = Graph.Load( $"{path}/lsfire.frames.ag" );
 		npc.LegsWalkFire = Graph.Load( $"{path}/lw0fir.frames.ag" );
 		npc.LegsTransition = Graph.Load( $"{path}/tranl.frames.ag" );
@@ -41,7 +37,7 @@ internal sealed class ArmagonPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.ExplosionSprite = Host.AssetPath( game, "progs/s_explod.spr", "sprite" );
 		npc.ExplosionSound = Host.AssetPath( game, "sound/misc/longexpl.wav", "vsnd" );
 		npc.ShortExplosionSound = Host.AssetPath( game, "sound/misc/shortexp.wav", "vsnd" );
-		var weapon = new GameObject( go, true, "Armagon weapons" ).AddComponent<ArmagonAttack>();
+		var weapon = AddAttack<ArmagonAttack>( go, "Armagon weapons", range: 2048, delay: 0.1f );
 		weapon.Missile = Model.Load( Host.AssetPath( game, "progs/missile.mdl", "vmdl" ) );
 		weapon.Bolt = Model.Load( Host.AssetPath( game, "progs/lasrspik.mdl", "vmdl" ) );
 		weapon.LaserSound = Host.AssetPath( game, "sound/hipweap/laserg.wav", "vsnd" );
@@ -49,9 +45,6 @@ internal sealed class ArmagonPrefab( string game ) : MonsterPrefab( game, "progs
 		weapon.Impact = Host.AssetPath( game, "sound/enforcer/enfstop.wav", "vsnd" );
 		weapon.ExplosionSprite = npc.ExplosionSprite;
 		weapon.ExplosionSound = Host.AssetPath( game, "sound/weapons/r_exp3.wav", "vsnd" );
-		weapon.UsesAmmo = weapon.UsesClips = false;
-		weapon.PrimaryDelay = 0.1f;
-		weapon.Npc = new() { MaxRange = 2048, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
 		npc.Weapon = weapon;
 	}
 }

@@ -15,7 +15,7 @@ public sealed class HealingPool : Component
 		{
 			if ( !other.IsValid() || other.GetComponentInParent<PlayerController>() is not { } player
 				|| CampaignLoadout.Vitals( player ) is not { } health ) continue;
-			float limit = System.Math.Min( 500, HealthUpgrades.Limit( health ) );
+			float limit = System.Math.Min( 500, DamageRules.HealthLimit( health ) );
 			if ( health.Health > 0 && health.Health < limit )
 				health.Health = System.Math.Min( health.Health + Amount, limit );
 			next = Interval;

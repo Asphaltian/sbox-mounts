@@ -12,12 +12,8 @@ internal class OgrePrefab( string game, string modelFile = "progs/ogre.mdl", str
 		Graph Clip( string name ) => Graph.Load( $"{animationPath}/{name}.ag" );
 		string Sound( string name ) => Host.AssetPath( game, $"sound/{name}.wav", "vsnd" );
 		var npc = go.AddComponent<Ogre>();
-		npc.Renderer = renderer;
-		npc.Health = npc.MaxHealth = 200;
-		npc.DisplayName = title;
 		npc.EyeHeight = 49;
-		npc.Idle = renderer.Animation.Graph = Clip( "stand.loop" );
-		npc.Run = Clip( "run.loop" );
+		ConfigureMonster( npc, renderer, 200, Clip( "stand.loop" ), Clip( "run.loop" ) );
 		npc.Walk = Clip( "walk.loop" );
 		npc.Swing = Clip( "swing" );
 		npc.Smash = Clip( "smash" );

@@ -24,7 +24,7 @@ partial class MapBuilder
 		list.Add( (target, method, passUser) );
 	}
 
-	private void Wire( Quake.BSP.File.ObjectEntry entity, Action<Doo> assign, float travelTime = 0, bool includeDelay = true )
+	private void Wire( BSP.Entity entity, Action<Doo> assign, float travelTime = 0, bool includeDelay = true )
 	{
 		string[] extra = null;
 		if ( copperCampaign )
@@ -34,7 +34,7 @@ partial class MapBuilder
 			var fourth = entity.GetString( "target4" );
 			if ( second is not null || third is not null || fourth is not null ) extra = [second, third, fourth];
 		}
-		float delay = includeDelay ? MathF.Max( 0, entity.GetValue<float>( "delay" ) ) : 0;
+		float delay = includeDelay ? MathF.Max( 0, entity.GetFloat( "delay" ) ) : 0;
 		Wire( entity.GetString( "target" ), entity.GetString( "killtarget" ), travelTime + delay,
 			assign, entity.TypeName == "item_hornofconjuring", extra );
 	}
@@ -50,7 +50,7 @@ partial class MapBuilder
 				foreach ( var victim in victims )
 				{
 					victim.GameObject.NetworkMode = NetworkMode.Object;
-					blocks.Add( Invoke( victim, "Sandbox.Component.DestroyGameObject" ) );
+					blocks.Add( Invoke( victim, nameof( victim.DestroyGameObject ) ) );
 				}
 			}
 			if ( string.IsNullOrEmpty( kill ) || machineCampaign || mg3Campaign || copperCampaign || arcaneDimensions )
@@ -70,19 +70,23 @@ partial class MapBuilder
 		if ( string.IsNullOrEmpty( name ) || ((copperCampaign || arcaneDimensions) && name == kill) || !inputs.TryGetValue( name, out var targets ) ) return;
 		foreach ( var target in targets )
 			blocks.Add( conjure && target.Target is Mods.Hipnotic.Spawner
-				? Invoke( target.Target, "Quake.Mods.Hipnotic.Spawner.Conjure", true )
+				? Invoke( target.Target, nameof( Mods.Hipnotic.Spawner.Conjure ), true )
 				: Invoke( target.Target, target.Method, target.PassUser ) );
 	}
 
-	private static Doo.InvokeBlock Invoke( Component component, string member, bool passUser = false ) => new Doo.InvokeBlock
+	private static Doo.InvokeBlock Invoke( Component component, string member, bool passUser = false )
 	{
-		InvokeType = Doo.InvokeType.Member,
-		TargetComponent = new Doo.TargetComponent
+		var method = Game.TypeLibrary.GetType( component.GetType() ).GetMethod( member );
+		return new Doo.InvokeBlock
 		{
-			Type = Doo.TargetComponent.TargetType.Direct,
-			ComponentValue = component
-		},
-		Member = member,
-		Arguments = passUser ? [new Doo.VariableExpression { VariableName = "user" }] : null
-	};
+			InvokeType = Doo.InvokeType.Member,
+			TargetComponent = new Doo.TargetComponent
+			{
+				Type = Doo.TargetComponent.TargetType.Direct,
+				ComponentValue = component
+			},
+			Member = $"{method.DeclaringType.FullName}.{method.Name}",
+			Arguments = passUser ? [new Doo.VariableExpression { VariableName = "user" }] : null
+		};
+	}
 }

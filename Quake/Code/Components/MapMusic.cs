@@ -29,13 +29,8 @@ public sealed class MapMusic : Component
 	{
 		if ( Application.IsHeadless || Scene.IsEditor || !Active ) return;
 		playback?.Stop();
-		if ( track is null || SoundFile.Load( track ) is not { } file ) return;
-		playback = Sound.PlayFile( file );
+		playback = MapAudio.PlayNonSpatial( track );
 		if ( playback is null ) return;
-		playback.ListenLocal = true;
-		playback.SpacialBlend = 0;
-		playback.DopplerScale = 0;
-		playback.DistanceAttenuation = false;
 		playback.ReverbEnabled = false;
 		playback.TargetMixer = Sandbox.Audio.Mixer.FindMixerByName( "Music" ) ?? Sandbox.Audio.Mixer.Default;
 	}

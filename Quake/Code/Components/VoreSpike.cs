@@ -1,23 +1,21 @@
 namespace Quake;
 
-public sealed class VoreSpike : BaseCombatWeapon
+public sealed class VoreSpike : MonsterAttack
 {
 	[Property] public Model Model { get; set; }
 	[Property] public float HomingSpeed { get; set; } = 250;
 	[Property] public string ExplosionSound { get; set; }
 	[Property] public string ExplosionSprite { get; set; }
 
-	public override void PrimaryAttack() => (Holder as Vore)?.BeginCast();
-
-	internal void Release( Vore vore, GameObject target )
+	internal void Release( GameObject owner, GameObject target )
 	{
 		if ( Model is not { IsError: false } ) return;
-		var delta = target.WorldPosition - vore.WorldPosition;
-		var go = new GameObject( false, "Homing spike" ) { WorldPosition = vore.WorldPosition + Vector3.Up * 34 };
+		var delta = target.WorldPosition - owner.WorldPosition;
+		var go = new GameObject( false, "Homing spike" ) { WorldPosition = owner.WorldPosition + Vector3.Up * 34 };
 		go.Tags.Add( "projectile" );
 		go.AddComponent<TrailModelRenderer>().Model = Model;
 		var spike = go.AddComponent<HomingSpike>();
-		spike.Init( vore.GameObject, target, delta, HomingSpeed, ExplosionSound, ExplosionSprite );
+		spike.Init( owner, target, delta, HomingSpeed, ExplosionSound, ExplosionSprite );
 		go.Enabled = true;
 		if ( Networking.IsActive ) go.NetworkSpawn();
 	}

@@ -43,34 +43,14 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 	{
 		ParseLiquidAlphas( file );
 
-		const int MaxLength = 64;
-		int styleCount = DefaultLightstyles.Length;
-		var byteData = new byte[MaxLength * 3 * 4];
-		for ( int styleIndex = 0; styleIndex < styleCount; styleIndex++ )
-		{
-			int row = styleIndex / 4;
-			int channel = styleIndex % 4;
-
-			var style = DefaultLightstyles[styleIndex];
-
-			int start = row * MaxLength * 4 + channel;
-			for ( int frame = 0; frame < style.Length; frame++ )
-				byteData[start + frame * 4] = (byte)style[frame];
-			// The final column stores each pattern's period in 10 Hz ticks.
-			byteData[start + (MaxLength - 1) * 4] = (byte)style.Length;
-		}
-
-		var lightstyleTex = Texture.Create( MaxLength, 3, ImageFormat.RGBA8888 )
-			.WithData( byteData )
-			.Finish();
-
-		_lightstyleTex = lightstyleTex;
+		_lightstyleTex = Texture.Load( LightStyles.MountedPath, false );
 
 		var litPath = System.IO.Path.ChangeExtension( fileName, ".lit" );
 		var litData = host.GetFileBytes( pakDir, litPath );
-		var palette = host.GetPalette( pakDir );
+		var palette = host.PaletteColors( pakDir );
 
-		var textureCount = file.Textures.Length;
+		var textures = file.Textures;
+		var textureCount = textures.Length;
 		if ( palette is null && textureCount > 0 )
 			throw new Exception( "Missing palette.lmp" );
 
@@ -79,20 +59,17 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		if ( faceUvs is not null ) PadBrushTextures( file, faceUvs );
 		if ( world.IsValid() ) AddLightProbes( world, file, litData );
 
-		var decoded = new byte[textureCount][];
+		var decoded = new Color32[textureCount][];
 		var masks = new byte[textureCount][];
-		var dims = new (int Width, int Height)[textureCount];
 
 		Sandbox.Utility.Parallel.For( 0, textureCount, i =>
 		{
-			var t = file.Textures[i];
-			int w = t.Width;
-			int h = t.Height;
+			var (name, w, h, textureIndices) = textures[i];
+			if ( IsSkyTexture( name ) ) return;
 			var pixelCount = w * h;
-			var textureData = new byte[pixelCount * 4];
+			var textureData = new Color32[pixelCount];
 			byte[] maskData = null;
-			var textureIndices = file.Textures[i].Pixels;
-			bool cutout = t.Name.StartsWith( '{' );
+			bool cutout = name.StartsWith( '{' );
 
 			for ( int j = 0; j < pixelCount; ++j )
 			{
@@ -100,10 +77,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 				if ( cutout && index == 255 )
 					continue;
 
-				textureData[(j * 4) + 0] = palette[(index * 3) + 0];
-				textureData[(j * 4) + 1] = palette[(index * 3) + 1];
-				textureData[(j * 4) + 2] = palette[(index * 3) + 2];
-				textureData[(j * 4) + 3] = 255;
+				textureData[j] = palette[index];
 
 				if ( index >= 224 )
 				{
@@ -114,37 +88,35 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 
 			decoded[i] = textureData;
 			masks[i] = maskData;
-			dims[i] = (w, h);
 		} );
 
-		var names = file.Textures.Select( t => t.Name ).ToArray();
-		var sequences = Enumerable.Range( 0, textureCount ).Where( i => names[i].Length > 2 && names[i][0] == '+' )
-			.GroupBy( i => (char.IsAsciiDigit( names[i][1] ), names[i][2..].ToUpperInvariant()) );
+		var sequences = Enumerable.Range( 0, textureCount ).Where( i => textures[i].Name.Length > 2 && textures[i].Name[0] == '+' )
+			.GroupBy( i => (char.IsAsciiDigit( textures[i].Name[1] ), textures[i].Name[2..].ToUpperInvariant()) );
 		Textures = new Texture[textureCount];
 		FullbrightTextures = new Texture[textureCount];
-		void Upload( int index, byte[] color, byte[] mask, int frames )
+		void Upload( int index, Color32[] color, byte[] mask, int frames )
 		{
-			var (w, h) = dims[index];
+			var (_, w, h, _) = textures[index];
 			int mips = (int)Math.Log2( Math.Max( 1, Math.Min( w, h ) ) ) + 1;
 			Textures[index] = Texture.Create( w, h * frames, ImageFormat.RGBA8888 ).WithData( color ).WithMips( mips ).Finish();
 			FullbrightTextures[index] = mask is null ? Texture.Black : Texture.Create( w, h * frames, ImageFormat.A8 ).WithData( mask ).WithMips( mips ).Finish();
 		}
 		foreach ( var sequence in sequences )
 		{
-			var ordered = sequence.OrderBy( i => char.ToUpperInvariant( names[i][1] ) ).ToArray();
+			var ordered = sequence.OrderBy( i => char.ToUpperInvariant( textures[i].Name[1] ) ).ToArray();
 			int first = ordered[0];
+			var (_, width, height, _) = textures[first];
 			char start = sequence.Key.Item1 ? '0' : 'A';
 			if ( ordered.Length is < 2 or > 10 || ordered.Where( (i, n) =>
-				char.ToUpperInvariant( names[i][1] ) != start + n || dims[i] != dims[first] ).Any() ) continue;
-			var (width, height) = dims[first];
-			if ( (long)height * ordered.Length > 16384 || (long)decoded[first].Length * ordered.Length > Array.MaxLength ) continue;
+				char.ToUpperInvariant( textures[i].Name[1] ) != start + n || textures[i].Width != width || textures[i].Height != height ).Any() ) continue;
+			if ( (long)height * ordered.Length > 16384 || (long)decoded[first].Length * ordered.Length * 4 > Array.MaxLength ) continue;
 			int pixels = width * height;
-			var color = new byte[pixels * 4 * ordered.Length];
+			var color = new Color32[pixels * ordered.Length];
 			var mask = ordered.Any( i => masks[i] is not null ) ? new byte[pixels * ordered.Length] : null;
 			for ( int n = 0; n < ordered.Length; n++ )
 			{
 				int i = ordered[n];
-				decoded[i].CopyTo( color, n * pixels * 4 );
+				decoded[i].CopyTo( color, n * pixels );
 				masks[i]?.CopyTo( mask, n * pixels );
 			}
 			Upload( first, color, mask, ordered.Length );
@@ -157,13 +129,14 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		}
 		for ( int i = 0; i < textureCount; ++i )
 		{
-			if ( Textures[i] is null ) Upload( i, decoded[i], masks[i], 1 );
-			var (w, h) = dims[i];
-
-			var name = names[i];
-			if ( name.StartsWith( "+a", StringComparison.OrdinalIgnoreCase ) ) alternateFrames[name[2..]] = i;
+			var (name, w, h, pixels) = textures[i];
 			if ( IsSkyTexture( name ) )
-				_skyLayers[i] = CreateSkyLayers( file.Textures[i].Pixels, palette, w, h );
+			{
+				if ( !hasSkybox ) _skyLayers[i] = CreateSkyLayers( pixels, palette, w, h );
+				continue;
+			}
+			if ( Textures[i] is null ) Upload( i, decoded[i], masks[i], 1 );
+			if ( name.StartsWith( "+a", StringComparison.OrdinalIgnoreCase ) ) alternateFrames[name[2..]] = i;
 		}
 
 		return CreateModel( file, file.Models[0], resourcePath ?? WorldModelName, world: world, parts: parts );
@@ -197,39 +170,32 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 	/// <summary>
 	/// Sky textures are twice as wide as they are tall: the right half is the opaque background
 	/// layer and the left half scrolls over it at double speed, with palette index 0 acting as
-	/// the transparent colour. Same split as R_InitSky.
+	/// the transparent colour.
 	/// </summary>
-	private static (Texture Solid, Texture Alpha) CreateSkyLayers( byte[] indices, byte[] palette, int width, int height )
+	private static (Texture Solid, Texture Alpha) CreateSkyLayers( byte[] indices, Color32[] palette, int width, int height )
 	{
 		var half = width / 2;
-		var background = new byte[half * height * 4];
-		var clouds = new byte[half * height * 4];
+		var background = new Color32[half * height];
+		var clouds = new Color32[half * height];
 
 		for ( var y = 0; y < height; ++y )
 		{
 			var src = y * width;
-			var dst = y * half * 4;
+			var dst = y * half;
 
-			for ( var x = 0; x < half; ++x, dst += 4 )
+			for ( var x = 0; x < half; ++x, dst++ )
 			{
-				WritePixel( background, dst, indices[src + half + x], 255 );
+				background[dst] = palette[indices[src + half + x]];
 
 				var index = indices[src + x];
-				WritePixel( clouds, dst, index, index == 0 ? (byte)0 : (byte)255 );
+				clouds[dst] = palette[index];
+				if ( index == 0 ) clouds[dst].a = 0;
 			}
 		}
 
 		return (CreateLayer( background ), CreateLayer( clouds ));
 
-		void WritePixel( byte[] data, int offset, byte index, byte alpha )
-		{
-			data[offset + 0] = palette[(index * 3) + 0];
-			data[offset + 1] = palette[(index * 3) + 1];
-			data[offset + 2] = palette[(index * 3) + 2];
-			data[offset + 3] = alpha;
-		}
-
-		Texture CreateLayer( byte[] data ) => Texture
+		Texture CreateLayer( Color32[] data ) => Texture
 			.Create( half, height, ImageFormat.RGBA8888 )
 			.WithData( data )
 			.Finish();
@@ -289,8 +255,8 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 
 			bool stock = string.Equals( pakDir, "id1", StringComparison.OrdinalIgnoreCase )
 				|| string.Equals( pakDir, "rerelease/id1", StringComparison.OrdinalIgnoreCase );
-			float Alpha( string key, float stockDefault ) => entity.TryGetValue<float>( $"_{key}", out var alpha )
-				? alpha : entity.GetValue( key, stock ? stockDefault : 1f );
+			float Alpha( string key, float stockDefault ) => entity.TryGetFloat( $"_{key}", out var alpha )
+				? alpha : entity.GetFloat( key, stock ? stockDefault : 1f );
 
 			_waterAlpha = Alpha( "wateralpha", 0.666f );
 			_lavaAlpha = Alpha( "lavaalpha", 0.85f );
@@ -493,7 +459,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 
 			var texIndex = (int)bspTexInfo.MipTex;
 			var texName = tex.Name;
-			var isSky = _skyLayers.ContainsKey( texIndex );
+			var isSky = IsSkyTexture( texName );
 			var isLiquid = texName.Length > 0 && texName[0] == '*';
 
 			if ( !isSky && !isLiquid && (bspTexInfo.Flags & 1) != 0 )
@@ -702,32 +668,4 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 		[VertexLayout.TexCoord( 1 )] public Vector2 texcoord2;
 		[VertexLayout.Color] public Color32 LightStyles;
 	}
-
-	public static readonly string[] DefaultLightstyles =
-	[
-		// 0 normal
-		"m",
-		// 1 FLICKER (first variety)
-		"mmnmmommommnonmmonqnmmo",
-		// 2 SLOW STRONG PULSE
-		"abcdefghijklmnopqrstuvwxyzyxwvutsrqponmlkjihgfedcba",
-		// 3 CANDLE (first variety)
-		"mmmmmaaaaammmmmaaaaaabcdefgabcdefg",
-		// 4 FAST STROBE
-		"mamamamamama",
-		// 5 GENTLE PULSE 1
-		"jklmnopqrstuvwxyzyxwvutsrqponmlkj",
-		// 6 FLICKER (second variety)
-		"nmonqnmomnmomomno",
-		// 7 CANDLE (second variety)
-		"mmmaaaabcdefgmmmmaaaammmaamm",
-		// 8 CANDLE (third variety)
-		"mmmaaammmaaammmabcdefaaaammmmabcdefmmmaaaa",
-		// 9 SLOW STROBE (fourth variety)
-		"aaaaaaaazzzzzzzz",
-		// 10 FLUORESCENT FLICKER
-		"mmamammmmammamamaaamammma",
-		// 11 SLOW PULSE NOT FADE TO BLACK
-		"abcdefghijklmnopqrrqponmlkjihgfedcba",
-	];
 }

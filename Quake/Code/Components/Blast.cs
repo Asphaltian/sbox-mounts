@@ -1,8 +1,16 @@
 namespace Quake;
 
+internal interface IBlastResistance
+{
+	float BlastDamageScale { get; }
+}
+
 [Library]
 internal static partial class Blast
 {
+	internal static float ScaleDamage( Component target, float amount ) =>
+		target is IBlastResistance resistance ? amount * resistance.BlastDamageScale : amount;
+
 	internal static void Damage( Component source, GameObject attacker, Vector3 origin, float damage, Component.IDamageable ignore = null, bool discharge = false )
 	{
 		var targets = source.Scene.FindInPhysics( new Sphere( origin, damage + 40 ) )
@@ -20,7 +28,7 @@ internal static partial class Blast
 			float amount = damage - distance * 0.5f;
 			if ( distance > damage + 40 || amount <= 0 ) continue;
 			if ( target.GameObject == attacker ) amount *= 0.5f;
-			if ( target is Shambler ) amount *= 0.5f;
+			amount = ScaleDamage( target, amount );
 			if ( !DamageRules.CanDamage( source, origin, target.GameObject, copper ) ) continue;
 			PushPlayer( player, origin, DamageRules.FromAttacker( amount, attacker ) );
 			((Component.IDamageable)target).OnDamage( new DamageInfo( amount, attacker, source.GameObject )

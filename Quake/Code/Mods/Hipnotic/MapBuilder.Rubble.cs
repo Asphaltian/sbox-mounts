@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddHipnoticRubble( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddHipnoticRubble( BSP.Entity entity, GameObject world )
 	{
 		int[] variants = entity.TypeName switch
 		{
@@ -18,9 +18,9 @@ partial class MapBuilder
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName ) { WorldPosition = entity.Position };
 		var rubble = go.AddComponent<Mods.Hipnotic.Rubble>();
 		rubble.Models = models;
-		rubble.Count = System.Math.Max( 1, (int)System.MathF.Ceiling( entity.GetValue<float>( "count" ) ) );
+		rubble.Count = System.Math.Max( 1, (int)System.MathF.Ceiling( entity.GetFloat( "count" ) ) );
 		rubble.HitSound = Host.AssetPath( PakDir, "sound/zombie/z_hit.wav", "vsnd" );
-		RegisterInput( entity.TargetName, rubble, "Quake.Mods.Hipnotic.Rubble.Activate" );
+		RegisterInput( entity.TargetName, rubble, nameof( rubble.Activate ) );
 		RegisterRemoval( entity.TargetName, rubble );
 	}
 }

@@ -1,11 +1,10 @@
 namespace Quake.Mods.Mg3;
 
 [Hide]
-public sealed class HealthUpgrades : Component
+public sealed class HealthUpgrades : Component, IHealthCapacity
 {
 	[Sync( SyncFlags.FromHost )] public int Flags { get; set; }
-	internal static float Limit( IDamageable target ) => (target as Component)?.GetComponent<HealthUpgrades>() is { } upgrades
-		? 50 + 10 * System.Numerics.BitOperations.PopCount( (uint)upgrades.Flags ) : target.MaxHealth;
+	float IHealthCapacity.Maximum => 50 + 10 * System.Numerics.BitOperations.PopCount( (uint)Flags );
 }
 
 [Hide]
@@ -30,7 +29,7 @@ public sealed class CapacityPickup : Component, Component.ITriggerListener
 			int flags = upgrades.Flags.GetValueOrDefault( Pool.ResourcePath );
 			acquired = (flags & Flag) == 0;
 			upgrades.Flags[Pool.ResourcePath] = flags | Flag;
-			limit = AmmoUpgrades.Limit( inventory, Pool );
+			limit = Ammo.Limit( inventory, Pool );
 			if ( acquired ) inventory.SetAmmo( Pool, (int)limit );
 		}
 		else
@@ -38,7 +37,7 @@ public sealed class CapacityPickup : Component, Component.ITriggerListener
 			var upgrades = player.GetOrAddComponent<HealthUpgrades>();
 			acquired = (upgrades.Flags & Flag) == 0;
 			upgrades.Flags |= Flag;
-			limit = HealthUpgrades.Limit( health );
+			limit = DamageRules.HealthLimit( health );
 			if ( acquired ) health.Health = System.Math.Max( health.Health, limit );
 		}
 		var title = Pool?.Title ?? "health";

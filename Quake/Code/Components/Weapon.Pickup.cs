@@ -17,13 +17,13 @@ public abstract partial class Weapon
 
 	protected override bool OnAdding( BaseInventoryComponent inventory )
 	{
-		if ( StockPickup == StockRules.Cooperative || (StaysInCoop && Mods.MachineGames.CoopSpawns.IsMultiplayer) )
+		if ( StockPickup == StockRules.Cooperative || (StaysInCoop && CampaignLoadout.IsMultiplayer) )
 		{
 			if ( OwnedWeapon( inventory ).IsValid() ) return false;
 			bool hadAmmo = PrimaryAmmoType is { } poolBefore && inventory.HasAmmo( poolBefore );
 			if ( inventory.Pickup( GameObject.PrefabInstanceSource ) is Weapon copy )
 			{
-				if ( hadAmmo ) Mods.Mg3.AmmoUpgrades.Give( inventory, PrimaryAmmoType, StartingAmmo );
+				if ( hadAmmo ) Ammo.Give( inventory, PrimaryAmmoType, StartingAmmo );
 				PlayPickup( inventory );
 				inventory.Switch( copy );
 			}
@@ -32,17 +32,17 @@ public abstract partial class Weapon
 
 		if ( StockPickup != StockRules.None && OwnedWeapon( inventory ) is { } owned )
 		{
-			if ( PrimaryAmmoType is { } ammo ) Mods.Mg3.AmmoUpgrades.Give( inventory, ammo, StartingAmmo );
+			if ( PrimaryAmmoType is { } ammo ) Ammo.Give( inventory, ammo, StartingAmmo );
 			SelectStockWeapon( inventory, owned );
 			Collected( inventory );
 			GameObject.Destroy();
 			return false;
 		}
 
-		if ( UsesAmmo && PrimaryAmmoType is { } pool && Mods.Mg3.AmmoUpgrades.Limit( inventory, pool ) != pool.MaxReserve
+		if ( UsesAmmo && PrimaryAmmoType is { } pool && Ammo.Limit( inventory, pool ) != pool.MaxReserve
 			&& OwnedWeapon( inventory ).IsValid() )
 		{
-			if ( Mods.Mg3.AmmoUpgrades.Give( inventory, pool, StartingAmmo ) )
+			if ( Ammo.Give( inventory, pool, StartingAmmo ) )
 			{
 				Collected( inventory );
 				GameObject.Destroy();
@@ -58,7 +58,7 @@ public abstract partial class Weapon
 	protected override void OnAdded( BaseInventoryComponent inventory )
 	{
 		if ( CampaignPickup && PrimaryAmmoType is { } ammo && inventory.HasAmmo( ammo ) )
-			Mods.Mg3.AmmoUpgrades.Give( inventory, ammo, StartingAmmo );
+			Ammo.Give( inventory, ammo, StartingAmmo );
 
 		if ( PickupRenderer.IsValid() && PickupRenderer.GetComponent<SpinningOrb>( true ) is { } spin )
 		{

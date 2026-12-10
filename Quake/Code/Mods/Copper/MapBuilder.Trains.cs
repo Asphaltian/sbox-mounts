@@ -6,7 +6,7 @@ partial class MapBuilder
 {
 	private readonly Dictionary<string, List<PathCorner>> copperCorners = [];
 
-	private PathCorner[] CopperDestinations( BSP.File.ObjectEntry entity )
+	private PathCorner[] CopperDestinations( BSP.Entity entity )
 	{
 		var route = new List<PathCorner>();
 		foreach ( var key in CopperTargetKeys )
@@ -24,9 +24,9 @@ partial class MapBuilder
 			var corner = go.AddComponent<PathCorner>();
 			if ( !copperCorners.TryGetValue( entity.TargetName, out var group ) ) copperCorners[entity.TargetName] = group = [];
 			group.Add( corner );
-			corner.Wait = entity.GetValue<float>( "wait" );
-			if ( corner.Wait == 0 ) corner.Wait = entity.GetValue<float>( "pausetime" );
-			corner.Speed = entity.GetValue<float>( "speed" );
+			corner.Wait = entity.GetFloat( "wait" );
+			if ( corner.Wait == 0 ) corner.Wait = entity.GetFloat( "pausetime" );
+			corner.Speed = entity.GetFloat( "speed" );
 			corner.Yaw = entity.Angles.yaw;
 			RegisterRemoval( entity.TargetName, corner );
 			Wire( entity, action => corner.Arrival = action );
@@ -39,7 +39,7 @@ partial class MapBuilder
 		}
 	}
 
-	private void AddCopperTrain( GameObject go, BSP.File.ObjectEntry entity, Vector3 offset )
+	private void AddCopperTrain( GameObject go, BSP.Entity entity, Vector3 offset )
 	{
 		var starts = CopperDestinations( entity );
 		if ( starts.Length == 0 ) return;
@@ -49,11 +49,11 @@ partial class MapBuilder
 		train.Starts = starts;
 		train.Offset = offset;
 		train.Automatic = string.IsNullOrEmpty( entity.TargetName );
-		train.InheritSpeed = (entity.GetValue<int>( "spawnflags" ) & 1) != 0;
-		train.Speed = entity.GetValue<float>( "speed" );
+		train.InheritSpeed = (entity.SpawnFlags & 1) != 0;
+		train.Speed = entity.GetFloat( "speed" );
 		if ( train.Speed <= 0 ) train.Speed = 100;
-		train.Pause = entity.GetValue<float>( "pausetime" ) switch { -1 => 0, 0 => 0.1f, var wait => wait };
-		var (move, stop) = entity.GetValue<int>( "sounds" ) switch
+		train.Pause = entity.GetFloat( "pausetime" ) switch { -1 => 0, 0 => 0.1f, var wait => wait };
+		var (move, stop) = entity.GetInt( "sounds" ) switch
 		{
 			1 => ("plats/train1.wav", "plats/train2.wav"),
 			2 => ("plats/plat1.wav", "plats/plat2.wav"),
@@ -61,6 +61,6 @@ partial class MapBuilder
 		};
 		if ( !string.IsNullOrEmpty( move ) ) train.MoveSound = BuildSoundEvent( $"sound/{move}" );
 		if ( !string.IsNullOrEmpty( stop ) ) train.StopSound = BuildSoundEvent( $"sound/{stop}" );
-		RegisterInput( entity.TargetName, train, "Quake.Mods.Copper.BranchingTrain.Activate" );
+		RegisterInput( entity.TargetName, train, nameof( train.Activate ) );
 	}
 }

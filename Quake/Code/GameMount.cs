@@ -1,3 +1,5 @@
+using System;
+
 namespace Quake;
 
 /// <summary>
@@ -13,7 +15,7 @@ public partial class GameMount : BaseGameMount
 	public override long? SteamAppId => AppId;
 
 	readonly GameFiles content = new();
-	readonly CaseInsensitiveDictionary<byte[]> _palettes = [];
+	readonly CaseInsensitiveDictionary<(byte[] Bytes, Color32[] Colors)> _palettes = [];
 	static readonly HashSet<string> PickupModels = Ammo.All.Select( a => a.Model( false ) )
 		.Concat( Ammo.All.Select( a => a.Model( true ) ) )
 		.Concat( HealthBox.Types.Select( box => box.Model ) )
@@ -35,33 +37,20 @@ public partial class GameMount : BaseGameMount
 	{
 		content.Dispose();
 		_palettes.Clear();
+		textTables.Clear();
 	}
 
-	internal BSP.File ReadBsp( string game, string file, bool readLiquids = false )
-	{
-		if ( content.Resolve( game, file, out var entry ) is null )
-			throw new FileNotFoundException( file );
-		if ( entry.Archive is null ) return new( _fileSystem.OpenRead( entry.LoosePath ), readLiquids );
-		lock ( entry.Archive ) return new( entry.Archive, readLiquids, entry.Offset, entry.Length );
-	}
+	internal BSP.File ReadBsp( string game, string file, bool readLiquids = false ) =>
+		ReadFile( game, file, (stream, length) => new BSP.File( stream, length, readLiquids ) ) ?? throw new FileNotFoundException( file );
 
-	public Stream GetFileStream( string game, string file )
-	{
-		var dir = content.Resolve( game, file, out var entry );
-		if ( dir is null ) return Stream.Null;
-		return entry.Archive is null ? _fileSystem.OpenRead( entry.LoosePath ) : new MemoryStream( entry.ReadArchiveBytes(), false );
-	}
+	internal T ReadFile<T>( string game, string file, Func<Stream, long, T> decode ) =>
+		content.Resolve( game, file, out var entry ) is null ? default : entry.Read( _fileSystem, decode );
 
-	public byte[] GetFileBytes( string game, string file, int maxLength = -1 )
-	{
-		var dir = content.Resolve( game, file, out var entry );
-		if ( dir is null ) return null;
-		if ( entry.Archive is not null ) return entry.ReadArchiveBytes( maxLength );
-		using var stream = _fileSystem.OpenRead( entry.LoosePath );
-		var data = new byte[maxLength < 0 ? stream.Length : System.Math.Min( maxLength, stream.Length )];
-		stream.ReadExactly( data );
-		return data;
-	}
+	public Stream GetFileStream( string game, string file ) =>
+		content.Resolve( game, file, out var entry ) is null ? Stream.Null : entry.OpenRead( _fileSystem );
+
+	public byte[] GetFileBytes( string game, string file, int maxLength = -1 ) =>
+		content.Resolve( game, file, out var entry ) is null ? null : entry.ReadBytes( _fileSystem, maxLength );
 
 	internal string AssetPath( string game, string file, string extension )
 		=> content.Resolve( game, file, out _ ) is { } dir ? $"mount://{Ident}/{dir}/{file}.{extension}" : null;
@@ -115,7 +104,8 @@ public partial class GameMount : BaseGameMount
 		game.Equals( "id1", System.StringComparison.OrdinalIgnoreCase ) ? 0 :
 		game.Equals( "rerelease/id1", System.StringComparison.OrdinalIgnoreCase ) ? 1 : 2;
 
-	public byte[] GetPalette( string game ) => _palettes.GetValueOrDefault( game );
+	public byte[] GetPalette( string game ) => _palettes.GetValueOrDefault( game ).Bytes;
+	internal Color32[] PaletteColors( string game ) => _palettes.GetValueOrDefault( game ).Colors;
 
 	internal Texture HudPicture( string game, string name ) =>
 		AssetPath( game, $"wad/{name}.lmp", "vtex" ) is { } path && Texture.Load( path, false ) is { IsError: false } texture ? texture : null;
@@ -125,6 +115,7 @@ public partial class GameMount : BaseGameMount
 		Shutdown();
 		content.Index( _fileSystem, context );
 		context.Add( ResourceType.GameResource, SkySurface.Asset, new SkySurface() );
+		context.Add( ResourceType.Texture, LightStyles.Asset, new LightStyles { Flags = ResourceFlags.DeveloperOnly } );
 
 		var pools = new HashSet<Ammo>( Ammo.Types );
 		var baseGame = content.Games.ContainsKey( "id1" ) ? "id1" : "rerelease/id1";
@@ -138,7 +129,11 @@ public partial class GameMount : BaseGameMount
 				registry.Add( ResourceType.PrefabFile, $"{game}/{path}", loader );
 			}
 
-			_palettes[game] = GetFileBytes( game, "gfx/palette.lmp" );
+			var bytes = GetFileBytes( game, "gfx/palette.lmp" );
+			var colors = bytes is { Length: >= 768 } ? new Color32[256] : null;
+			if ( colors is not null )
+				for ( int i = 0; i < colors.Length; i++ ) colors[i] = new( bytes[i * 3], bytes[i * 3 + 1], bytes[i * 3 + 2] );
+			_palettes[game] = (bytes, colors);
 			foreach ( var ammo in Ammo.All )
 			{
 				bool small = files.ContainsKey( ammo.Model( false ) ), large = files.ContainsKey( ammo.Model( true ) );
@@ -174,7 +169,7 @@ public partial class GameMount : BaseGameMount
 				if ( files.ContainsKey( $"progs/morph_{variant}.mdl" ) )
 					AddPrefab( context, $"npcs/guardian_{variant}.prefab", new Mods.Rogue.GuardianPrefab( game, variant, title ), "npc" );
 			}
-			foreach ( var npc in MonsterPrefab.Types.Values )
+			foreach ( var npc in MonsterDefinition.ByClass.Values )
 			{
 				if ( !files.ContainsKey( npc.Model ) ) continue;
 				var loader = npc.Create( game );
@@ -238,38 +233,32 @@ public partial class GameMount : BaseGameMount
 
 	static void Register( MountContext context, string pakDir, string path )
 	{
-		var ext = Path.GetExtension( path )?.ToLowerInvariant();
-		if ( string.IsNullOrWhiteSpace( ext ) ) return;
+		var extension = Path.GetExtension( path.AsSpan() );
+		Span<char> lower = stackalloc char[8];
+		if ( extension.Length == 0 || extension.Length > lower.Length ) return;
+		int length = extension.ToLowerInvariant( lower );
+		string MountedPath() => Path.IsPathRooted( path ) ? path : $"{pakDir}/{path}";
 
-		if ( ext == ".lmp" )
+		switch ( (ReadOnlySpan<char>)lower[..length] )
 		{
-			var fileName = Path.GetFileName( path );
-			if ( fileName.Equals( "palette.lmp", System.StringComparison.OrdinalIgnoreCase ) ) return;
-			if ( fileName.Equals( "colormap.lmp", System.StringComparison.OrdinalIgnoreCase ) ) return;
-		}
-
-		var fullpath = Path.Combine( pakDir, path ).Replace( '\\', '/' );
-
-		if ( path.StartsWith( "gfx/env/", System.StringComparison.OrdinalIgnoreCase ) && path.EndsWith( "bk.tga", System.StringComparison.OrdinalIgnoreCase ) )
-		{
-			// skybox
-			context.Add( ResourceType.Material, fullpath[..^6].TrimEnd( '_' ), new SkyboxLoader( pakDir, path[..^6] ) );
-			return;
-		}
-
-		switch ( ext )
-		{
-			case ".spr":
-				context.Add( ResourceType.GameResource, fullpath + ".sprite", new SpriteLoader( pakDir, path ) );
+			case ".tga" when path.StartsWith( "gfx/env/", StringComparison.OrdinalIgnoreCase ) && path.EndsWith( "bk.tga", StringComparison.OrdinalIgnoreCase ):
+				context.Add( ResourceType.Material, MountedPath()[..^6].TrimEnd( '_' ), new SkyboxLoader( pakDir, path[..^6] ) );
 				break;
-			case ".mdl": context.Add( ResourceType.Model, fullpath, new AliasModel( pakDir, path ) ); break;
-			case ".md5mesh": context.Add( ResourceType.Model, fullpath, new Md5Model( pakDir, path ) ); break;
-			case ".lmp": context.Add( ResourceType.Texture, fullpath, new TextureLoader( pakDir, path ) ); break;
-			case ".ogg" when path.StartsWith( "music/", System.StringComparison.OrdinalIgnoreCase ):
-			case ".wav": context.Add( ResourceType.Sound, fullpath, new SoundLoader( pakDir, path ) ); break;
-			case ".bsp" when PickupModels.Contains( path ) || path.StartsWith( "maps/bmodel/", System.StringComparison.OrdinalIgnoreCase )
-				|| path.StartsWith( "maps/bmodels/", System.StringComparison.OrdinalIgnoreCase ): context.Add( ResourceType.Model, fullpath, new BrushModel( pakDir, path ) ); break;
-			case ".bsp": context.Add( ResourceType.Scene, fullpath, new MapLoader( pakDir, path ) ); break;
+			case ".spr":
+				context.Add( ResourceType.GameResource, MountedPath() + ".sprite", new SpriteLoader( pakDir, path ) );
+				break;
+			case ".mdl": context.Add( ResourceType.Model, MountedPath(), new AliasModel( pakDir, path ) ); break;
+			case ".md5mesh": context.Add( ResourceType.Model, MountedPath(), new Md5Model( pakDir, path ) ); break;
+			case ".lmp":
+				var name = Path.GetFileName( path.AsSpan() );
+				if ( !name.Equals( "palette.lmp", StringComparison.OrdinalIgnoreCase ) && !name.Equals( "colormap.lmp", StringComparison.OrdinalIgnoreCase ) )
+					context.Add( ResourceType.Texture, MountedPath(), new TextureLoader( pakDir, path ) );
+				break;
+			case ".ogg" when path.StartsWith( "music/", StringComparison.OrdinalIgnoreCase ):
+			case ".wav": context.Add( ResourceType.Sound, MountedPath(), new SoundLoader( pakDir, path ) ); break;
+			case ".bsp" when PickupModels.Contains( path ) || path.StartsWith( "maps/bmodel/", StringComparison.OrdinalIgnoreCase )
+				|| path.StartsWith( "maps/bmodels/", StringComparison.OrdinalIgnoreCase ): context.Add( ResourceType.Model, MountedPath(), new BrushModel( pakDir, path ) ); break;
+			case ".bsp": context.Add( ResourceType.Scene, MountedPath(), new MapLoader( pakDir, path ) ); break;
 		}
 	}
 }

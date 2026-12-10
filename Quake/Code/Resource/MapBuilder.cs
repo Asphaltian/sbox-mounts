@@ -12,9 +12,9 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 
 	private readonly List<PendingDoor> _doors = [];
 
-	private bool IncludesEntity( BSP.File.ObjectEntry entity )
+	private bool IncludesEntity( BSP.Entity entity )
 	{
-		int flags = entity.GetValue<int>( "spawnflags" );
+		int flags = entity.SpawnFlags;
 		if ( copperCampaign && (flags & (mode == MatchMode.Cooperative ? 8192 : 4096)) != 0 ) return false;
 		if ( arcaneDimensions && (flags & 16) != 0 && entity.TypeName is ("func_wall" or "trigger_once" or "trigger_multiple") ) return false;
 		if ( !deathmatch ) return Difficulty.Includes( skill, flags ) && entity.TypeName != "func_dm_only";
@@ -35,7 +35,7 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 		campaign = new GameObject( world, true, "Campaign" ) { NetworkMode = NetworkMode.Object };
 		var worldspawn = file.Entities.First();
 		AddMapFog( world, file );
-		if ( Host.MusicPath( PakDir, worldspawn.GetValue<int>( "sounds" ) ) is { } music )
+		if ( Host.MusicPath( PakDir, worldspawn.GetInt( "sounds" ) ) is { } music )
 			campaign.AddComponent<MapMusic>().Track = music;
 		var skyName = worldspawn.GetString( "sky" );
 		if ( string.IsNullOrWhiteSpace( skyName ) ) skyName = worldspawn.GetString( "_sky" );
@@ -55,7 +55,7 @@ internal sealed partial class MapBuilder( GameMount Host, string PakDir, string 
 		file.Entities.RemoveAll( entity =>
 		{
 			if ( entity.TypeName is not ("func_wall" or "func_illusionary") || !string.IsNullOrEmpty( entity.TargetName )
-				|| entity.GetValue<int>( "frame" ) != 0 || (arcaneDimensions && (entity.GetValue<int>( "spawnflags" ) & 66) != 0)
+				|| entity.GetInt( "frame" ) != 0 || (arcaneDimensions && (entity.SpawnFlags & 66) != 0)
 				|| entity.GetString( "model" ) is not { Length: > 1 } name || name[0] != '*'
 				|| !int.TryParse( name.AsSpan( 1 ), out int id ) || id <= 0 || id >= file.Models.Length ) return false;
 			parts.Add( new( file.Models[id], entity.Position, entity.TypeName == "func_wall" ) );

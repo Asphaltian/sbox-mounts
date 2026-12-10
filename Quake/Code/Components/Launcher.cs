@@ -30,7 +30,9 @@ public class Launcher : Weapon
 		var velocity = direction * 600 + rotation.Up * 200;
 		if ( Grenade && direction.z != 0 )
 			velocity += rotation.Right * Game.Random.Float( -10, 10 ) + rotation.Up * Game.Random.Float( -10, 10 );
-		SpawnProjectile( Attacker, Grenade ? origin : origin + Vector3.Up * 16 + direction * 8, rotation, velocity, 120 );
+		if ( Grenade ) rotation = Rotation.LookAt( velocity );
+		else origin += Vector3.Up * 16 + direction * 8;
+		SpawnProjectile( Attacker, origin, rotation, velocity, 120 );
 	}
 
 	protected LauncherProjectile SpawnProjectile( GameObject attacker, Vector3 position, Rotation rotation, Vector3 velocity, float damage, Model model = null )
@@ -134,7 +136,7 @@ public class LauncherProjectile : Component, Component.ICollisionListener
 
 	protected virtual void OnFuse() => Explode( WorldPosition );
 	protected virtual void OnRocketImpact( Vector3 position, IDamageable target ) => Explode( position, target );
-	protected virtual float DirectDamage( Component actor ) => Game.Random.Float( 100, 120 );
+	protected virtual float DirectDamage( Component actor ) => Blast.ScaleDamage( actor, Game.Random.Float( 100, 120 ) );
 	protected virtual void Expire() => GameObject.Destroy();
 
 	protected virtual void ShowExplosion( Vector3 position )

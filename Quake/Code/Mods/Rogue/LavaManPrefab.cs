@@ -28,10 +28,6 @@ internal sealed class LavaManPrefab( string game ) : MonsterPrefab( game, "progs
 		npc.Colors = Splash.LavaColors( Host.GetPalette( game ) );
 		npc.Explosion = Host.AssetPath( game, "progs/s_explod.spr", "sprite" );
 		if ( Host.AssetPath( game, "progs/lavaball.mdl", "vmdl" ) is { } ball ) npc.Ball = Model.Load( ball );
-		var attack = new GameObject( go, true, "Lava throw" ).AddComponent<LavaThrow>();
-		attack.UsesAmmo = attack.UsesClips = false;
-		attack.PrimaryDelay = 0.1f;
-		attack.Npc = new() { MaxRange = 2048, BurstMin = 1, BurstMax = 1, RestMin = 0, RestMax = 0 };
-		npc.Weapon = attack;
+		npc.Weapon = AddAttack<LavaThrow>( go, "Lava throw", range: 2048, delay: 0.1f );
 	}
 }

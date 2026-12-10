@@ -66,6 +66,6 @@ internal sealed class SoundLoader( string game, string file ) : ResourceLoader<G
 
 public partial class GameMount
 {
-	internal SoundEvent SoundEvent( string game, string wavPath ) =>
-		AssetPath( game, wavPath, "vsnd" ) is { } path ? GameResource.Load<SoundEvent>( $"{path}/play.sound" ) : null;
+	internal SoundEvent SoundEvent( string game, string wavPath, bool ambient = false ) =>
+		AssetPath( game, wavPath, "vsnd" ) is { } path ? GameResource.Load<SoundEvent>( $"{path}/{(ambient ? "ambient" : "play")}.sound" ) : null;
 }

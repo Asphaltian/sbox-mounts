@@ -2,7 +2,7 @@ namespace Quake;
 
 partial class MapBuilder
 {
-	private void AddBuzzsaw( BSP.File.ObjectEntry entity, GameObject world )
+	private void AddBuzzsaw( BSP.Entity entity, GameObject world )
 	{
 		if ( Host.AssetPath( PakDir, "progs/buzzsaw.mdl", "vmdl" ) is not { } path || Model.Load( path ) is not { IsError: false } model ) return;
 		var go = new GameObject( world, true, entity.TargetName ?? entity.TypeName )
@@ -19,12 +19,12 @@ partial class MapBuilder
 		saw.Route = ReadRoute( entity, corner => corner.Position, out int loopTo );
 		saw.LoopTo = loopTo;
 		saw.Automatic = string.IsNullOrEmpty( entity.TargetName );
-		saw.Step = entity.GetValue<float>( "speed", 10 );
-		saw.Damage = entity.GetValue<float>( "currentammo", 10 );
+		saw.Step = entity.GetFloat( "speed", 10 );
+		saw.Damage = entity.GetFloat( "currentammo", 10 );
 		saw.MotorSound = Host.AssetPath( PakDir, "sound/buzz/buzz1.wav", "vsnd" );
 		saw.HitSound = Host.AssetPath( PakDir, "sound/buzz/buzz.wav", "vsnd" );
 		if ( Host.AssetPath( PakDir, "progs/zom_gib.mdl", "vmdl" ) is { } debris ) saw.Debris = Model.Load( debris );
-		RegisterInput( entity.TargetName, saw, "Quake.Mods.Rogue.Buzzsaw.Activate" );
+		RegisterInput( entity.TargetName, saw, nameof( saw.Activate ) );
 		RegisterRemoval( entity.TargetName, saw );
 	}
 }
