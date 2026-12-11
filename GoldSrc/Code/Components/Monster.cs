@@ -64,6 +64,7 @@ public class Monster : MapEntity
 	/// scripted_sequence's "m_iszIdle", or the model's own idle when there's no script.
 	/// </summary>
 	[Property] public string IdleSequence { get; set; }
+	[Property, Hide] public bool HoldIdleFrame { get; set; }
 
 	[Property] public string DamageTarget { get; set; }
 
@@ -82,7 +83,11 @@ public class Monster : MapEntity
 
 	protected override void OnStart()
 	{
-		if ( !Npc.IsValid() ) Play( IdleSequence );
+		if ( !Npc.IsValid() )
+		{
+			Play( IdleSequence );
+			if ( HoldIdleFrame && Renderer.IsValid() ) Renderer.PlaybackRate = 0;
+		}
 	}
 
 	/// <summary>
@@ -105,6 +110,7 @@ public class Monster : MapEntity
 
 		Renderer.Sequence.Looping = true;
 		Renderer.Sequence.Name = sequence;
+		Renderer.PlaybackRate = 1;
 	}
 
 	/// <summary>

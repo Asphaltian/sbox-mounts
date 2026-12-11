@@ -237,7 +237,16 @@ partial class MapBuilder
 
 		// Only the property is set - the component plays it itself once the scene starts, which is
 		// also the point at which the model is actually ready to be posed.
-		if ( actor.Npc.IsValid() ) actor.Npc.ScriptedIdle = idle;
-		else actor.IdleSequence = idle;
+		var hold = entity.ClassName == "scripted_sequence" && idle == script.PlaySequence;
+		if ( actor.Npc.IsValid() )
+		{
+			actor.Npc.ScriptedIdle = idle;
+			actor.Npc.HoldIdleFrame = hold;
+		}
+		else
+		{
+			actor.IdleSequence = idle;
+			actor.HoldIdleFrame = hold;
+		}
 	}
 }

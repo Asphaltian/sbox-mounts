@@ -325,7 +325,7 @@ public partial class Npc : BaseNpc
 		var nextTime = _clipTime + Time.Delta * rate;
 		if ( ScriptedIdle is null && loop && !changed && Networking.IsHost && nextTime >= sequence.Duration ) FinishMovementCycle();
 		_clipTime = loop
-			? changed ? 0f : nextTime % sequence.Duration
+			? changed || (ScriptedIdle is not null && HoldIdleFrame) ? 0f : nextTime % sequence.Duration
 			: Math.Clamp( captured is null ? ActionTime : captureTime, 0, sequence.Duration );
 
 		if ( changed )

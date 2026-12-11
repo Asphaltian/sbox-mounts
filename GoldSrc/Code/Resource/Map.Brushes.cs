@@ -161,6 +161,12 @@ partial class MapBuilder
 				_decalReceivers.Add( (bspModel, go, center) );
 		}
 
+		else if ( passable && className is ("momentary_rot_button" or "func_rot_button") )
+		{
+			// A player can reach the handle without it blocking movement.
+			AddCollider( go, geometry.Physics, isStatic, trigger: true );
+		}
+
 		switch ( className )
 		{
 			case "func_door" or "func_water" or "func_door_rotating" or "func_button" or "func_rot_button":

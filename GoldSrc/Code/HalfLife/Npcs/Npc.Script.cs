@@ -7,6 +7,7 @@ namespace GoldSrc.HalfLife;
 public partial class Npc
 {
 	[Property, Sync( SyncFlags.FromHost )] public string ScriptedIdle { get; set; }
+	[Property, Hide] public bool HoldIdleFrame { get; set; }
 
 	// A map mark can be on furniture or outside the walkable mesh. Only a movement
 	// command should hand the actor's transform to the navigation simulation.
