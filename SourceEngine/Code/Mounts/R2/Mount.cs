@@ -47,7 +47,7 @@ public sealed class Mount : SourceGameMount
 		{ ".wav", FileTypes[".wav"] },
 	};
 
-	private protected override IReadOnlyDictionary<string, ResourceFactory> ResourceTypes => R2Types;
+	private protected override Dictionary<string, ResourceFactory> ResourceTypes => R2Types;
 
 	/// <summary>
 	/// The pilot guns (mp_weapon_*) and the titans' (mp_titanweapon_*); abilities and cores aren't held. Scripts that only
