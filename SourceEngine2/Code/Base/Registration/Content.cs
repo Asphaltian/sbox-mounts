@@ -98,19 +98,18 @@ sealed class Content( GameMount mount, string scope = null, Content parent = nul
 
 	bool IVpkFilter.IncludeFolder( string extension, string folder )
 	{
-		if ( extension == "vsnap_c" ) return mount.SupportsParticles;
 		if ( extension == "vsurf_c" ) return true;
 		if ( extension == "vsndevts_c" ) return folder == "soundevents" || folder.StartsWith( "soundevents/", StringComparison.Ordinal );
 		if ( extension == "vpk" ) return folder == "maps";
 		// Keep private model and map dependencies available without registering them as standalone resources.
-		if ( extension is "vmesh_c" or "vphys_c" or "vmorf_c" or "vagrp_c" or "vanim_c" or "vpost_c" ) return true;
+		if ( extension is "vmesh_c" or "vphys_c" or "vmorf_c" or "vagrp_c" or "vanim_c" or "vpost_c" or "vsnap_c" ) return true;
 		return ResourceKind( extension ) is not null && !folder.Equals( "panorama", StringComparison.OrdinalIgnoreCase )
 			&& !folder.StartsWith( "panorama/", StringComparison.OrdinalIgnoreCase );
 	}
 
-	public ResourceType? ResourceKind( ReadOnlySpan<char> extension ) => extension switch
+	public static ResourceType? ResourceKind( ReadOnlySpan<char> extension ) => extension switch
 	{
-		"vpcf_c" when mount.SupportsParticles => ResourceType.PrefabFile,
+		"vpcf_c" => ResourceType.PrefabFile,
 		"vtex_c" => ResourceType.Texture,
 		"vmat_c" => ResourceType.Material,
 		"vmdl_c" => ResourceType.Model,
@@ -131,6 +130,9 @@ sealed class Content( GameMount mount, string scope = null, Content parent = nul
 				surfaces = new SurfaceLibrary( this, path, mount );
 				context.Add( ResourceType.Binary, path[..^2], surfaces );
 			}
+			if ( loose is not null && extension is ".prefab_c" && mount.IsParticlePrefab( path ) )
+				context.Add( ResourceType.PrefabFile, path[..^2], new NativeParticleLoader( this, path ) );
+
 			if ( loose is not null && extension is ".surface_c" or ".sound_c" )
 			{
 				var loader = new NativeResourceLoader( this, path );

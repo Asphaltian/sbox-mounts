@@ -21,10 +21,11 @@ abstract partial class GameMount : BaseGameMount
 	/// <summary>Filter top-level map archives by name, without the extension.</summary>
 	internal virtual bool IncludeMap( string name ) => true;
 
+	internal virtual bool IsParticlePrefab( string path ) => false;
+
 	/// <summary>An optional archive of additional resources specific to this map.</summary>
 	internal virtual string GetMapDependencyArchive( string name, string worldFolder ) => null;
 
-	internal virtual bool SupportsParticles => false;
 	internal virtual string[] SurfaceSoundBanks => [];
 	internal virtual float SoundVolume( float volume ) => volume;
 	internal virtual void ApplySurfaceSounds( string name, SurfaceLibrary library, ref Surface.SurfaceSoundCollection sounds ) { }

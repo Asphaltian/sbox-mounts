@@ -11,7 +11,7 @@ static class ParticleData
 	public static IEnumerable<KV> Entries( this KV data, string key )
 	{
 		foreach ( var item in data.Items( key ) )
-			if ( item is KV entry && !entry.Flag( "m_bDisableOperator" ) && entry.Text( "m_nOpEndCapState" ) != "PARTICLE_ENDCAP_ENDCAP_ON" ) yield return entry;
+			if ( item is KV entry && !entry.Flag( "m_bDisableOperator" ) && entry.GetValueOrDefault( "m_nOpEndCapState" ) is not (1 or 1L or "PARTICLE_ENDCAP_ENDCAP_ON") ) yield return entry;
 	}
 
 	public static string Text( this KV data, string key ) => data?.GetValueOrDefault( key ) as string;
@@ -48,6 +48,27 @@ static class ParticleData
 	}
 
 	public static ParticleFloat Range( float a, float b ) => a == b ? a : new ParticleFloat( a, b );
+
+	// Bake the older exponent-based distribution once and sample by particle seed.
+	public static ParticleFloat RandomRange( float min, float max, float exponent, bool flip = false )
+	{
+		if ( !flip && (exponent == 1 || min == max) ) return Range( min, max );
+		if ( flip && min == 0 && exponent == 1 ) return Range( -max, max );
+
+		var steps = exponent == 1 || min == max ? 1 : 16;
+		var start = flip ? steps + 1 : 0;
+		var frames = new Curve.Frame[start + steps + 1];
+		for ( int i = 0; i <= steps; i++ )
+		{
+			var t = (float)i / steps;
+			var value = float.Lerp( min, max, MathF.Pow( t, Math.Max( 0, exponent ) ) );
+			var time = flip ? 0.5f * (1 + t) : t;
+			frames[start + i] = new Curve.Frame( time, value ) { Mode = Curve.HandleMode.Linear };
+			if ( flip )
+				frames[steps - i] = new Curve.Frame( i == 0 ? MathF.BitDecrement( 0.5f ) : 1 - time, -value ) { Mode = Curve.HandleMode.Linear };
+		}
+		return new ParticleFloat { Type = ParticleFloat.ValueType.Curve, Evaluation = ParticleFloat.EvaluationType.Seed, CurveA = new Curve( frames ) };
+	}
 
 	public static ParticleVector3 Range( Vector3 a, Vector3 b ) => new()
 	{

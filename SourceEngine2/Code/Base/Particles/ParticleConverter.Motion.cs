@@ -1,4 +1,5 @@
 using Sandbox;
+using System;
 using static SourceEngine2.Base.ParticleData;
 
 namespace SourceEngine2.Base;
@@ -49,6 +50,7 @@ sealed partial class ParticleConverter
 				case "C_INIT_VelocityRandom":
 					effect.StartVelocity = Range( op.Number( "m_fSpeedMin" ), op.Number( "m_fSpeedMax" ) );
 					goto case "C_INIT_CreateWithinSphereTransform";
+				case "C_INIT_CreateWithinSphere":
 				case "C_INIT_CreateWithinSphereTransform":
 					var min = op.Vector( "m_LocalCoordinateSystemSpeedMin" );
 					var max = op.Vector( "m_LocalCoordinateSystemSpeedMax" );
@@ -73,6 +75,25 @@ sealed partial class ParticleConverter
 						12 => new Angles( 0, 1, 0 ),
 						_ => new Angles( 1, 0, 0 )
 					};
+					break;
+				case "C_OP_RampScalarLinearSimple":
+				case "C_OP_RampScalarLinear":
+					var field = op.Index( "m_nField", 3 );
+					if ( field is not (3 or 4 or 12 or 20) ) break;
+					var simple = op.Text( "_class" ) == "C_OP_RampScalarLinearSimple";
+					var ramp = go.AddComponent<ParticleRamp>();
+					ramp.Channel = field switch
+					{
+						4 => ParticleRamp.Target.Roll,
+						12 => ParticleRamp.Target.Yaw,
+						20 => ParticleRamp.Target.Pitch,
+						_ => ParticleRamp.Target.Size
+					};
+					var units = field == 3 ? 2 : 180 / MathF.PI;
+					ramp.Rate = simple ? op.Number( "m_Rate" ) * units : Range( op.Number( "m_RateMin" ) * units, op.Number( "m_RateMax" ) * units );
+					ramp.Start = simple ? op.Number( "m_flStartTime" ) : Range( op.Number( "m_flStartTime_min" ), op.Number( "m_flStartTime_max" ) );
+					ramp.End = simple ? op.Number( "m_flEndTime", 1 ) : Range( op.Number( "m_flEndTime_min", 1 ), op.Number( "m_flEndTime_max", 1 ) );
+					ramp.RelativeTime = !simple && op.Flag( "m_bProportionalOp", true );
 					break;
 				case "C_OP_PositionLock":
 					effect.LocalSpace = op.Value( "m_flOpStrength", 1 );

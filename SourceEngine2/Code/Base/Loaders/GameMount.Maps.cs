@@ -30,7 +30,7 @@ abstract partial class GameMount
 
 			switch ( type )
 			{
-				case "env_particle_glow" or "info_particle_system" when SupportsParticles:
+				case "env_particle_glow" or "info_particle_system":
 					if ( !entity.GetValue<bool>( "start_active" ) || entity.GetString( "effect_name" ) is not { } path ) break;
 					if ( PrefabFile.Load( path ) is not { IsError: false } effect ) break;
 					var instance = GameObject.Clone( effect, world.WorldTransform.ToWorld( entity.Transform ), world,

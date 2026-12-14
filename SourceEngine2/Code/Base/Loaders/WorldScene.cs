@@ -160,7 +160,7 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 		}
 
 		var file = name.EndsWith( ".vpcf.prefab", StringComparison.Ordinal ) ? name[..^7] + "_c" : name + "_c";
-		var kind = parent.ResourceKind( System.IO.Path.GetExtension( file.AsSpan() ).TrimStart( '.' ) );
+		var kind = Content.ResourceKind( System.IO.Path.GetExtension( file.AsSpan() ).TrimStart( '.' ) );
 		if ( kind is not (ResourceType.Model or ResourceType.Material or ResourceType.Texture or ResourceType.Sound or ResourceType.PrefabFile) ) return null;
 		if ( !Open() || !local.Contains( file ) ) return null;
 		type = kind.Value;
@@ -182,7 +182,7 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 			{
 				".vmap" when Parent is null => $"{Path}/{System.IO.Path.ChangeExtension( value, ".scene" ).Replace( '\\', '/' )}",
 				".vpost" => ProfilePath( value ),
-				".vpcf" when Host.SupportsParticles && key == new StringToken( "effect_name" ).Value
+				".vpcf" when key == new StringToken( "effect_name" ).Value
 					&& entity.GetValueOrDefault( new StringToken( "classname" ).Value ) is "info_particle_system" or "env_particle_glow"
 					=> local.FindDependency( value, ResourceType.PrefabFile ),
 				".vmdl" => local.FindDependency( value, ResourceType.Model ),

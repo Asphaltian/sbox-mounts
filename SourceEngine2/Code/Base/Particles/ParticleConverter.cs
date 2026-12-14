@@ -2,6 +2,7 @@ using Sandbox;
 using Sandbox.Mounting;
 using ParticleSnapshot = SourceEngine2.Formats.ParticleSnapshot;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using KV = System.Collections.Generic.Dictionary<string, object>;
 
@@ -70,20 +71,21 @@ sealed partial class ParticleConverter( KV data, Content content, ParticleConver
 				case "C_OP_RenderModels":
 					AddModels( go, renderer );
 					break;
+				case "C_OP_RenderDeferredLight":
 				case "C_OP_RenderStandardLight":
 				case "C_OP_RenderOmni2Light":
 					var light = go.AddComponent<ParticleLightRenderer>();
 					light.MaximumLights = renderer.Index( "m_nMaxAllowed", 8 );
 					light.CastShadows = renderer.Flag( "m_bCastShadows" );
 					light.Scale = renderer.Number( "m_flRadiusMultiplier", 1 ) * 0.5f;
-					light.Brightness = renderer.Number( "m_flIntensity", 1 );
+					light.Brightness = renderer.Number( "m_flIntensity", renderer.Number( "m_flAlphaScale", 1 ) );
 					break;
 				case "C_OP_RenderRopes":
 				case "C_OP_RenderCables":
 					var line = go.AddComponent<LineRenderer>();
 					go.AddComponent<ParticleLine>().Line = line;
 					var config = line.Texturing;
-					var texture = renderer.Entries( "m_vecTexturesInput" ).FirstOrDefault().Text( "m_hTexture" );
+					var texture = TextureName( renderer );
 					if ( content.FindDependency( texture, ResourceType.Texture ) is { } rope )
 						config.Texture = Texture.Load( rope, false );
 					if ( content.FindDependency( renderer.Text( "m_hMaterial" ), ResourceType.Material ) is { } cable )
@@ -135,16 +137,20 @@ sealed partial class ParticleConverter( KV data, Content content, ParticleConver
 		return snapshot.Count;
 	}
 
-	static bool Additive( KV renderer ) => renderer.Text( "m_nOutputBlendMode" ) is
+	static string TextureName( KV renderer ) =>
+		renderer.Text( "m_hTexture" ) ?? renderer.Entries( "m_vecTexturesInput" )
+			.FirstOrDefault( layer => layer.Flag( "m_bEnabled", true ) ).Text( "m_hTexture" );
+
+	static bool Additive( KV renderer ) => renderer.Flag( "m_bAdditive" ) || renderer.Text( "m_nOutputBlendMode" ) is
 		"PARTICLE_OUTPUT_BLEND_MODE_ADD" or "PARTICLE_OUTPUT_BLEND_MODE_HALF_BLEND_ADD" or
 		"PARTICLE_OUTPUT_BLEND_MODE_LIGHTEN" or "PARTICLE_OUTPUT_BLEND_MODE_BLEND_ADD";
 
 	void AddSprite( GameObject go, ParticleEffect effect, KV renderer )
 	{
-		var input = renderer.Entries( "m_vecTexturesInput" ).FirstOrDefault();
-		var texture = input.Text( "m_hTexture" );
-		if ( input is { Count: 0 } ) texture = "materials/particle/particle_glow_01.vtex";
-		var path = content.FindDependency( texture, ResourceType.Texture );
+		var path = content.FindDependency( TextureName( renderer ), ResourceType.Texture );
+		// Some games ship effects without their referenced sprite. Never use a glow as a refraction normal.
+		if ( path is null && !renderer.Flag( "m_bRefract" ) )
+			path = content.FindDependency( "materials/particle/particle_glow_01.vtex", ResourceType.Texture );
 		if ( path is null ) return;
 		var draw = go.AddComponent<ParticleSpriteRenderer>();
 		draw.Sprite = GameResource.Load<Sprite>( path + "/static.sprite" );
@@ -175,10 +181,11 @@ sealed partial class ParticleConverter( KV data, Content content, ParticleConver
 		draw.Scale = renderer.Number( "m_flRadiusScale", 1 );
 		draw.DepthFeather = renderer.Number( "m_flFeatheringMaxDist" );
 		if ( data.Flag( "m_bShouldSort" ) ) draw.SortMode = ParticleSpriteRenderer.ParticleSortMode.ByDistance;
-		draw.Alignment = renderer.Text( "m_nOrientationType" ) switch
+		draw.Alignment = renderer.GetValueOrDefault( "m_nOrientationType" )?.ToString() switch
 		{
-			"PARTICLE_ORIENTATION_WORLD_Z_ALIGNED" => ParticleSpriteRenderer.BillboardAlignment.RotateToCamera,
-			"PARTICLE_ORIENTATION_ALIGN_TO_PARTICLE_NORMAL" => ParticleSpriteRenderer.BillboardAlignment.Particle,
+			"2" or "PARTICLE_ORIENTATION_WORLD_Z_ALIGNED" => ParticleSpriteRenderer.BillboardAlignment.RotateToCamera,
+			"5" or "PARTICLE_ORIENTATION_FULL_3AXIS_ROTATION" => ParticleSpriteRenderer.BillboardAlignment.Object,
+			"3" or "PARTICLE_ORIENTATION_ALIGN_TO_PARTICLE_NORMAL" => ParticleSpriteRenderer.BillboardAlignment.Particle,
 			_ => ParticleSpriteRenderer.BillboardAlignment.LookAtCamera
 		};
 		if ( renderer.Text( "_class" ) != "C_OP_RenderTrails" ) return;
@@ -188,8 +195,10 @@ sealed partial class ParticleConverter( KV data, Content content, ParticleConver
 		draw.LeadingTrail = false;
 		draw.StretchFadeIn = renderer.Number( "m_flLengthFadeInTime" );
 		draw.StretchLengthLimits = new( renderer.Number( "m_flMinLength" ), renderer.Number( "m_flMaxLength", 2000 ) );
-		var length = initializers.FirstOrDefault( i => i.Index( "m_nOutputField" ) == 10 );
-		draw.StretchTime = length.Value( "m_InputValue", 0.1f );
+		var length = initializers.FirstOrDefault( i => i.Text( "_class" ) == "C_INIT_RandomTrailLength" || i.Index( "m_nOutputField" ) == 10 );
+		draw.StretchTime = length.Text( "_class" ) == "C_INIT_RandomTrailLength"
+			? ParticleData.Range( length.Number( "m_flMinLength", 0.1f ), length.Number( "m_flMaxLength", 0.1f ) )
+			: length.Value( "m_InputValue", 0.1f );
 	}
 
 	void AddDecals( GameObject go, KV renderer )

@@ -23,7 +23,7 @@ sealed partial class ParticleConverter
 		effect.Alpha = color.Length > 3 && color[3] is not null ? Convert.ToSingle( color[3] ) / 255 : 1;
 		effect.Gradient = data.Tint( "m_ConstantColor", Color.White );
 		effect.Brightness = renderer.Value( "m_flOverbrightFactor", 1 );
-		var rgb = renderer.Vector( "m_vecColorScale", Vector3.One );
+		var rgb = renderer.Vector( "m_vecColorScale", renderer.Vector( "m_ColorScale", Vector3.One * 255 ) / 255 );
 		effect.Tint = new( rgb.x, rgb.y, rgb.z, renderer.Number( "m_flAlphaScale", 1 ) );
 		effect.SheetSequence = renderer.Text( "_class" ) is "C_OP_RenderSprites" or "C_OP_RenderTrails";
 		effect.SequenceId = data.Index( "m_nConstantSequenceNumber" );
@@ -32,36 +32,7 @@ sealed partial class ParticleConverter
 		effect.SnapToFrame = !renderer.Flag( "m_bBlendFramesSeq0", true );
 		effect.SequenceFitToLifetime = renderer.Text( "m_nAnimationType" ) == "ANIMATION_TYPE_FIT_LIFETIME";
 
-		foreach ( var op in initializers )
-		{
-			switch ( op.Text( "_class" ) )
-			{
-				case "C_INIT_InitFloat":
-					SetInitialValue( effect, op );
-					break;
-				case "C_INIT_ColorLitPerParticle":
-				case "C_INIT_RandomColor":
-					effect.Gradient = new ParticleGradient
-					{
-						Type = ParticleGradient.ValueType.Range,
-						Evaluation = ParticleGradient.EvaluationType.Particle,
-						ConstantA = op.Tint( "m_ColorMin", Color.White ),
-						ConstantB = op.Tint( "m_ColorMax", Color.White )
-					};
-					break;
-				case "C_INIT_RandomSequence":
-					effect.SequenceId = Sequence( op );
-					break;
-				case "C_INIT_RandomYawFlip":
-					effect.InitialYaw = new ParticleFloat
-					{
-						Type = ParticleFloat.ValueType.Curve,
-						Evaluation = ParticleFloat.EvaluationType.Seed,
-						CurveA = new Curve( new Curve.Frame( 0, 0 ) { Mode = Curve.HandleMode.Stepped }, new Curve.Frame( 0.5f, 180 ) )
-					};
-					break;
-			}
-		}
+		ConfigureInitialValues( effect );
 
 		ParticleFloat? opacityScale = null;
 		var secondaryAlpha = initializers.LastOrDefault( op => op.Text( "_class" ) == "C_INIT_InitFloat" && op.Index( "m_nOutputField" ) == 16 );
@@ -75,6 +46,10 @@ sealed partial class ParticleConverter
 			{
 				case "C_OP_Decay":
 				case "C_OP_FadeAndKill":
+				// Older effects can have lifetime fades without a separate decay operator.
+				// An infinite lifetime would keep their normalized age at zero.
+				case "C_OP_FadeOut":
+				case "C_OP_FadeOutSimple":
 					decay = true;
 					break;
 				case "C_OP_SetFloat" when op.Input( "m_InputValue" ).Text( "m_nType" ) == "PF_TYPE_PARTICLE_AGE_NORMALIZED":
@@ -111,15 +86,120 @@ sealed partial class ParticleConverter
 				case "C_OP_Spin":
 				case "C_OP_SpinYaw":
 					var spin = Range( op.Number( "m_nSpinRateMinDegrees" ), op.Number( "m_nSpinRateDegrees" ) );
-					var velocity = effect.AngularVelocity;
-					if ( op.Text( "_class" ) == "C_OP_Spin" ) velocity.Z = spin;
-					else velocity.Y = spin;
-					effect.AngularVelocity = velocity;
+					SetSpin( effect, op.Text( "_class" ) == "C_OP_Spin" ? 4 : 12, spin );
 					break;
 			}
 		}
 		if ( !decay ) effect.Lifetime = float.MaxValue;
 		ConfigureFades( effect, opacityScale );
+		ConfigureByIndex( effect );
+	}
+
+	void ConfigureInitialValues( ParticleEffect effect )
+	{
+		foreach ( var op in initializers )
+		{
+			switch ( op.Text( "_class" ) )
+			{
+				case "C_INIT_RandomLifeTime":
+					effect.Lifetime = RandomRange( op.Number( "m_fLifetimeMin", 1 ), op.Number( "m_fLifetimeMax", 1 ), op.Number( "m_fLifetimeRandExponent", 1 ) );
+					break;
+				case "C_INIT_RandomRadius":
+					effect.InitialScale = RandomRange( op.Number( "m_flRadiusMin", 1 ) * 2, op.Number( "m_flRadiusMax", 1 ) * 2, op.Number( "m_flRadiusRandExponent", 1 ) );
+					break;
+				case "C_INIT_RandomAlpha":
+					effect.Alpha = RandomRange( op.Number( "m_nAlphaMin", 255 ) / 255, op.Number( "m_nAlphaMax", 255 ) / 255, op.Number( "m_flAlphaRandExponent", 1 ) );
+					break;
+				case "C_INIT_RandomRotation":
+				case "C_INIT_RandomYaw":
+				case "C_INIT_RandomRotationSpeed":
+					var spinning = op.Text( "_class" ) == "C_INIT_RandomRotationSpeed";
+					var degrees = op.Number( "m_flDegrees" );
+					var angle = RandomRange( degrees + op.Number( "m_flDegreesMin" ), degrees + op.Number( "m_flDegreesMax", 360 ),
+						op.Number( "m_flRotationRandExponent", 1 ), op.Flag( "m_bRandomlyFlipDirection", spinning ) );
+					var field = op.Index( "m_nFieldOutput", op.Text( "_class" ) == "C_INIT_RandomYaw" ? 12 : 4 );
+					if ( spinning ) SetSpin( effect, field, angle );
+					else SetInitialValue( effect, field, angle );
+					break;
+				case "C_INIT_RandomScalar":
+					var attribute = op.Index( "m_nFieldOutput", 3 );
+					var scale = attribute switch { 3 => 2, 5 => 180 / MathF.PI, _ => 1 };
+					SetInitialValue( effect, attribute, RandomRange( op.Number( "m_flMin" ) * scale, op.Number( "m_flMax", 1 ) * scale, op.Number( "m_flExponent", 1 ) ) );
+					break;
+				case "C_INIT_InitVec":
+					var vector = op.Input( "m_InputValue" );
+					switch ( op.Index( "m_nOutputField", 6 ) )
+					{
+						case 6 when vector.Text( "m_nType" ) == "PVEC_TYPE_LITERAL_COLOR":
+							effect.Gradient = vector.Tint( "m_LiteralColor", Color.White );
+							break;
+						case 2 when vector.Text( "m_nType" ) == "PVEC_TYPE_RANDOM_UNIFORM_OFFSET":
+							effect.GameObject.AddComponent<ParticleLocalVelocity>().Velocity = Range( vector.Vector( "m_vRandomMin" ), vector.Vector( "m_vRandomMax" ) );
+							break;
+						case 21 when vector.Text( "m_nType" ) == "PVEC_TYPE_LITERAL":
+							var normal = vector.Vector( "m_vLiteralValue" );
+							if ( normal.IsNearlyZero() ) break;
+							var angles = Rotation.LookAt( normal ).Angles();
+							effect.InitialPitch = angles.pitch;
+							effect.InitialYaw = angles.yaw;
+							break;
+					}
+					break;
+				case "C_INIT_InitFloat":
+					SetInitialValue( effect, op );
+					break;
+				case "C_INIT_ColorLitPerParticle":
+				case "C_INIT_RandomColor":
+					effect.Gradient = new ParticleGradient
+					{
+						Type = ParticleGradient.ValueType.Range,
+						Evaluation = ParticleGradient.EvaluationType.Particle,
+						ConstantA = op.Tint( "m_ColorMin", Color.White ),
+						ConstantB = op.Tint( "m_ColorMax", Color.White )
+					};
+					break;
+				case "C_INIT_RandomSequence":
+					effect.SequenceId = Sequence( op );
+					break;
+				case "C_INIT_RandomYawFlip":
+					var chance = op.Number( "m_flPercent", 0.5f );
+					effect.InitialYaw = chance <= 0 ? 0 : chance >= 1 ? 180 : new ParticleFloat
+					{
+						Type = ParticleFloat.ValueType.Curve,
+						Evaluation = ParticleFloat.EvaluationType.Seed,
+						CurveA = new Curve( new Curve.Frame( 0, 0 ) { Mode = Curve.HandleMode.Stepped }, new Curve.Frame( 1 - chance, 180 ) )
+					};
+					break;
+			}
+		}
+	}
+
+	void ConfigureByIndex( ParticleEffect effect )
+	{
+		foreach ( var op in initializers )
+		{
+			if ( op.Text( "_class" ) != "C_INIT_RemapParticleCountToScalar" ) continue;
+			var field = op.Index( "m_nFieldOutput", 3 );
+			if ( field is not (1 or 3 or 7 or 9 or 16) ) continue;
+
+			var order = effect.GameObject.AddComponent<ParticleByIndex>();
+			order.Input = new( op.Index( "m_nInputMin" ), op.Index( "m_nInputMax", 10 ) );
+			order.Wrap = op.Flag( "m_bWrap" );
+			order.OnlyInRange = op.Flag( "m_bActiveRange" );
+			order.Multiply = field == 16 || op.Flag( "m_bScaleInitialRange" ) || op.Text( "m_nSetMethod" ) == "PARTICLE_SET_SCALE_INITIAL_VALUE";
+			var scale = field == 3 && !order.Multiply ? 2 : 1;
+			order.Output = Interpolate( op.Number( "m_flOutputMin" ) * scale, op.Number( "m_flOutputMax", 1 ) * scale, op.Number( "m_flRemapBias", 0.5f ) );
+			order.Channel = field switch
+			{
+				1 => ParticleByIndex.Target.Lifetime,
+				3 => ParticleByIndex.Target.Size,
+				9 => ParticleByIndex.Target.Sequence,
+				_ => ParticleByIndex.Target.Opacity
+			};
+			if ( order.Channel != ParticleByIndex.Target.Opacity ) continue;
+			order.Fade = effect.GameObject.GetComponent<ParticleFade>( true );
+			effect.ApplyAlpha = false;
+		}
 	}
 
 	static ParticleFloat Sequence( KV op )
@@ -150,13 +230,26 @@ sealed partial class ParticleConverter
 		var input = op.Input( "m_InputValue" );
 		if ( input.Text( "m_nType" ) is not ("PF_TYPE_LITERAL" or "PF_TYPE_RANDOM_UNIFORM" or "PF_TYPE_RANDOM_BIASED" or "PF_TYPE_PARTICLE_DETAIL_LEVEL") ) return;
 		var field = op.Index( "m_nOutputField", 3 );
-		var value = op.Value( "m_InputValue", scale: field == 3 ? 2 : 1 );
+		SetInitialValue( effect, field, op.Value( "m_InputValue", scale: field == 3 ? 2 : 1 ) );
+	}
+
+	static void SetSpin( ParticleEffect effect, int field, ParticleFloat speed )
+	{
+		var spin = effect.AngularVelocity;
+		if ( field == 20 ) spin.X = speed;
+		else if ( field == 12 ) spin.Y = speed;
+		else spin.Z = speed;
+		effect.AngularVelocity = spin;
+	}
+
+	static void SetInitialValue( ParticleEffect effect, int field, ParticleFloat value )
+	{
 		switch ( field )
 		{
 			case 1: effect.Lifetime = value; break;
 			case 3: effect.InitialScale = value; break;
 			case 4: effect.InitialRoll = value; break;
-			case 5: effect.AngularVelocity = new ParticleVector3 { Z = value }; break;
+			case 5: SetSpin( effect, 4, value ); break;
 			case 7: effect.Alpha = value; break;
 			case 9: effect.SequenceId = value; break;
 			case 12: effect.InitialYaw = value; break;

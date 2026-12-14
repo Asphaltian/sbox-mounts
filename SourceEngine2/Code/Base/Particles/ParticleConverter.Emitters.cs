@@ -71,7 +71,7 @@ sealed partial class ParticleConverter
 	ParticleEmitter AddEmitter( GameObject go )
 	{
 		var shape = initializers.FirstOrDefault( op => op.Text( "_class" ) is
-			"C_INIT_RingWave" or "C_INIT_CreateWithinSphereTransform" or "C_INIT_CreateWithinBox" );
+			"C_INIT_RingWave" or "C_INIT_CreateWithinSphere" or "C_INIT_CreateWithinSphereTransform" or "C_INIT_CreateWithinBox" );
 		ParticleEmitter emitter;
 		switch ( shape.Text( "_class" ) )
 		{
@@ -83,8 +83,9 @@ sealed partial class ParticleConverter
 				ring.VelocityFromCenter = Range( shape.Number( "m_flInitialSpeedMin" ), shape.Number( "m_flInitialSpeedMax" ) );
 				emitter = ring;
 				break;
+			case "C_INIT_CreateWithinSphere":
 			case "C_INIT_CreateWithinSphereTransform":
-				var sphere = Point( shape.Input( "m_TransformInput" ).Index( "m_nControlPoint" ) ).AddComponent<ParticleSphereEmitter>();
+				var sphere = Point( shape.Input( "m_TransformInput" ).Index( "m_nControlPoint", shape.Index( "m_nControlPointNumber" ) ) ).AddComponent<ParticleSphereEmitter>();
 				sphere.Radius = shape.Number( "m_fRadiusMax" );
 				sphere.MinimumRadius = shape.Number( "m_fRadiusMin" );
 				sphere.Velocity = 0;

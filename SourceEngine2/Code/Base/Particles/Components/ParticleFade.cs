@@ -1,5 +1,6 @@
 using Sandbox;
 using System;
+using System.Collections.Generic;
 
 namespace SourceEngine2.Base;
 
@@ -17,11 +18,30 @@ sealed class ParticleFade : ParticleController
 	[Property] public bool RelativeIn { get; set; } = true;
 	[Property] public bool RelativeOut { get; set; } = true;
 
+	// Only effects with per-particle opacity overrides need storage across frames.
+	Dictionary<Particle, float> overrides;
+
+	internal void SetOpacity( Particle p, float value, bool multiply )
+	{
+		overrides ??= [];
+		overrides[p] = multiply ? GetOpacity( p ) * value : value;
+	}
+
+	float GetOpacity( Particle p ) => overrides is not null && overrides.TryGetValue( p, out var alpha ) ? alpha : Opacity.Evaluate( p, 3 );
+
+	protected override void OnDisabled()
+	{
+		overrides?.Clear();
+		base.OnDisabled();
+	}
+
+	protected override void OnParticleDestroyed( Particle p ) => overrides?.Remove( p );
+
 	protected override void OnParticleStep( Particle p, float life )
 	{
 		var a = In.Evaluate( p, 1 );
 		var b = Out.Evaluate( p, 2 );
-		var opacity = Opacity.Evaluate( p, 3 );
+		var opacity = GetOpacity( p );
 		var age = RelativeIn ? life : life * p.LifeTimeRemaining;
 		var remaining = RelativeOut ? 1 - life : (1 - life) * p.LifeTimeRemaining;
 		if ( b > 0 && remaining < b )
