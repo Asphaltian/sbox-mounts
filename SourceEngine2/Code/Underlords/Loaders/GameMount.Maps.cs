@@ -8,9 +8,8 @@ sealed partial class GameMount
 	protected override string ResolveMapEntity( string name ) =>
 		name is "info_player_start_goodguys" or "info_player_start_badguys" ? "info_player_start" : name;
 
-	internal override void CreateMapEntities( GameObject world, IReadOnlyList<MapLoader.ObjectEntry> entities, List<MapLoader.ObjectEntry> starts )
+	protected override void ConfigureEnvironment( GameObject world, IReadOnlyList<MapLoader.ObjectEntry> entities )
 	{
-		base.CreateMapEntities( world, entities, starts );
 		foreach ( var entity in entities )
 		{
 			if ( entity.TypeName != "env_global_light" ) continue;

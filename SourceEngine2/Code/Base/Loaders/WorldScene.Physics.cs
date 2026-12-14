@@ -14,37 +14,42 @@ sealed partial class WorldScene
 		var path = $"{folder}/world_physics";
 		var surfaces = new List<Surface>();
 		var bodies = new List<PhysicsBodyBuilder>();
+		var clips = new List<PhysicsBodyBuilder>();
 		if ( local.ReadDependency( path + ".vphys" ) is { } bytes )
-			AddGroup( CompiledResource.Read( bytes ).ReadData(), surfaces, bodies );
+			AddGroup( CompiledResource.Read( bytes ).ReadData(), surfaces, bodies, clips );
 		else if ( local.ReadDependency( path + ".vmdl" ) is { } model )
 			foreach ( var group in CompiledModel.ReadPhysics( model, local ) )
-				AddGroup( group, surfaces, bodies );
+				AddGroup( group, surfaces, bodies, clips );
 
+		playerClip = clips.Count > 0 ? PhysicsGroupDescription.Create( $"{ResourcePrefix}/playerclip.vphys", clips, surfaces ) : null;
 		return bodies.Count > 0 ? PhysicsGroupDescription.Create( $"{ResourcePrefix}/world_physics.vphys", bodies, surfaces ) : null;
 	}
 
-	void AddGroup( KV data, List<Surface> surfaces, List<PhysicsBodyBuilder> bodies )
+	void AddGroup( KV data, List<Surface> surfaces, List<PhysicsBodyBuilder> bodies, List<PhysicsBodyBuilder> clips )
 	{
 		var attributes = data.GetValueOrDefault( "m_collisionAttributes" ) as object[];
 		var hashes = data.GetValueOrDefault( "m_surfacePropertyHashes" ) as object[] ?? [];
 		var offset = surfaces.Count;
 		foreach ( var hash in hashes ) surfaces.Add( local.ResolveSurface( unchecked((uint)Convert.ToInt64( hash )) ) );
-		var bySlot = new Dictionary<int, PhysicsBodyBuilder>();
+		var bySlot = new Dictionary<(int Slot, bool Clip), PhysicsBodyBuilder>();
 
-		bool Include( KV shape )
+		bool Include( KV shape, out bool clip )
 		{
+			clip = false;
 			var index = Convert.ToInt32( shape.GetValueOrDefault( "m_nCollisionAttributeIndex" ) );
-			return attributes?.ElementAtOrDefault( index ) is not KV attr ||
-				attr.GetValueOrDefault( "m_InteractAsStrings" ) is not object[] { Length: > 0 } layers ||
-				layers.OfType<string>().Any( x => x.ToLowerInvariant() is "solid" or "contents_solid" or "playerclip" or "window" or "passbullets" );
+			if ( attributes?.ElementAtOrDefault( index ) is not KV attr ||
+				attr.GetValueOrDefault( "m_InteractAsStrings" ) is not object[] { Length: > 0 } layers ) return true;
+			if ( layers.OfType<string>().Any( x => x.ToLowerInvariant() is "solid" or "contents_solid" or "window" or "passbullets" ) ) return true;
+			clip = layers.OfType<string>().Contains( "playerclip", StringComparer.OrdinalIgnoreCase );
+			return clip;
 		}
 
-		PhysicsBodyBuilder Body( int slot )
+		PhysicsBodyBuilder Body( int slot, bool clip )
 		{
-			if ( bySlot.TryGetValue( slot, out var body ) ) return body;
+			if ( bySlot.TryGetValue( (slot, clip), out var body ) ) return body;
 			body = new PhysicsBodyBuilder { Surface = (uint)slot < hashes.Length ? surfaces[offset + slot] : null };
-			bySlot.Add( slot, body );
-			bodies.Add( body );
+			bySlot.Add( (slot, clip), body );
+			(clip ? clips : bodies).Add( body );
 			return body;
 		}
 
@@ -55,8 +60,8 @@ sealed partial class WorldScene
 			{
 				foreach ( var entry in Objects( shapes.GetValueOrDefault( kind.List ) ) )
 				{
-					if ( !Include( entry ) ) continue;
-					var body = Body( Convert.ToInt32( entry.GetValueOrDefault( "m_nSurfacePropertyIndex" ) ) );
+					if ( !Include( entry, out var clip ) ) continue;
+					var body = Body( Convert.ToInt32( entry.GetValueOrDefault( "m_nSurfacePropertyIndex" ) ), clip );
 					AddShape( body, kind.Shape, (KV)entry[kind.Shape], hashes.Length, offset );
 				}
 			}
@@ -65,14 +70,14 @@ sealed partial class WorldScene
 			// Its material palette follows the shape IDs (sphere, capsule, hull, mesh).
 			foreach ( var entry in Objects( shapes.GetValueOrDefault( "m_compounds" ) ) )
 			{
-				if ( !Include( entry ) ) continue;
+				if ( !Include( entry, out var clip ) ) continue;
 				var compound = (KV)entry["m_Compound"];
 				var slots = compound.GetValueOrDefault( "m_CompoundMaterialIndices" ) as object[];
 				int index = 0;
 				foreach ( var kind in ShapeKinds )
 				{
 					foreach ( var shape in Objects( compound.GetValueOrDefault( kind.CompoundList ) ) )
-						AddShape( Body( Convert.ToInt32( slots?.ElementAtOrDefault( index++ ) ) ), kind.Shape, shape, hashes.Length, offset );
+						AddShape( Body( Convert.ToInt32( slots?.ElementAtOrDefault( index++ ) ), clip ), kind.Shape, shape, hashes.Length, offset );
 				}
 			}
 		}

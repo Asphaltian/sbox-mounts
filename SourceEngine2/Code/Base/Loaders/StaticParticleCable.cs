@@ -1,24 +1,38 @@
 using Sandbox;
+using Sandbox.Mounting;
+using SourceEngine2.Formats;
+using System.Collections.Generic;
+using KV = System.Collections.Generic.Dictionary<string, object>;
 using System;
 using System.Text.Json;
 
-namespace SourceEngine2.CounterStrike2;
+namespace SourceEngine2.Base;
 
-internal static class StaticParticleCable
+sealed class StaticParticleCable( Content content, string prefix )
 {
+	readonly Dictionary<string, Material> materials = new();
 	static readonly JsonSerializerOptions PathOptions = new() { AllowTrailingCommas = true };
 
-	public static void Create( GameObject world, MapLoader.ObjectEntry data )
+	Material LoadMaterial( string effect )
 	{
-		var materialPath = data.GetString( "effect_name" ) switch
+		if ( content.ReadDependency( effect ) is not { } bytes ) return null;
+		var data = CompiledResource.Read( bytes ).ReadData();
+		foreach ( var item in data.Items( "m_Renderers" ) )
 		{
-			"particles/entity/path_particle_cable_default.vpcf" or
-			"particles/entity/path_particle_cable_static.vpcf" => "materials/cable/csgo_placeholder_cable.vmat",
-			"particles/entity/path_particle_cable_static_translucent.vpcf" => "materials/cable/csgo_placeholder_cable_translucent.vmat",
-			"particles/entity/path_particle_cable_tintable.vpcf" => "materials/cable/csgo_cable_tintable.vmat",
-			_ => null
-		};
-		if ( materialPath is null || !data.GetValue( "start_active", true ) ) return;
+			if ( item is not KV renderer || renderer.GetValueOrDefault( "m_bDisableOperator" ) is true ) continue;
+			if ( renderer.GetValueOrDefault( "_class" ) is not "C_OP_RenderCables" ) continue;
+			if ( renderer.GetValueOrDefault( "m_hMaterial" ) is not string path ) return Material.Load( "materials/dev/primary_white.vmat" );
+			return content.FindDependency( path, ResourceType.Material ) is { } material ? Material.Load( material ) : null;
+		}
+		return null;
+	}
+
+	public void Create( GameObject world, MapLoader.ObjectEntry data )
+	{
+		if ( data.GetValue<bool>( "startdisabled" ) || !data.GetValue( "start_active", true ) ) return;
+		if ( data.GetString( "effect_name" ) is not { Length: > 0 } effect ) return;
+		if ( !materials.TryGetValue( effect, out var material ) ) materials[effect] = material = LoadMaterial( effect );
+		if ( material is not { IsError: false } ) return;
 
 		float[][] nodes;
 		float[] scales;
@@ -45,19 +59,15 @@ internal static class StaticParticleCable
 		int rings = 0, segments = 0;
 		for ( int i = 0; i < nodes.Length; i++ )
 		{
-			if ( nodes[i] is not { Length: 9 } node || pins?[i] == false ) return;
+			if ( nodes[i] is not { Length: 9 } node ) return;
 			float r = radius * (scales?[i] ?? 1);
 			if ( !float.IsFinite( r ) || r < 0 ) return;
 			points[i] = new Vector3( node[0], node[1], node[2] );
 			if ( i == 0 ) continue;
 
 			var delta = points[i] - points[i - 1];
-			var previous = nodes[i - 1];
 			float length = delta.Length;
 			if ( !float.IsFinite( length ) || length <= 0 || !float.IsFinite( length * slack ) ) return;
-			// Pinned, linear authored spans have Bezier handles one third along the chord.
-			if ( !new Vector3( previous[6], previous[7], previous[8] ).AlmostEqual( delta / 3, 0.001f )
-				|| !new Vector3( node[3], node[4], node[5] ).AlmostEqual( -delta / 3, 0.001f ) ) return;
 			int count = Math.Clamp( (int)MathF.Ceiling( length / spacing ), 1, 1024 );
 			spans[i - 1] = count;
 			rings = checked(rings + count + 1);
@@ -69,18 +79,15 @@ internal static class StaticParticleCable
 		var bounds = new BBox( points[0], points[0] );
 		int vertex = 0, index = 0;
 		for ( int i = 0; i < spans.Length; i++ )
-			WriteSpan( points[i], points[i + 1], spans[i], slack, radius * (scales?[i] ?? 1), radius * (scales?[i + 1] ?? 1),
+			WriteSpan( points[i], points[i + 1], nodes[i], nodes[i + 1], spans[i], pins?[i] == false || pins?[i + 1] == false ? 1 : slack, radius * (scales?[i] ?? 1), radius * (scales?[i + 1] ?? 1),
 				data.Transform.Scale, vertices, indices, ref vertex, ref index, ref bounds );
-
-		var material = Material.Load( $"mount://cs2/{materialPath}" );
-		if ( material is not { IsError: false } ) return;
 
 		var mesh = new Mesh( material ) { Bounds = bounds };
 		mesh.CreateVertexBuffer( vertices.Length, vertices );
 		mesh.CreateIndexBuffer( indices.Length, indices );
 		var go = new GameObject( false, data.TypeName ) { Parent = world, LocalTransform = data.Transform, IsStatic = true };
 		var renderer = go.AddComponent<ModelRenderer>();
-		renderer.Model = Model.Builder.WithName( $"source2/cs2/{world.Scene.Id}/cable_{go.Id}.vmdl" ).WithViewBounds( bounds ).AddMesh( mesh ).Create();
+		renderer.Model = Model.Builder.WithName( $"{prefix}/cable_{go.Id}.vmdl" ).WithViewBounds( bounds ).AddMesh( mesh ).Create();
 		renderer.Tint = data.GetValue( "color_tint", Color.White );
 		go.Enabled = true;
 	}
@@ -89,7 +96,7 @@ internal static class StaticParticleCable
 
 	// A static span reaches equilibrium under gravity. Sample the catenary once at the
 	// authored particle spacing. No particle update or render-time mesh rebuild is needed.
-	static void WriteSpan( Vector3 start, Vector3 end, int segments, float slack, float r0, float r1,
+	static void WriteSpan( Vector3 start, Vector3 end, float[] from, float[] to, int segments, float slack, float r0, float r1,
 		Vector3 scale, Vertex[] vertices, int[] indices, ref int vertex, ref int index, ref BBox bounds )
 	{
 		var delta = end - start;
@@ -112,6 +119,10 @@ internal static class StaticParticleCable
 			center = horizontal / 2 - a * Math.Atanh( delta.z / freeLength );
 		}
 
+		// The handles are relative to the endpoints. Subtract the linear handles so
+		// straight spans retain their catenary and authored curves keep their shape.
+		var outgoing = new Vector3( from[6], from[7], from[8] ) - delta / 3;
+		var incoming = new Vector3( to[3], to[4], to[5] ) + delta / 3;
 		var side = horizontal > 0.001 ? Vector3.Up.Cross( delta ).Normal : Vector3.Right;
 
 		for ( int i = 0; i <= segments; i++ )
@@ -125,7 +136,11 @@ internal static class StaticParticleCable
 				if ( i > 0 && i < segments ) point.z = start.z + (float)(a * (Math.Cosh( x ) - Math.Cosh( center / a )));
 				tangent.z = (float)(horizontal * Math.Sinh( x ));
 			}
-			tangent = tangent.Normal;
+			point += 3 * t * (1 - t) * ((1 - t) * outgoing + t * incoming);
+			tangent += 3 * ((1 - t) * (1 - 3 * t) * outgoing + t * (2 - 3 * t) * incoming);
+			tangent = tangent.LengthSquared > 0.000001f ? tangent.Normal : delta.Normal;
+			var lateral = Vector3.Up.Cross( tangent );
+			if ( lateral.LengthSquared > 0.000001f ) side = lateral.Normal;
 			var up = tangent.Cross( side );
 			float radius = r0 + t * (r1 - r0);
 			for ( int j = 0; j <= Sides; j++ )

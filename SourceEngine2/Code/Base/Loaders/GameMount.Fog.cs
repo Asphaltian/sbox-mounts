@@ -8,6 +8,38 @@ namespace SourceEngine2.Base;
 
 abstract partial class GameMount
 {
+	static float CreateVolumetricFogController( GameObject world, IReadOnlyList<MapLoader.ObjectEntry> entities )
+	{
+		MapLoader.ObjectEntry? controller = null;
+		foreach ( var entity in entities )
+		{
+			if ( entity.TypeName != "env_volumetric_fog_controller" || entity.GetValue<bool>( "startdisabled" ) ) continue;
+			controller ??= entity;
+			if ( !entity.GetValue<bool>( "ismaster" ) ) continue;
+			controller = entity;
+			break;
+		}
+		if ( controller is not { } fog ) return 1;
+
+		if ( fog.GetResource<Texture>( "fogirradiancevolume" ) is { IsError: false } texture )
+			Create( world, fog ).AddComponent<VolumetricFogController>().BakedFogTexture = texture;
+
+		// Component-authored volumes don't inherit the map controller's multiplier.
+		var indirect = fog.GetValue( "indirectenabled", true ) ? fog.GetValue( "indirectstrength", 1f ) : 1f;
+		return fog.GetValue( "fogstrength", 1f ) * indirect;
+	}
+
+	static void CreateFogVolume( GameObject world, MapLoader.ObjectEntry entity, float scale )
+	{
+		var strength = entity.GetValue( "fogstrength", 1f ) * scale;
+		if ( strength <= 0 ) return;
+		var volume = Create( world, entity ).AddComponent<VolumetricFogVolume>();
+		volume.Bounds = new BBox( entity.GetValue( "box_mins", new Vector3( -64 ) ), entity.GetValue( "box_maxs", new Vector3( 64 ) ) );
+		volume.Strength = strength;
+		volume.FalloffExponent = entity.GetValue( "falloffexponent", 1f );
+		volume.Color = entity.GetValue( "fogcolor", Color.White );
+	}
+
 	// These layers can coexist. The original gradient fades with both horizontal distance
 	// and height, while Fog's independent height layer also affects nearby objects.
 #pragma warning disable CS0618
@@ -15,7 +47,7 @@ abstract partial class GameMount
 	{
 		var start = entity.GetValue<float>( "fogstart" );
 		var end = entity.GetValue<float>( "fogend" );
-		var opacity = entity.GetValue<float>( "fogmaxopacity" );
+		var opacity = entity.GetValue( "fogmaxopacity", entity.GetValue( "fogmaxdensity", 1f ) );
 		if ( end <= start || opacity <= 0 || !entity.GetValue( "fogenabled", true ) ) return false;
 
 		var go = Create( world, entity );
@@ -23,8 +55,8 @@ abstract partial class GameMount
 		fog.Color = entity.GetValue<Color>( "fogcolor" ).WithAlpha( opacity );
 		fog.StartDistance = start;
 		fog.EndDistance = end;
-		fog.FalloffExponent = entity.GetValue( "fogfalloffexponent", 1f );
-		if ( entity.GetValue( "heightfog", true ) )
+		fog.FalloffExponent = entity.GetValue( "fogfalloffexponent", entity.GetValue( "fogexponent", 1f ) );
+		if ( entity.GetValue( "heightfog", entity.TypeName == "env_gradient_fog" ) )
 		{
 			fog.Height = entity.GetValue<float>( "fogendheight" );
 			if ( entity.GetString( "fogstartheight" ) is not null )

@@ -17,7 +17,7 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 	bool invalidArchive;
 	string folder;
 	readonly List<Model> models = [];
-	PhysicsGroupDescription physics;
+	PhysicsGroupDescription physics, playerClip;
 
 	string ResourcePrefix => $"source2/{Host.Ident}/{RelativePath}";
 
@@ -38,11 +38,22 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 	protected override void BuildScene()
 	{
 		var world = new WorldFile( local, $"{folder}/world.vwrld" );
-		var root = new GameObject( true, Name );
+		var root = new GameObject( true, Name ) { NetworkMode = NetworkMode.Never };
 		LoadLighting( root.Scene, world );
 		var geometry = new GameObject( true, "World" ) { Parent = root, IsStatic = true };
 		geometry.Tags.Add( "world" );
 		var starts = new List<MapLoader.ObjectEntry>();
+
+		physics = ReadPhysics();
+		GameObject clip = null;
+		if ( playerClip is not null )
+		{
+			clip = new GameObject( root, true, "Player clip" ) { IsStatic = true };
+			clip.Tags.Add( "playerclip" );
+			var collider = clip.AddComponent<PhysicsCollider>();
+			collider.Static = true;
+			collider.Physics = playerClip;
+		}
 
 		// Other lumps belong to layers that the game enables as it runs.
 		foreach ( var path in world.EntityLumps )
@@ -51,11 +62,21 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 			var name = string.IsNullOrEmpty( lump.Name ) ? System.IO.Path.GetFileNameWithoutExtension( path ) : lump.Name;
 			if ( name != "default_ents" ) continue;
 			var lighting = new ProbeLighting( this );
-			var entities = lump.Entities.Select( entity => ResolveEntity( entity, lighting ) ).ToArray();
-			Host.CreateMapEntities( root, entities, starts );
+			var objects = new MapObjects( local, clip );
+			var cables = new StaticParticleCable( local, ResourcePrefix );
+			var entities = new List<MapLoader.ObjectEntry>();
+			foreach ( var source in lump.Entities )
+			{
+				var entity = ResolveEntity( source.Values, lighting );
+				if ( entity.TypeName is "path_particle_rope_clientside" or "path_particle_rope" )
+					cables.Create( root, entity );
+				entities.Add( entity );
+				if ( source.Connections is { Length: > 0 } ) objects.AddOutputs( entity, source.Connections );
+			}
+			Host.CreateMapEntities( root, entities, starts, objects );
+			objects.Connect( root, entities );
 		}
 
-		physics = ReadPhysics();
 		if ( physics is not null )
 		{
 			var collider = geometry.AddComponent<PhysicsCollider>( false );
@@ -96,7 +117,7 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 		models.Clear();
 		overlays.Clear();
 		lightingTextures.Clear();
-		physics = null;
+		physics = playerClip = null;
 	}
 
 	// Only the scene is indexed. Its own files are resolved as children of the scene, so

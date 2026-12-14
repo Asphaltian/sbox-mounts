@@ -28,19 +28,22 @@ sealed class WorldFile
 
 	KV Read( string path ) => CompiledResource.Read( content.ReadDependency( path ) ?? throw new FileNotFoundException( path ) ).ReadData();
 
-	public (string Name, IEnumerable<Dictionary<uint, string>> Entities) ReadEntities( string path )
+	public readonly record struct Entity( Dictionary<uint, string> Values, object[] Connections );
+
+	public (string Name, IEnumerable<Entity> Entities) ReadEntities( string path )
 	{
 		var lump = Read( path );
 		return (lump.GetValueOrDefault( "m_name" ) as string, Entities());
 
-		IEnumerable<Dictionary<uint, string>> Entities()
+		IEnumerable<Entity> Entities()
 		{
 			foreach ( var entry in lump.Items( "m_entityKeyValues" ).OfType<KV>() )
 			{
+				var connections = entry.GetValueOrDefault( "m_connections" ) as object[];
 				if ( entry.GetValueOrDefault( "m_keyValuesData" ) is byte[] { Length: > 0 } bytes )
-					yield return EntityValues.Read( bytes );
+					yield return new Entity( EntityValues.Read( bytes ), connections );
 				else if ( (entry.GetValueOrDefault( "keyValues3Data" ) ?? entry.GetValueOrDefault( "m_keyValues3Data" )) is KV values )
-					yield return EntityValues.Read( values );
+					yield return new Entity( EntityValues.Read( values ), connections );
 			}
 		}
 	}

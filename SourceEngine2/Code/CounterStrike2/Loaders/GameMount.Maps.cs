@@ -1,5 +1,4 @@
 using Sandbox;
-using System.Collections.Generic;
 
 namespace SourceEngine2.CounterStrike2;
 
@@ -16,14 +15,4 @@ sealed partial class GameMount
 		"prop_physics_multiplayer" => "prop_physics",
 		_ => name
 	};
-
-	internal override void CreateMapEntities( GameObject world, IReadOnlyList<MapLoader.ObjectEntry> entities, List<MapLoader.ObjectEntry> starts )
-	{
-		base.CreateMapEntities( world, entities, starts );
-		foreach ( var entity in entities )
-		{
-			if ( entity.TypeName == "path_particle_rope_clientside" && !entity.GetValue<bool>( "startdisabled" ) )
-				StaticParticleCable.Create( world, entity );
-		}
-	}
 }
