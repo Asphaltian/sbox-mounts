@@ -33,7 +33,9 @@ public sealed class MapSprite : Component, IMapInput
 				var glow = GameObject.AddComponent<ModelRenderer>();
 				glow.Model = Model.Plane;
 				glow.RenderType = ModelRenderer.ShadowRenderType.Off;
-				glow.MaterialOverride = Material.FromShader( "shaders/source1/glow.shader" );
+				var glowMaterial = Material.FromShader( "shaders/source1/glow.shader" );
+				glowMaterial.Attributes.Set( "translucent", 1 );
+				glow.MaterialOverride = glowMaterial;
 				glow.Attributes.Set( "GlowTexture", texture );
 				glow.Attributes.Set( "GlowSize", size );
 				glow.Attributes.Set( "GlowMode", NoDissipation ? 0 : RenderMode );

@@ -36,6 +36,10 @@ float4 g_vTint < Attribute( "GlowTint" ); >;
 	i.UV = v.vTexCoord;
 	i.Position = Position3WsToPs( center );
 	i.Position.xy += (i.UV - 0.5) * size * float2( g_matViewToProjection[0][0], -g_matViewToProjection[1][1] );
+	// Test at the near edge of the halo so foreground objects mask it without slicing it at its source.
+	float front = max( g_flNearPlane, i.Position.w - 0.5 * min( size.x, size.y ) );
+	float4 depth = Position3VsToPs( float3( 0, 0, -front ) );
+	i.Position.z = (depth.z / depth.w) * i.Position.w;
 	i.Color = g_vTint;
 	i.Color.rgb *= fade;
 	return i;
@@ -45,7 +49,7 @@ float4 g_vTint < Attribute( "GlowTint" ); >;
 #if ( PROGRAM == VFX_PROGRAM_PS )
 BoolAttribute( translucent, true );
 BoolAttribute( DoNotCastShadows, true );
-RenderState( DepthEnable, false );
+RenderState( DepthEnable, true );
 RenderState( DepthWriteEnable, false );
 RenderState( CullMode, NONE );
 RenderState( BlendEnable, true );
