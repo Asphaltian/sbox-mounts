@@ -14,6 +14,9 @@ sealed class Content( GameMount mount, string scope = null, Content parent = nul
 	BaseFileSystem loose;
 	bool hasNativeAnimations, hasVnmAnimations;
 
+	PropLibrary props;
+	public PropLibrary Props => parent?.Props ?? (props ??= new PropLibrary( this ));
+
 	SurfaceLibrary surfaces;
 	readonly Dictionary<uint, string> nativeSurfaces = new();
 
@@ -98,6 +101,7 @@ sealed class Content( GameMount mount, string scope = null, Content parent = nul
 
 	bool IVpkFilter.IncludeFolder( string extension, string folder )
 	{
+		if ( extension is "vdata_c" or "txt" ) return folder == "scripts";
 		if ( extension == "vsurf_c" ) return true;
 		if ( extension == "vsndevts_c" ) return folder == "soundevents" || folder.StartsWith( "soundevents/", StringComparison.Ordinal );
 		if ( extension == "vpk" ) return folder == "maps";

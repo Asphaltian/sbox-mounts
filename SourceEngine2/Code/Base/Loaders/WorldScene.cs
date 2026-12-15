@@ -62,7 +62,7 @@ sealed partial class WorldScene : SceneLoader<GameMount>
 			var name = string.IsNullOrEmpty( lump.Name ) ? System.IO.Path.GetFileNameWithoutExtension( path ) : lump.Name;
 			if ( name != "default_ents" ) continue;
 			var lighting = new ProbeLighting( this );
-			var objects = new MapObjects( local, clip );
+			var objects = new MapObjects( clip );
 			var cables = new StaticParticleCable( local, ResourcePrefix );
 			var entities = new List<MapLoader.ObjectEntry>();
 			foreach ( var source in lump.Entities )
