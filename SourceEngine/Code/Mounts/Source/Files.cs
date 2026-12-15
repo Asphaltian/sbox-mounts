@@ -142,6 +142,7 @@ public abstract partial class SourceGameMount
 		public BspFormat MapFormat { get; init; } = BspFormat.Default;
 		public readonly List<string> Errors = [];
 		public readonly HashSet<string> FemaleActors = new( StringComparer.OrdinalIgnoreCase );
+		public SoundMix SoundMix;
 		public readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<Dictionary<string, string>>> Captions = new();
 		public readonly Dictionary<string, List<SourceFile>> CaptionFiles = new( StringComparer.OrdinalIgnoreCase );
 		public readonly Dictionary<string, SourceSurfaceDefinition> Surfaces = new( StringComparer.OrdinalIgnoreCase );
