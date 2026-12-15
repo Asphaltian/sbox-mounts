@@ -24,7 +24,7 @@ int g_nSourceLightmap < Default( 0 ); >;
 	RenderState( SrcBlend, SRC_ALPHA );
 	RenderState( DstBlend, F_ADDITIVE_BLEND ? ONE : INV_SRC_ALPHA );
 #endif
-RenderState( AlphaToCoverageEnable, F_ALPHA_TEST && !S_TRANSLUCENT );
+RenderState( AlphaToCoverageEnable, false );
 RenderState( CullMode, F_RENDER_BACKFACES ? NONE : BACK );
 BoolAttribute( alphatest, F_ALPHA_TEST != 0 );
 BoolAttribute( renderbackfaces, F_RENDER_BACKFACES != 0 );
@@ -466,19 +466,9 @@ float4 SourceGenericPs( PixelInput i ) : SV_Target0
 	detailEmission *= tint;
 	float opacity = saturate( color.a * i.flSourceAlpha * i.vVertexColor.a
 		* lerp( 1, i.vSourceColor.a, saturate( g_flSourceVertexAlpha ) ) );
+	// Use the same coverage in depth and color passes, including multisampled views.
 	if ( alphaTest )
-	{
-		#if !S_TRANSLUCENT
-			#if S_SOURCE_TEXTURE_ANIMATION
-				float2 alphaTextureSize = float2( TextureDimensions2DArrayS( g_tColor, 0 ) );
-			#else
-				float2 alphaTextureSize = float2( TextureDimensions2DS( g_tColor, 0 ) );
-			#endif
-			opacity = AdjustOpacityForAlphaToCoverage( opacity, g_flSourceAlphaTestReference, 1, baseUv, alphaTextureSize );
-		#else
-			clip( opacity - g_flSourceAlphaTestReference );
-		#endif
-	}
+		clip( opacity - g_flSourceAlphaTestReference );
 	#if !S_TRANSLUCENT
 		else opacity = 1;
 	#elif S_MODE_DEPTH
