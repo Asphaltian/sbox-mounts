@@ -135,6 +135,7 @@ internal sealed partial class BrushGeometry( GameMount host, string pakDir, stri
 
 		var name = file.Textures[texIndex].Name;
 		material = Material.Create( $"{name}_{texIndex}_{page}", "shaders/quake/generic.shader" );
+		if ( name.StartsWith( '{' ) ) material.SetFeature( "F_ALPHA_TEST", 1 );
 		material.Set( "Color", Textures[texIndex] );
 		material.Set( "Fullbright", FullbrightTextures[texIndex] );
 		if ( frameCounts.TryGetValue( texIndex, out var count ) ) material.Set( "g_flFrames", (float)count );

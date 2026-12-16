@@ -19,6 +19,9 @@ partial class AliasModel
 			case ".vmat" when name == "translucent.vmat":
 				type = ResourceType.Material;
 				return new SkinMaterial( 0, translucent: true );
+			case ".vtex" when name == "translucent.vtex":
+				type = ResourceType.Texture;
+				return new SkinTexture( game, file, 0, translucent: true );
 			case ".vmat" when int.TryParse( System.IO.Path.GetFileNameWithoutExtension( name.AsSpan() ), out int skin ) && skin >= 0:
 				type = ResourceType.Material;
 				return new SkinMaterial( skin );

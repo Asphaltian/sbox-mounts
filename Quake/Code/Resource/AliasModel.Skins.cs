@@ -23,7 +23,7 @@ partial class AliasModel
 	{
 		protected override object Load()
 		{
-			var texture = Texture.Load( $"{Parent.Path}/{skin}.vtex" );
+			var texture = Texture.Load( translucent ? $"{Parent.Path}/translucent.vtex" : $"{Parent.Path}/{skin}.vtex" );
 			var material = Material.Create( Path, translucent ? "shaders/standard.shader" : "simple_color" );
 			if ( translucent ) material.SetFeature( "F_TRANSLUCENT", 1 );
 			material.Attributes.Set( "NeedsLightProbe", true );
@@ -34,7 +34,7 @@ partial class AliasModel
 		}
 	}
 
-	private sealed class SkinTexture( string game, string file, int skin ) : ResourceLoader<GameMount>
+	private sealed class SkinTexture( string game, string file, int skin, bool translucent = false ) : ResourceLoader<GameMount>
 	{
 		protected override object Load()
 		{
@@ -43,7 +43,7 @@ partial class AliasModel
 			if ( pixels is null || palette is null ) throw new InvalidDataException( $"Incomplete skin or palette for {Path}" );
 			PadSkin( pixels, width );
 			return Texture.Create( width, height ).WithName( Path )
-				.WithPixelSource( dest => TextureLoader.WriteRgba( pixels, palette, dest ) ).WithMips().Finish();
+				.WithPixelSource( dest => TextureLoader.WriteRgba( pixels, palette, dest, fullbrightMask: !translucent ) ).WithMips().Finish();
 		}
 
 		private (int Width, int Height, byte[] Pixels) ReadPixels( Stream stream, long length )

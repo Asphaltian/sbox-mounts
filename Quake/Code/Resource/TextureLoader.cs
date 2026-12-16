@@ -11,11 +11,15 @@ internal sealed class TextureLoader( string game, string file ) : ResourceLoader
 		var (width, height, transparent, data) = Host.ReadFile( game, file, ReadPicture );
 		if ( data is null ) return null;
 
-		return Texture.Create( width, height ).WithName( Path )
-			.WithPixelSource( pixels => WriteRgba( data, palette, pixels, transparent ) ).WithMips().Finish();
+		bool skin = file.StartsWith( "progs/", StringComparison.OrdinalIgnoreCase );
+		var texture = Texture.Create( width, height ).WithName( Path )
+			.WithPixelSource( pixels => WriteRgba( data, palette, pixels, transparent, fullbrightMask: skin ) );
+		// Keep the console font's 8x8 cells intact when the HUD scales the atlas.
+		return file.Equals( "wad/conchars.lmp", StringComparison.OrdinalIgnoreCase )
+			? texture.Finish() : texture.WithMips().Finish();
 	}
 
-	internal static void WriteRgba( byte[] indices, Color32[] palette, Span<byte> pixels, int transparent = -1, bool cutout = false )
+	internal static void WriteRgba( byte[] indices, Color32[] palette, Span<byte> pixels, int transparent = -1, bool cutout = false, bool fullbrightMask = false )
 	{
 		for ( int i = 0; i < indices.Length; ++i )
 		{
@@ -23,7 +27,10 @@ internal sealed class TextureLoader( string game, string file ) : ResourceLoader
 			pixels[i * 4] = color.r;
 			pixels[i * 4 + 1] = color.g;
 			pixels[i * 4 + 2] = color.b;
-			pixels[i * 4 + 3] = indices[i] == transparent ? (byte)0 : color.a;
+			// Opaque model skins use alpha for Quake's fullbright palette range.
+			pixels[i * 4 + 3] = fullbrightMask
+				? (byte)(indices[i] >= 224 ? 255 : 0)
+				: indices[i] == transparent ? (byte)0 : color.a;
 		}
 	}
 
