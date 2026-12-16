@@ -42,8 +42,8 @@ partial class AliasModel
 			var palette = Host.PaletteColors( game );
 			if ( pixels is null || palette is null ) throw new InvalidDataException( $"Incomplete skin or palette for {Path}" );
 			PadSkin( pixels, width );
-			var rgba = System.Array.ConvertAll( pixels, index => palette[index] );
-			return Texture.Create( width, height ).WithName( Path ).WithData( rgba ).WithMips().Finish();
+			return Texture.Create( width, height ).WithName( Path )
+				.WithPixelSource( dest => TextureLoader.WriteRgba( pixels, palette, dest ) ).WithMips().Finish();
 		}
 
 		private (int Width, int Height, byte[] Pixels) ReadPixels( Stream stream, long length )

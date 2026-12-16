@@ -11,18 +11,20 @@ internal sealed class TextureLoader( string game, string file ) : ResourceLoader
 		var (width, height, transparent, data) = Host.ReadFile( game, file, ReadPicture );
 		if ( data is null ) return null;
 
-		var imageData = new Color32[data.Length];
-		for ( int i = 0; i < data.Length; i++ )
-		{
-			imageData[i] = palette[data[i]];
-			if ( data[i] == transparent ) imageData[i].a = 0;
-		}
+		return Texture.Create( width, height ).WithName( Path )
+			.WithPixelSource( pixels => WriteRgba( data, palette, pixels, transparent ) ).WithMips().Finish();
+	}
 
-		return Texture.Create( width, height )
-			.WithName( Path )
-			.WithData( imageData )
-			.WithMips()
-			.Finish();
+	internal static void WriteRgba( byte[] indices, Color32[] palette, Span<byte> pixels, int transparent = -1, bool cutout = false )
+	{
+		for ( int i = 0; i < indices.Length; ++i )
+		{
+			var color = cutout && indices[i] == 255 ? default : palette[indices[i]];
+			pixels[i * 4] = color.r;
+			pixels[i * 4 + 1] = color.g;
+			pixels[i * 4 + 2] = color.b;
+			pixels[i * 4 + 3] = indices[i] == transparent ? (byte)0 : color.a;
+		}
 	}
 
 	private (int Width, int Height, int Transparent, byte[] Pixels) ReadPicture( Stream stream, long length )
