@@ -128,6 +128,8 @@ float g_flAlphaRef < Default( -1.0 ); >;
 	if ( specular && any( g_vEnvironmentTint != 1 ) )
 		env.rgb = SrgbGammaToLinear( saturate( SrgbLinearToGamma( env.rgb ) * g_vEnvironmentTint ) );
 	FinalCombinerInput_t surface = PS_CommonProcessing( i );
+	// The environment stage supplies the authored reflection.
+	surface.vRoughness = 1;
 	#if S_TRANSLUCENT
 		surface.flOpacity *= g_flOpacityScale;
 	#endif

@@ -57,17 +57,17 @@ public abstract partial class GameMount
 	static Material WhiteSurface => Material.Load( "materials/dev/primary_white.vmat" );
 	static Material CreateLitBitmap( string path ) => WhiteSurface.CreateCopy( path );
 
-	static Material WithVertexLighting( Material source )
+	static Material WithVertexLighting( Material source, string path = null )
 	{
 		if ( source.ShaderName != SurfaceShader && source.ShaderName != WhiteSurface.ShaderName ) return source;
-		var material = CopySurfaceMaterial( source );
+		var material = CopySurfaceMaterial( source, path );
 		material.Set( "g_bVertexLighting", true );
 		return material;
 	}
 
-	static Material CopySurfaceMaterial( Material source )
+	static Material CopySurfaceMaterial( Material source, string path = null )
 	{
-		var material = source.CreateCopy();
+		var material = source.CreateCopy( path );
 		if ( source.ShaderName == WhiteSurface.ShaderName )
 		{
 			material.Shader = Shader.Load( SurfaceShader );
@@ -333,7 +333,7 @@ public abstract partial class GameMount
 
 	sealed class VertexColorMaterial : ResourceLoader<GameMount>
 	{
-		protected override object Load() => Material.Load( "materials/default/vertex_color.vmat" ).CreateCopy( Path );
+		protected override object Load() => WithVertexLighting( WhiteSurface, Path );
 	}
 
 	sealed class MaterialReference( string file, UnrealPackage package, UnrealPackage.Export export, bool opacityModifier ) : ResourceLoader<GameMount>

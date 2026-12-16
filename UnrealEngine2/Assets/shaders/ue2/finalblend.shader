@@ -122,6 +122,7 @@ float g_flAlphaRef < Default( -1.0 ); >;
 			combined = Tex2DS( g_tColor, g_sBitmap, i.vTextureCoords.xy );
 	#endif
 	FinalCombinerInput_t surface = PS_CommonProcessing( i );
+	surface.vRoughness = 1;
 	#if S_TRANSLUCENT
 		surface.flOpacity *= g_flOpacityScale;
 	#endif
