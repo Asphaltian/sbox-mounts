@@ -62,9 +62,11 @@ internal static partial class Blast
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	internal static void Show( string path, Vector3 position, float framesPerSecond = 0 )
+	internal static void Show( string path, Vector3 position, float framesPerSecond = 0, bool flash = false )
 	{
-		if ( Application.IsHeadless || GameResource.Load<Sprite>( path ) is not { } sprite ) return;
+		if ( Application.IsHeadless ) return;
+		if ( flash ) ExplosionLight.Spawn( position );
+		if ( path is null || GameResource.Load<Sprite>( path ) is not { } sprite ) return;
 		var go = new GameObject( true, "Explosion" ) { NetworkMode = NetworkMode.Never, WorldPosition = position };
 		var renderer = go.AddComponent<SpriteRenderer>();
 		renderer.Sprite = sprite;
