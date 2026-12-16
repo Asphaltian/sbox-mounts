@@ -16,7 +16,7 @@ internal static partial class Blast
 		var targets = source.Scene.FindInPhysics( new Sphere( origin, damage + 40 ) )
 			.Select( obj => obj.GetComponentInParent<Component.IDamageable>() ).OfType<Component>().Distinct().ToArray();
 		bool copper = source.Scene.GetAllComponents<LevelTransition>().Any( level => level.CopperDamageTraces
-			&& level.GetComponentInParent<MapInstance>() is { UseMapFromLaunch: true } );
+			&& LevelTransition.MapRoot( level ) is not null );
 		foreach ( var target in targets )
 		{
 			if ( !target.IsValid() || ReferenceEquals( target, ignore ) ) continue;
