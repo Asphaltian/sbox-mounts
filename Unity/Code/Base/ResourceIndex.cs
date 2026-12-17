@@ -2,16 +2,22 @@ namespace Unity;
 
 internal static class ResourceIndex
 {
-	internal enum Kind : byte { Texture, Material, Sound, Model, Character, Mesh, Scene }
-	internal readonly record struct Entry( string File, long Id, Kind Kind, string Name, string Parent = null, int Alias = -1 );
+	internal enum Kind : byte { Texture, Material, Sound, Model, Character, Rig, Mesh, Scene }
+	internal readonly record struct Entry( string File, long Id, Kind Kind, string Name, string Parent = null, int Alias = -1, int Rig = -1 );
 
 	// Unity assigns a new GUID to each player build. Object IDs and external references belong to that build.
-	public static List<Entry> Get( GameMount mount )
+	public static List<Entry> Get( GameMount mount, string[] bundles )
 	{
 		var managers = mount.Data.File( "globalgamemanagers" );
 		var settings = managers.All( ClassId.PlayerSettings ).First();
 		var guid = Convert.ToHexString( managers.Open( settings.Id, 16 ).Take( 16 ) );
-		var key = $"unity:{mount.Ident}:v7:{guid}";
+		var key = $"unity:{mount.Ident}:v14:{guid}";
+		if ( bundles.Length > 0 )
+		{
+			var names = bundles.Select( path => $"{path}:{mount.Data.Length( path )}" );
+			var bytes = System.Text.Encoding.UTF8.GetBytes( string.Join( "\n", names ) );
+			key += ":" + Convert.ToHexString( System.Security.Cryptography.SHA256.HashData( bytes ) );
+		}
 		try
 		{
 			if ( FileSystem.Cache.TryGet( key, out var bytes ) )
@@ -28,8 +34,9 @@ internal static class ResourceIndex
 					var name = reader.ReadString();
 					var parent = kind == Kind.Character ? reader.ReadString() : null;
 					int alias = reader.ReadInt32();
-					if ( kind > Kind.Scene || alias >= i ) throw new InvalidDataException();
-					result.Add( new( file, id, kind, name, parent, alias ) );
+					int rig = kind == Kind.Character ? reader.ReadInt32() : -1;
+					if ( kind > Kind.Scene || alias >= i || rig >= count ) throw new InvalidDataException();
+					result.Add( new( file, id, kind, name, parent, alias, rig ) );
 				}
 				return result;
 			}
@@ -39,7 +46,7 @@ internal static class ResourceIndex
 			Log.Trace( e.Message );
 		}
 
-		var entries = Discover( mount, managers );
+		var entries = Discover( mount, managers, bundles );
 		try
 		{
 			using var stream = new MemoryStream();
@@ -53,6 +60,7 @@ internal static class ResourceIndex
 				writer.Write( entry.Name );
 				if ( entry.Kind == Kind.Character ) writer.Write( entry.Parent ?? "" );
 				writer.Write( entry.Alias );
+				if ( entry.Kind == Kind.Character ) writer.Write( entry.Rig );
 			}
 			FileSystem.Cache.Set( key, stream.ToArray() );
 		}
@@ -63,14 +71,14 @@ internal static class ResourceIndex
 		return entries;
 	}
 
-	static List<Entry> Discover( GameMount mount, SerializedFile managers )
+	static List<Entry> Discover( GameMount mount, SerializedFile managers, string[] bundles )
 	{
 		var settings = managers.All( ClassId.BuildSettings ).First().Open();
 		var scenes = settings.Array( settings.String );
 		var entries = new List<Entry>();
 		var models = new Dictionary<ModelKey, int>();
 		var triangles = new Dictionary<ObjectRef, bool>();
-		string[] files = ["globalgamemanagers.assets", "resources.assets", .. scenes.Select( ( _, i ) => $"sharedassets{i}.assets" )];
+		string[] files = ["globalgamemanagers.assets", "resources.assets", .. scenes.Select( ( _, i ) => $"sharedassets{i}.assets" ), .. bundles];
 		foreach ( var path in files )
 		{
 			if ( mount.Data.File( path ) is not { } file ) continue;
@@ -90,7 +98,7 @@ internal static class ResourceIndex
 				if ( kind == Kind.Sound && !AudioData.IsPcm( header ) ) continue;
 				if ( kind == Kind.Texture )
 				{
-					header.Skip( 16 );
+					header.Skip( file.Fields.TextureFlags( info.Class ) + 8 ); // flags, width and height
 					if ( header.Int32() == 0 ) continue; // empty runtime font atlas
 				}
 				if ( kind == Kind.Material && mount.IsMarker( name ) ) mount.Markers.Add( new( file, id ) );
@@ -105,6 +113,32 @@ internal static class ResourceIndex
 			IndexModels( level, false );
 			var name = Path.GetFileNameWithoutExtension( scenes[i] );
 			if ( mount.IsMap( name ) ) entries.Add( new( level.Name, 0, Kind.Scene, name ) );
+		}
+
+		// Animated and physics prefabs can share the exact same skinned mesh. Never pair
+		// different rigs by name or choose between ambiguous matches.
+		var rigs = new Dictionary<ObjectRef, int>();
+		foreach ( var (key, index) in models )
+		{
+			if ( key.Kind != Kind.Rig ) continue;
+			foreach ( var mesh in key.Assets.Where( a => a.Class == ClassId.Mesh ) )
+				if ( !rigs.TryAdd( mesh, index ) && rigs[mesh] != index ) rigs[mesh] = -1;
+		}
+		foreach ( var (key, index) in models )
+		{
+			if ( key.Kind != Kind.Character ) continue;
+			int rig = -1;
+			foreach ( var asset in key.Assets )
+			{
+				if ( !rigs.TryGetValue( asset, out int match ) || match < 0 ) continue;
+				if ( rig >= 0 && rig != match )
+				{
+					rig = -1;
+					break;
+				}
+				rig = match;
+			}
+			entries[index] = entries[index] with { Rig = rig };
 		}
 		return entries;
 
@@ -121,7 +155,7 @@ internal static class ResourceIndex
 			using var scan = file.Scan();
 			foreach ( var root in SceneNode.Roots( file ) )
 			{
-				if ( !prefab && !root.IsActive ) continue;
+				if ( !mount.IsModel( root.Name ) || (!prefab && !root.IsActive) ) continue;
 				foreach ( var (node, kind, key) in ModelSource.Find( mount, root, prefab ) )
 				{
 					int alias = models.GetValueOrDefault( key, -1 );

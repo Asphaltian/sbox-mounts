@@ -27,7 +27,7 @@ internal sealed class RendererData
 		byte shadows = reader.Byte();
 		CastsShadows = shadows != 0;
 		ShadowsOnly = shadows == 3;
-		reader.Skip( 10 + 8 + 4 + 32 ); // flags, layer, lightmap index and placement
+		reader.Skip( self.File.Fields.RendererFlags( self.Class ) - 2 + 8 + 4 + 32 ); // flags, layer, lightmap index and placement
 		Materials = reader.References();
 		FirstSubMesh = reader.UInt16();
 		SubMeshCount = reader.UInt16();
@@ -35,6 +35,7 @@ internal sealed class RendererData
 		if ( self.Class != ClassId.SkinnedMeshRenderer ) return;
 
 		reader.Skip( 24 + 8 + 8 ); // probe overrides, sorting, quality, flags
+		if ( self.File.Fields.HasMaskInteraction ) reader.Skip( 4 );
 		SkinnedMesh = reader.Reference();
 		bones = reader;
 	}
@@ -46,7 +47,7 @@ internal sealed class ColliderData
 	public ClassId Type { get; }
 	public string Surface { get; }
 	public bool IsSolid { get; }
-	public Vector3 Center { get; }
+	public Vector3 Center { get; set; }
 	public Vector3 Size { get; }
 	public float Radius { get; }
 	public float Height { get; }
@@ -64,7 +65,10 @@ internal sealed class ColliderData
 		reader.Skip( 12 );
 		var material = reader.Reference();
 		Surface = material.IsNull ? null : material.Name;
+		bool layers = self.File.Fields.HasLayerOverrides( Type );
+		if ( layers ) reader.Skip( 12 ); // include, exclude, priority
 		bool trigger = reader.Bool();
+		if ( layers ) reader.Align(); // provides contacts
 		IsSolid = reader.Bool() && !trigger;
 		reader.Align();
 		switch ( Type )
@@ -97,9 +101,11 @@ internal sealed class ColliderData
 /// What a physics object hangs from: another one, or the world if there is none. It turns around <paramref name="Axis"/> between
 /// the two angles of <paramref name="Twist"/>, and tilts that axis by <paramref name="Swing"/>. Those are null where it's free.
 /// </summary>
-internal readonly record struct JointData( ObjectRef Body, Vector3 Anchor, Vector3 Axis, Vector2? Twist, float? Swing )
+internal readonly record struct JointData( ObjectRef Body, Vector3 Anchor, Vector3 Axis, Vector2? Twist, float? Swing, bool Collision, Vector3? ConnectedAnchor )
 {
 	const int Limited = 1, Free = 2;
+
+	public static bool Is( ClassId type ) => type is ClassId.CharacterJoint or ClassId.ConfigurableJoint or ClassId.HingeJoint;
 
 	public static JointData Read( ObjectRef self )
 	{
@@ -108,20 +114,56 @@ internal readonly record struct JointData( ObjectRef Body, Vector3 Anchor, Vecto
 		var body = reader.Reference();
 		reader.Skip( 12 ); // articulation body
 		Vector3 anchor = reader.Vector3(), axis = reader.Vector3();
-		reader.Skip( 4 + 12 + 12 ); // connected anchor, secondary axis
-		reader.Skip( 12 ); // how it moves, which no joint in use lets it do
-		int twists = reader.Int32(), swingsY = reader.Int32(), swingsZ = reader.Int32();
+		bool auto = reader.Bool();
+		reader.Align();
+		var connected = reader.Vector3();
+		if ( self.Class == ClassId.HingeJoint )
+		{
+			reader.Skip( 32 ); // spring and motor
+			bool limited = reader.Bool();
+			reader.Align();
+			var limits = reader.Vector2();
+			reader.Skip( reader.Remaining - 12 );
+			return new( body, anchor, axis, limited ? limits : null, 0, reader.Bool(), auto ? null : connected );
+		}
+
+		var secondary = reader.Vector3();
+		int twists = Limited, swingsY = Limited, swingsZ = Limited;
+		if ( self.Class == ClassId.ConfigurableJoint )
+		{
+			reader.Skip( 12 ); // translation modes
+			twists = reader.Int32();
+			swingsY = reader.Int32();
+			swingsZ = reader.Int32();
+			reader.Skip( 8 + 12 ); // linear spring and limit
+		}
+
 		float Limit( int motion )
 		{
 			float limit = reader.Single();
 			reader.Skip( 8 ); // bounce, contact distance
 			return motion == Limited ? limit : 0;
 		}
-		reader.Skip( 8 + 12 + 8 ); // linear limits, twist spring
+		reader.Skip( 8 ); // twist spring
 		var twist = new Vector2( Limit( twists ), Limit( twists ) );
 		reader.Skip( 8 ); // swing spring
-		float swing = Math.Max( Limit( swingsY ), Limit( swingsZ ) );
-		return new( body, anchor, axis, twists == Free ? null : twist, swingsY == Free || swingsZ == Free ? null : swing );
+		float y = Limit( swingsY ), z = Limit( swingsZ );
+		// A circular cone halfway between the two limits minimizes the worst angular error.
+		float swing = (y + z) * 0.5f;
+		if ( twists != Free && twist == Vector2.Zero && swingsY != Free && swingsZ != Free && (y > 0) != (z > 0) )
+		{
+			// Only one swing axis moves. Represent it exactly as a hinge.
+			var hinge = y > 0 ? secondary : Vector3.Cross( axis, secondary );
+			if ( !hinge.IsNearZeroLength )
+			{
+				axis = hinge;
+				twist = new( -(y + z), y + z );
+				swing = 0;
+			}
+		}
+		reader.Skip( reader.Remaining - 12 ); // drives, projection and break thresholds
+		return new( body, anchor, axis, twists == Free ? null : twist, swingsY == Free || swingsZ == Free ? null : swing,
+			reader.Bool(), auto ? null : connected );
 	}
 }
 
