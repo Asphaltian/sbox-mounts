@@ -1,6 +1,6 @@
 namespace Source1.Tf2;
 
-public sealed class Mount : SourceGameMount
+public sealed partial class Mount : SourceGameMount
 {
 	protected override string ContentDirectory => "tf";
 	public override string Ident => "tf2";

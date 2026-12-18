@@ -1,11 +1,12 @@
 namespace Source1;
 
-/// <summary>Places successive particles along a path between two effect-local control points.</summary>
+/// <summary>Places successive particles along a path between two control points.</summary>
 [Category( "Source 1" )]
-public sealed class SourceParticleSequentialPath : SourceParticleInitializer
+public sealed class SourceParticleSequentialPath : SourceParticleInitializer, ITargetedEffect
 {
 	[Property] public Vector3 Start { get; set; }
 	[Property] public Vector3 End { get; set; }
+	[Property] public bool UseTarget { get; set; }
 	[Property] public float Midpoint { get; set; } = 0.5f;
 	[Property] public float Count { get; set; } = 100;
 	[Property] public float Spread { get; set; }
@@ -13,6 +14,11 @@ public sealed class SourceParticleSequentialPath : SourceParticleInitializer
 
 	float _fraction;
 	float _step;
+
+	public void SetTarget( SceneAnchor target )
+	{
+		if ( UseTarget ) End = WorldRotation.Inverse * (target.Position - WorldPosition);
+	}
 
 	protected override void OnEnabled()
 	{

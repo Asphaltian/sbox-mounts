@@ -57,16 +57,17 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, Lazy<PcfFil
 		return root;
 	}
 
-	bool TryMaterial( string material, out VmtFile source, out VmtParameters parameters, out SourceTexture texture )
+	bool TryMaterial( string material, bool rope, out VmtFile source, out VmtParameters parameters, out SourceTexture texture )
 	{
 		source = null;
 		parameters = default;
 		texture = null;
 		try
 		{
-			source = Host.GetSourceMaterial( material ).Source;
+			var asset = Host.GetSourceMaterial( material );
+			source = asset.Source;
 			parameters = new VmtParameters( VmtFile.SelectParameters( source ), material );
-			var path = parameters.String( "$basetexture" );
+			var path = rope ? asset.BeamTexturePath : asset.BaseTexturePath;
 			if ( string.IsNullOrWhiteSpace( path ) )
 			{
 				unsupported.Add( $"{source.ShaderName} material without a base texture: {material}" );
@@ -393,8 +394,10 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, Lazy<PcfFil
 					parent.VelocityScale = op.Number( "Inherited Velocity Scale" );
 					break;
 				case "position along path sequential":
+					var endPoint = (int)op.Number( "end control point number" );
+					var localEnd = TryLocalPoint( endPoint, out var end );
 					if ( !TryLocalPoint( (int)op.Number( "start control point number" ), out var start )
-						|| !TryLocalPoint( (int)op.Number( "end control point number" ), out var end )
+						|| (!localEnd && endPoint != 1)
 						|| op.Number( "bulge" ) != 0 || op.Boolean( "Use sequential CP pairs between start and end point" ) || op.Boolean( "Save Offset" ) )
 					{
 						Skip( op );
@@ -403,6 +406,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, Lazy<PcfFil
 					var path = AddInitializer<SourceParticleSequentialPath>();
 					path.Start = start;
 					path.End = end;
+					path.UseTarget = !localEnd;
 					path.Midpoint = op.Number( "mid point position", 0.5f );
 					path.Count = op.Number( "particles to map from start to end", 100 );
 					path.Loop = op.Boolean( "restart behavior (0 = bounce, 1 = loop )", true );
@@ -1204,7 +1208,7 @@ internal sealed class SourceParticlePrefabLoader( string sourcePath, Lazy<PcfFil
 
 			var material = system.Text( "material" );
 			if ( string.IsNullOrWhiteSpace( material ) ) return;
-			if ( !loader.TryMaterial( material, out var source, out var parameters, out var sourceTexture ) ) return;
+			if ( !loader.TryMaterial( material, name == "render_rope", out var source, out var parameters, out var sourceTexture ) ) return;
 
 			// Visibility-proxy flashes are camera effects. Their flat texture would draw as a world-space rectangle.
 			if ( parameters.Boolean( "$ignorez" ) && op.Number( "Visibility Proxy Input Control Point Number", -1 ) >= 0 )
