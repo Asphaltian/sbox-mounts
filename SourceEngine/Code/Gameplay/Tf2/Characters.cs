@@ -64,6 +64,7 @@ public static partial class Characters
 			Build = p =>
 			{
 				var npc = p.Npc<Character>();
+				npc.Blue = blue;
 				npc.Footstep = footstep;
 				npc.PlayerClass = voice;
 				if ( voice is not null && string.IsNullOrEmpty( voicePrefix ) )

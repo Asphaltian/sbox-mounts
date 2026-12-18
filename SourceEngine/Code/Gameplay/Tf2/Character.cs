@@ -6,6 +6,7 @@ namespace Source1.Tf2;
 [Category( "Team Fortress 2" )]
 public sealed partial class Character : CreatureNpc
 {
+	[Property] public bool Blue { get; set; }
 	[Property] public string Footstep { get; set; }
 	[Property] public bool TimedFootsteps { get; set; }
 

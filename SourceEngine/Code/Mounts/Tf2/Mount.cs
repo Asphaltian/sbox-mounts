@@ -14,6 +14,16 @@ public sealed partial class Mount : SourceGameMount
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
 		ammo == "TF_AMMO_PRIMARY" ? ("Primary Ammo", 200) : base.AmmoDefaults( ammo );
 
+	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
+	{
+		if ( entity.Get( "classname" ) != "filter_activator_tfteam" || entity.Get( "targetname" ) is not { Length: > 0 } name ) return null;
+
+		var filter = new GameObject( world, true, name ).AddComponent<TeamFilter>();
+		filter.Team = entity.Integer( "TeamNum" );
+		filter.Negated = entity.Get( "Negated" ) is "1" or "Disallow entities that match criteria";
+		return filter;
+	}
+
 	internal override void PlayNpcEvent( Sandbox.Npcs.BaseNpc npc, SourceModelSequenceData sequence, SourceModelSequenceData.Event evt, AnimationPlayer player )
 	{
 		if ( evt.Id == 7001 && npc is Character actor ) actor.PlayFootstep( evt.Options == "left" );
