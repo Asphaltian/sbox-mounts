@@ -124,21 +124,26 @@ partial class MapLoader
 
 		private void LinkBallSockets()
 		{
-			// Resolve named bodies after all props exist. An empty second attachment pins the joint to the world.
+			// Either end of a Source constraint can be the world. Resolve the other after all props exist.
 			foreach ( var entity in bsp.Entities )
 			{
-				if ( entity.Get( "classname" ) != "phys_ballsocket" || entity.Integer( "spawnflags" ) != 0 ) continue;
-				var name = entity.Get( "attach1" );
-				if ( string.IsNullOrWhiteSpace( name ) || !string.IsNullOrWhiteSpace( entity.Get( "attach2" ) ) ) continue;
+				if ( entity.Get( "classname" ) != "phys_ballsocket" ) continue;
+				const int disableCollision = 1;
+				var flags = entity.Integer( "spawnflags" );
+				if ( (flags & ~disableCollision) != 0 ) continue;
+				var first = entity.Get( "attach1" );
+				var second = entity.Get( "attach2" );
+				if ( string.IsNullOrWhiteSpace( first ) == string.IsNullOrWhiteSpace( second ) ) continue;
+				var name = string.IsNullOrWhiteSpace( first ) ? second : first;
 				var prop = World.Scene.Directory.FindByName( name ).FirstOrDefault( o => o.Tags.Has( "source1_entity" ) );
 				if ( prop?.GetComponent<Prop>( true ) is not { IsStatic: false } && prop?.GetComponent<Rigidbody>( true ) is null ) continue;
 
 				var pivot = new GameObject( prop, false, "phys_ballsocket" );
 				pivot.WorldPosition = World.WorldTransform.PointToWorld( entity.Vector( "origin" ) );
 				var joint = pivot.AddComponent<BallJoint>();
-				joint.EnableCollision = true;
-				joint.BreakForce = entity.Number( "forcelimit" );
-				joint.BreakTorque = entity.Number( "torquelimit" );
+				joint.EnableCollision = (flags & disableCollision) == 0;
+				// Source stores force limits in pounds. Ball sockets have no torque limit.
+				joint.BreakForce = entity.Number( "forcelimit" ) / 2.2f;
 				pivot.Enabled = true;
 			}
 		}
