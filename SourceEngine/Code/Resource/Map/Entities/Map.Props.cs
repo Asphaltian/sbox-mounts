@@ -112,6 +112,7 @@ partial class MapLoader
 			{
 				ParentMovers();
 				LinkCableAnchors();
+				LinkBallSockets();
 				if ( propDoors.Count > 1 ) LinkPropDoors();
 				BuildPostProcessing();
 				WireEntityIO();
@@ -119,6 +120,27 @@ partial class MapLoader
 			parent.Enabled = true;
 			foreach ( var (entity, projected) in authoredDecals )
 				BuildAuthoredDecal( entity, projected );
+		}
+
+		private void LinkBallSockets()
+		{
+			// Resolve named bodies after all props exist. An empty second attachment pins the joint to the world.
+			foreach ( var entity in bsp.Entities )
+			{
+				if ( entity.Get( "classname" ) != "phys_ballsocket" || entity.Integer( "spawnflags" ) != 0 ) continue;
+				var name = entity.Get( "attach1" );
+				if ( string.IsNullOrWhiteSpace( name ) || !string.IsNullOrWhiteSpace( entity.Get( "attach2" ) ) ) continue;
+				var prop = World.Scene.Directory.FindByName( name ).FirstOrDefault( o => o.Tags.Has( "source1_entity" ) );
+				if ( prop?.GetComponent<Prop>( true ) is not { IsStatic: false } && prop?.GetComponent<Rigidbody>( true ) is null ) continue;
+
+				var pivot = new GameObject( prop, false, "phys_ballsocket" );
+				pivot.WorldPosition = World.WorldTransform.PointToWorld( entity.Vector( "origin" ) );
+				var joint = pivot.AddComponent<BallJoint>();
+				joint.EnableCollision = true;
+				joint.BreakForce = entity.Number( "forcelimit" );
+				joint.BreakTorque = entity.Number( "torquelimit" );
+				pivot.Enabled = true;
+			}
 		}
 
 		private Model LoadModel( string path )
