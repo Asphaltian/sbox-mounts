@@ -113,7 +113,7 @@ public class Launcher : Gun
 
 	public override void PrimaryAttack()
 	{
-		if ( IsHeld && Round is (Payload.Arrow or Payload.Sticky or Payload.Cannonball) && Input.Down( "attack1" ) )
+		if ( HasOwner && Round is (Payload.Arrow or Payload.Sticky or Payload.Cannonball) && Input.Down( "attack1" ) )
 		{
 			BeginCharge();
 			return;

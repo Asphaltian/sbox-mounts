@@ -5,6 +5,37 @@ namespace Source1.Tf2;
 [Category( "Team Fortress 2" )]
 public class Gun : BulletWeapon
 {
+	// TF2 mercenaries animate each shell as the weapon loads it.
+	protected override bool TimeNpcReloadFromAnimation => false;
+	public override bool CanReload() => (!NpcControlled || NextPrimaryFire <= 0) && base.CanReload();
+
+	float? _reloadStart;
+	TimeUntil _firstInsert;
+	internal bool ReloadGestureActive => IsReloading && (_reloadStart is null || _firstInsert <= 0);
+
+	protected override void OnReloadStarted()
+	{
+		// TF_RELOAD_START opens the weapon. TF_RELOADING then starts the third-person
+		// gesture and loads the first shell after one insert cycle.
+		if ( Networking.IsHost && NpcControlled && IncrementalReloading )
+		{
+			_reloadStart = ReloadStartTime;
+			_firstInsert = ReloadStartTime;
+			ReloadStartTime += ReloadTime;
+		}
+		base.OnReloadStarted();
+	}
+
+	protected override void OnReloadFinished()
+	{
+		if ( _reloadStart is { } start )
+		{
+			ReloadStartTime = start;
+			_reloadStart = null;
+		}
+		base.OnReloadFinished();
+	}
+
 	internal override bool UseDefaultMuzzleFlash => !string.IsNullOrEmpty( MuzzleFlashParticle );
 	internal override string WorldMuzzleAttachment => "muzzle";
 	internal override bool PerPelletTracers => true;
@@ -22,6 +53,7 @@ public class Gun : BulletWeapon
 	protected override void DrawTracer( Vector3 start, Vector3 end )
 	{
 		if ( Setup.Data is not WeaponData { Tracer: { Length: > 0 } tracer } ) return;
+		if ( Holder is Character { Blue: true } ) tracer = tracer.Replace( "_red", "_blue" );
 		if ( WeaponModel is ViewModel view ) view.QueueParticle( tracer, view.MuzzleAttachment, end );
 		else if ( WeaponModel?.MuzzleGameObject is { } muzzle )
 			MountedEffects.Spawn( tracer, muzzle.WorldTransform, "tf2", end );

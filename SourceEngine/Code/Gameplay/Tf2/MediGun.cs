@@ -37,6 +37,8 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 	}
 
 	public override void PrimaryAttack() => Firing = true;
+	internal bool Healing => Firing;
+	internal void StopHealing() => Firing = false;
 
 	protected override void Think()
 	{
@@ -94,7 +96,7 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 	{
 		base.OnFixedUpdate();
 		if ( !Networking.IsHost ) return;
-		if ( !Firing || !IsActive || !HasOwner )
+		if ( !Firing || !IsActive || !IsHeld )
 		{
 			Patient = null;
 			_healTime = 0;
@@ -106,12 +108,13 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 		_healTime = 0;
 
 		// Keep the beam connected while the Medic looks around, up to the longer break distance.
-		var aim = IsProxy ? Owner.EyeTransform.ForwardRay : AimRay;
+		var aim = IsProxy && HasOwner ? Owner.EyeTransform.ForwardRay : AimRay;
 		if ( !Connected( aim.Position ) )
 		{
 			var hit = BulletTrace( aim, Ballistics.Range, 4 ).Run();
 			Patient = hit.GameObject?.GetComponentInParent<PlayerController>()?.GameObject
 				?? hit.GameObject?.GetComponentInParent<Sandbox.Npcs.BaseNpc>()?.GameObject;
+			if ( Holder is Character npc && Patient.IsValid() && npc.GetDisposition( Patient ) != Sandbox.Npcs.Disposition.Friendly ) Patient = null;
 		}
 		if ( Npcs.HealthOf( Patient ) is not { Health: > 0 } health )
 		{
@@ -167,7 +170,11 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 		{
 			StopChargeEffect();
 			_chargedMuzzle = chargedMuzzle;
-			if ( chargedMuzzle.IsValid() ) _chargeEffect = MountedEffects.Attach( "medicgun_invulnstatus_fullcharge_red", chargedMuzzle, "tf2" );
+			if ( chargedMuzzle.IsValid() )
+			{
+				var team = Holder is Character { Blue: true } ? "blue" : "red";
+				_chargeEffect = MountedEffects.Attach( $"medicgun_invulnstatus_fullcharge_{team}", chargedMuzzle, "tf2" );
+			}
 		}
 		if ( _boosted != (BoostEnds > 0) )
 		{
@@ -199,12 +206,12 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 				{
 					MedicBoost.Resistance => "WeaponMedigun_Vaccinator.Healing",
 					MedicBoost.Healing => "Weapon_Quick_Fix.Healing",
-					_ => IsProxy ? "WeaponMedigun.HealingWorld" : "WeaponMedigun.HealingHealer"
+					_ => IsProxy || !HasOwner ? "WeaponMedigun.HealingWorld" : "WeaponMedigun.HealingHealer"
 				} );
 			}
 			else
 			{
-				Play( IsProxy ? "WeaponMedigun.HealingDetachWorld" : "WeaponMedigun.HealingDetachHealer" );
+				Play( IsProxy || !HasOwner ? "WeaponMedigun.HealingDetachWorld" : "WeaponMedigun.HealingDetachHealer" );
 				StopBeam();
 			}
 		}
@@ -220,7 +227,7 @@ public sealed class MediGun : Gun, Component.IDamageable.IEvents
 	void DrawBeam( GameObject muzzle )
 	{
 		if ( !muzzle.IsValid() ) { StopBeam(); return; }
-		_beam ??= new HealingBeam( GameObject, blue: false );
+		_beam ??= new HealingBeam( GameObject, Holder is Character { Blue: true } );
 		_beam.Update( muzzle.WorldPosition, muzzle.WorldRotation, Patient, _boosted );
 	}
 

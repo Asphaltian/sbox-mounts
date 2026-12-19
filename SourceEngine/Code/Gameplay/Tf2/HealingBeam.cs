@@ -24,6 +24,8 @@ sealed class HealingBeam( GameObject owner, bool blue )
 				path.Start = _effect;
 				path.End = _target;
 			}
+			foreach ( var path in _effect.GetComponentsInChildren<SourceParticleSequentialPath>() )
+				path.SetTarget( new SceneAnchor { Parent = _target } );
 		}
 		_effect.WorldTransform = new Transform( origin, direction );
 		_target.WorldPosition = Npcs.CapturePoint( patient );

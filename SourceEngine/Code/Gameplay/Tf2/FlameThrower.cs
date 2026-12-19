@@ -8,6 +8,8 @@ public sealed class FlameThrower : Gun, Component.IDamageable.IEvents
 	[Property] public string FlameParticle { get; set; } = "flamethrower";
 	[Property] public string SoundSet { get; set; }
 	[Sync] bool Firing { get; set; }
+	internal bool Deployed => Firing;
+	internal void StopFlames() => Firing = false;
 	[Sync( SyncFlags.FromHost )] float Rage { get; set; }
 	[Sync( SyncFlags.FromHost )] TimeUntil CritsUntil { get; set; }
 	string Variant => (Setup.Data as WeaponData)?.Item?.Name;
@@ -183,19 +185,28 @@ public sealed class FlameThrower : Gun, Component.IDamageable.IEvents
 		var critical = CritsUntil > 0;
 		UpdateAudio( critical );
 		var muzzle = WeaponModel?.MuzzleGameObject;
-		var effect = Firing ? FlameParticle : Variant switch
-		{
-			"rainblower" => "flamethrower_pilot_rainbow",
-			"phlogistinator" => "drg_phlo_idle",
-			_ => "flamethrower_pilot"
-		};
-		if ( Firing && critical ) effect = "drg_phlo_stream_crit";
-		if ( Firing && HasOwner && SourceWaterMap.IsUnderwater( Scene, Owner.EyeTransform.Position ) ) effect = "flamethrower_underwater";
+		var effect = FlameEffect( critical );
 		if ( _muzzle == muzzle && _particle == effect ) return;
 		if ( _flames.IsValid() ) ITemporaryEffect.DisableLoopingEffects( _flames );
 		_flames = muzzle.IsValid() ? MountedEffects.Attach( effect, muzzle, "tf2" ) : null;
 		_muzzle = muzzle;
 		_particle = effect;
+	}
+
+	string FlameEffect( bool critical )
+	{
+		if ( !Firing ) return Variant switch
+		{
+			"rainblower" => "flamethrower_pilot_rainbow",
+			"phlogistinator" => "drg_phlo_idle",
+			_ => "flamethrower_pilot"
+		};
+
+		var pyro = Holder as Character;
+		var eye = pyro?.EyePosition ?? Owner?.EyeTransform.Position;
+		if ( eye.HasValue && SourceWaterMap.IsUnderwater( Scene, eye.Value ) ) return "flamethrower_underwater";
+		if ( critical ) return "drg_phlo_stream_crit";
+		return FlameParticle == "flamethrower" && pyro is { Blue: true } ? "flamethrower_blue" : FlameParticle;
 	}
 
 	void UpdateAudio( bool critical )

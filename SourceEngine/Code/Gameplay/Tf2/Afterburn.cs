@@ -47,8 +47,10 @@ public sealed class Afterburn : Component
 	{
 		if ( Application.IsDedicatedServer || _flames.IsValid() == Burning ) return;
 		if ( !Burning ) { StopFlames(); return; }
-		var renderer = GetComponent<PlayerController>()?.Renderer ?? GetComponentInChildren<SkinnedModelRenderer>();
-		if ( renderer.IsValid() ) _flames = MountedEffects.Attach( "burningplayer_red", renderer.GameObject, "tf2" );
+		var victim = GetComponent<Character>();
+		var renderer = victim?.Renderer ?? GetComponent<PlayerController>()?.Renderer ?? GetComponentInChildren<SkinnedModelRenderer>();
+		if ( renderer.IsValid() )
+			_flames = MountedEffects.Attach( victim is { Blue: true } ? "burningplayer_blue" : "burningplayer_red", renderer.GameObject, "tf2" );
 	}
 
 	protected override void OnDisabled() => StopFlames();

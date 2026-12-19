@@ -263,12 +263,15 @@ public abstract partial class Building : Component, Component.IDamageable, Compo
 		return true;
 	}
 
-	internal void Wrench( PlayerController player )
+	internal void Wrench( PlayerController player ) => Wrench( player.GameObject, player.EyeTransform.Position );
+
+	internal void Wrench( GameObject wielder, Vector3 eye )
 	{
-		if ( !Networking.IsHost || !player.IsValid() || Blue || _nextService > 0 || State == BuildingState.Upgrading ) return;
+		if ( !Networking.IsHost || !wielder.IsValid() || DispositionOf( wielder ) != Disposition.Friendly
+			|| _nextService > 0 || State == BuildingState.Upgrading ) return;
 		var point = EyePosition;
-		if ( player.EyeTransform.Position.Distance( point ) > 96 ) return;
-		var trace = Scene.Trace.Ray( player.EyeTransform.Position, point ).IgnoreGameObjectHierarchy( player.GameObject ).WithoutTags( "trigger" ).Run();
+		if ( eye.Distance( point ) > 96 ) return;
+		var trace = Scene.Trace.Ray( eye, point ).IgnoreGameObjectHierarchy( wielder ).WithoutTags( "trigger" ).Run();
 		if ( trace.Hit && !trace.GameObject.IsDescendant( GameObject ) && trace.GameObject != GameObject ) return;
 		_nextService = 0.8f;
 		var contact = trace.EndPosition;

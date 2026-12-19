@@ -81,8 +81,11 @@ public sealed class LaunchedRound : Projectile
 		var facing = Rotation.LookAt( aim.Forward );
 		if ( spread > 0 ) facing *= new Angles( Game.Random.Float( -spread, spread ), Game.Random.Float( -spread, spread ), 0 ).ToRotation();
 		var (origin, velocity) = LaunchPath( weapon, aim.Position, facing, round, item, flight );
+		var trail = weapon.Holder is Tf2.Character { Blue: true } ? flight.Trail?.Replace( "_red", "_blue" ) : flight.Trail;
+		if ( round is Payload.Rocket or Payload.DirectHit && SourceWaterMap.IsUnderwater( weapon.Scene, origin ) )
+			trail = "rockettrail_underwater";
 		var shot = Spawn<LaunchedRound>( weapon.AttackInstigator, MountContent.OfWeapon( weapon ), origin, velocity,
-			damage, flight.Radius, flight.Model, flight.Trail, weapon );
+			damage, flight.Radius, flight.Model, trail, weapon );
 		shot._round = round;
 		shot._item = item;
 		shot._flight = flight;
@@ -97,6 +100,13 @@ public sealed class LaunchedRound : Projectile
 		return shot;
 	}
 
+	internal static Vector3 LeadTarget( Launcher weapon, Vector3 point, Vector3 velocity )
+	{
+		var flight = Profile( weapon.Round, weapon.Variant, 0 );
+		var time = weapon.GetMuzzleTransform().Position.Distance( point ) / flight.Speed;
+		return point + velocity * time + Vector3.Up * ((0.5f * flight.Gravity * time - flight.Lift) * time);
+	}
+
 	// Source offsets the physical launch point from the eye. Clip that short segment against
 	// cover before aiming at the crosshair, so a muzzle against a wall can't shoot through it.
 	static (Vector3 Origin, Vector3 Velocity) LaunchPath( Weapon weapon, Vector3 eye, Rotation facing, Payload round, string item, Flight flight )
@@ -104,6 +114,8 @@ public sealed class LaunchedRound : Projectile
 		var forward = facing.Forward;
 		var up = facing.Up;
 		var right = facing.Right;
+		if ( weapon.Holder is Character )
+			return (eye, forward * flight.Speed + up * flight.Lift);
 		var ducking = weapon.Owner.IsValid() && weapon.Owner.IsDucking;
 		var offset = round switch
 		{
@@ -138,6 +150,7 @@ public sealed class LaunchedRound : Projectile
 	protected override void OnStart()
 	{
 		base.OnStart();
+		if ( Renderer.IsValid() && Attacker?.GetComponent<Tf2.Character>() is { Blue: true } ) Renderer.MaterialGroup = "Skin 1";
 		if ( !Application.IsDedicatedServer && string.IsNullOrEmpty( ModelPath ) )
 			MountedEffects.Attach( TrailParticle, GameObject, MountName );
 	}
@@ -422,6 +435,9 @@ public sealed class LaunchedRound : Projectile
 
 	protected override float BlastDamageAt( GameObject target, Vector3 origin, Vector3 center, out Vector3 position )
 	{
+		position = center;
+		if ( Attacker.IsValid() && target != Attacker && Attacker.GetComponent<Tf2.Character>() is { } npc
+			&& npc.GetDisposition( target ) == Disposition.Friendly ) return 0;
 		var amount = base.BlastDamageAt( target, origin, center, out position );
 		if ( amount > 0 && target != Attacker && Npcs.IsCharacter( target ) )
 		{

@@ -6,6 +6,7 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 	[Property] public string Prefix { get; set; } = "";
 	[Property] public float SmackDelay { get; set; } = 0.2f;
 	[Property] public bool IsKnife { get; set; }
+	internal bool IsBackstab { get; private set; }
 	[Property] public bool IsWrench { get; set; }
 	[Property] public Payload? Ball { get; set; }
 
@@ -68,11 +69,11 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 		return toward.Dot( facing ) > 0 && toward.Dot( forward ) > 0.5f && forward.Dot( facing ) > -0.3f;
 	}
 
-	string SwingClip( bool right, bool backstab )
+	string SwingClip( bool right )
 	{
 		if ( Fists ) return Prefix + (right ? "swing_right" : "swing_left");
 		if ( Slap ) return Game.Random.Int( 0, 2 ) switch { 0 => "slap", 1 => "slap2", _ => "slap3" };
-		if ( backstab ) return Prefix + "backstab";
+		if ( IsBackstab ) return Prefix + "backstab";
 		if ( IsKnife ) return Prefix + (Game.Random.Int( 0, 2 ) switch { 0 => "stab_a", 1 => "stab_b", _ => "stab_c" });
 		if ( SingleSwing ) return Prefix + "swing";
 		// Gunslinger's second swing and other weapons' third swings are critical attacks.
@@ -91,10 +92,11 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 	{
 		var aim = AimRay;
 		var hit = IsKnife ? TraceSwing( aim ) : default;
-		var backstab = IsKnife && CanBackstab( aim, hit );
+		// The swing event, animation and damage all use the same knife trace.
+		IsBackstab = IsKnife && CanBackstab( aim, hit );
 		_raised = _backhand = false;
 		SetNextPrimaryFire( SwingDelay );
-		MeleeSwingEffects( aim.Position, aim.Project( Range ), right, true, SwingClip( right, backstab ), backstab ? "burst" : "melee_miss" );
+		MeleeSwingEffects( aim.Position, aim.Project( Range ), right, true, SwingClip( right ), IsBackstab ? "burst" : "melee_miss" );
 
 		// Spy checks and strikes immediately. Other weapons trace where the player aims at contact.
 		if ( IsKnife ) Strike( aim, hit );
@@ -130,9 +132,11 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 	void Strike( Ray aim, SceneTraceResult hit )
 	{
 		if ( !hit.Hit || !hit.GameObject.IsValid() ) return;
-		if ( IsWrench && hit.GameObject.GetComponentInParent<Building>() is { Blue: false } building )
+		if ( IsWrench && hit.GameObject.GetComponentInParent<Building>() is { } building
+			&& building.Blue == (Holder is Character { Blue: true }) )
 		{
-			Service( building );
+			if ( Holder is Character npc ) building.Wrench( npc.GameObject, npc.EyePosition );
+			else Service( building );
 			return;
 		}
 		if ( Slap ) SlapSound( hit.HitPosition, _backhand, Npcs.IsCharacter( hit.GameObject ) );
@@ -160,7 +164,7 @@ public class Melee : MeleeWeapon, Component.IDamageable.IEvents
 
 	protected override void ApplySwing( SceneTraceResult contact, float damage )
 	{
-		if ( IsKnife && CanBackstab( AimRay, contact ) && contact.GameObject.GetComponentInParent<IDamageable>() is { } victim )
+		if ( IsBackstab && contact.GameObject.GetComponentInParent<IDamageable>() is { } victim )
 			damage = System.Math.Max( damage, victim.Health * 6 );
 		if ( Variant == "shahanshah" && Npcs.HealthOf( Attacker ) is { } owner )
 			damage *= owner.Health < owner.MaxHealth * 0.5f ? 1.25f : 0.75f;

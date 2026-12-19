@@ -8,6 +8,21 @@ public sealed class SniperRifle : Gun, PlayerController.IEvents
 {
 	string Rifle => (Setup.Data as WeaponData)?.Item.Name;
 	bool Classic => Rifle == "classic";
+	internal bool Scoped => IsZoomed;
+
+	internal bool ReadyToSnipe()
+	{
+		if ( _unzoom.HasValue && _unzoom > 0 ) return false;
+		if ( _unzoom.HasValue ) LowerScope();
+		if ( !IsZoomed && NextPrimaryFire <= 0 ) SetZoom( 1 );
+		return IsZoomed && _aimTime > 0.65f;
+	}
+
+	internal void LowerScope()
+	{
+		_unzoom = null;
+		SetZoom( 0 );
+	}
 	bool ShowScope => IsZoomed && HasOwner && !Owner.ThirdPerson;
 	TimeSince _aimTime;
 	float _lookScale = 1;

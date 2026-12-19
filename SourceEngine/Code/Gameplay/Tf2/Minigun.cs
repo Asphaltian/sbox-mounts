@@ -26,6 +26,8 @@ public sealed class Minigun : Gun, Component.IDamageable.IEvents, PlayerControll
 	[Property] public string SoundSet { get; set; } = "Weapon_Minigun";
 	string Variant => (Setup.Data as WeaponData)?.Item?.Name;
 	bool SpunUp => State is SpinState.Spinning or SpinState.Firing;
+	internal bool Deployed => State != SpinState.Idle;
+	internal void ReleaseTrigger() => State = SpinState.Idle;
 
 	internal override bool ShouldPlayIdle => State == SpinState.Idle;
 	internal override IEnumerable<(string Name, bool Loop)> AdditionalViewSequences =>

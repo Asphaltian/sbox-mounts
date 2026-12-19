@@ -41,7 +41,7 @@ public sealed partial class SentryGun
 		if ( (!directed || controller.Rockets) && Level == 3 && Rockets > 0 && _nextRocket <= 0 && Renderer.GetAttachment( "rocket_l" ) is { } port )
 		{
 			Projectile.Spawn<SentryRocket>( GameObject, "tf2", port.Position, (point - port.Position).Normal * 1100, 100, 146,
-				"models/buildables/sentry3_rockets.mdl", "rockettrail" );
+				"models/buildables/sentry3_rockets.mdl", SourceWaterMap.IsUnderwater( Scene, port.Position ) ? "rockettrail_underwater" : "rockettrail" );
 			Rockets--;
 			_nextRocket = directed ? 2.25f : 3;
 			RocketFired();
@@ -152,6 +152,14 @@ public sealed class SentryRocket : Projectile
 {
 	protected override float TraceRadius => 0;
 	protected internal override BlastMode Blast => BlastMode.Traced;
+
+	protected override void AttachTrail( Vector3 tail )
+	{
+		base.AttachTrail( tail );
+		// MONOCULUS has a critical effect at the projectile's center in addition to its tail.
+		if ( Attacker?.GetComponent<MonsterAttack>()?.Attack == MonsterAttack.Style.Monoculus )
+			MountedEffects.Attach( "eyeboss_projectile", Visual, MountName );
+	}
 
 	protected override float BlastDamageAt( GameObject target, Vector3 origin, Vector3 center, out Vector3 position )
 	{

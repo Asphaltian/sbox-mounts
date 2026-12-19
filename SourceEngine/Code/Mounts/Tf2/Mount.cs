@@ -14,6 +14,18 @@ public sealed partial class Mount : SourceGameMount
 	private protected override (string Title, int? Capacity) AmmoDefaults( string ammo ) =>
 		ammo == "TF_AMMO_PRIMARY" ? ("Primary Ammo", 200) : base.AmmoDefaults( ammo );
 
+	internal override void ApplyWeaponDefaults( BaseCombatWeapon weapon, WeaponSetup setup, string worldModel )
+	{
+		// Apply robot_giant.pop attributes after the weapon script has supplied the base values.
+		if ( weapon.Holder is not Character npc || npc.GetComponent<Mercenary>() is not { Giant: true } ) return;
+		switch ( weapon )
+		{
+			case Launcher { Round: Payload.Grenade }: weapon.PrimaryDelay *= 0.75f; break;
+			case Minigun: setup.NpcDamageScale = 1.5f; break;
+			case MediGun: setup.NpcDamageScale = 200; break;
+		}
+	}
+
 	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
 	{
 		if ( entity.Get( "classname" ) != "filter_activator_tfteam" || entity.Get( "targetname" ) is not { Length: > 0 } name ) return null;
