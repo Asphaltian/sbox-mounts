@@ -209,7 +209,7 @@ public abstract partial class Projectile : Component
 		}
 
 		var trace = Scene.Trace.Ray( WorldPosition, end )
-			.IgnoreGameObjectHierarchy( FlightIgnoreRoot ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "projectile", "trigger" ).UseHitboxes();
+			.IgnoreGameObjectHierarchy( FlightIgnoreRoot ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "projectile", "trigger", "playerclip" ).UseHitboxes();
 		var tr = TraceFlight( FlightHull( trace ) );
 		WaterImpact.ProjectileCrossing( Scene, WorldPosition, tr.EndPosition );
 		WorldPosition = tr.EndPosition;
@@ -255,7 +255,7 @@ public abstract partial class Projectile : Component
 
 		SceneTraceResult TraceFace( Vector3 start, Vector3 end ) => Scene.Trace.Ray( start, end )
 			.IgnoreGameObjectHierarchy( GameObject ).IgnoreGameObjectHierarchy( FlightIgnoreRoot )
-			.WithoutTags( "projectile", "trigger" ).UseHitboxes( contact.Collider is null ).Run();
+			.WithoutTags( "projectile", "trigger", "playerclip" ).UseHitboxes( contact.Collider is null ).Run();
 		bool OnSurface( SceneTraceResult result ) => result.Hit && !result.StartedSolid && result.GameObject == surface;
 
 		var face = TraceFace( contact.StartPosition, center + Velocity.Normal * 16 );
