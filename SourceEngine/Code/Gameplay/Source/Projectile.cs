@@ -219,10 +219,13 @@ public abstract partial class Projectile : Component
 	/// <summary>False once the projectile has stopped flying (a stuck bolt).</summary>
 	protected virtual bool Simulate() => true;
 
+	/// <summary>Model-space axis that points away from the surface when attached.</summary>
+	protected virtual Vector3 ContactAxis => Vector3.Up;
+
 	protected Transform SnapToContact( SceneTraceResult contact, float offset )
 	{
 		var position = contact.EndPosition + contact.Normal * offset;
-		var rotation = Rotation.LookAt( contact.Normal ) * Rotation.FromPitch( 90 );
+		var rotation = Rotation.LookAt( contact.Normal ) * Rotation.FromToRotation( ContactAxis, Vector3.Forward );
 		var pose = new Transform( position, rotation, WorldScale );
 		WorldTransform = pose;
 		// End the flight interpolation before showing the attached pose.
