@@ -143,7 +143,6 @@ abstract partial class GameMount
 					}
 					hasSun = true;
 					break;
-				case "light_barn":
 				case "light_rect":
 				case "light_ortho":
 				case "light_omni":

@@ -23,23 +23,7 @@ abstract partial class GameMount
 		// light, frame its footprint at the far plane, without adding another sun.
 		var spot = go.AddComponent<SpotLight>();
 		spot.Radius = range;
-		if ( entity.TypeName == "light_barn" )
-		{
-			// Fit a circular spot to the sheared barn doors at the far plane.
-			var size = entity.GetValue( "size_params", new Vector3( 16, 16, 0.0625f ) );
-			var shear = entity.GetValue<Vector2>( "shear" );
-			var axis = new Vector3( range, shear.x, shear.y );
-			go.LocalRotation *= Rotation.LookAt( axis );
-			spot.Radius = axis.Length;
-			var extent = new Vector2( size.x, size.y ) * (1 + range * size.z);
-			var soft = new Vector2( entity.GetValue( "soft_x", 0.25f ), entity.GetValue( "soft_y", 0.25f ) );
-			spot.ConeOuter = Cone( extent );
-			spot.ConeInner = Cone( extent * (Vector2.One - soft) );
-
-			// Preserve the projected area of the elliptical aperture.
-			float Cone( Vector2 width ) => MathF.Atan2( 0.5f * MathF.Sqrt( width.x * width.y ), spot.Radius ).RadianToDegree();
-		}
-		else if ( entity.TypeName == "light_rect" )
+		if ( entity.TypeName == "light_rect" )
 		{
 			spot.ConeInner = 80;
 			spot.ConeOuter = 89;
@@ -70,14 +54,12 @@ abstract partial class GameMount
 		if ( entity.GetValue( "rendertransmissive", 1 ) == 0 ) light.Contribution &= ~Light.LightContribution.Transmissive;
 
 		// Newer light entities store fog intensity in stops. Older lights use a linear multiplier.
-		var modern = UsesLightUnits( entity );
+		var modern = entity.TypeName is "light_omni2" or "light_rect";
 		var mode = modern ? entity.GetValue<int>( "fog" ) : entity.GetValue( "foglighting", 2 );
 		light.FogMode = mode < 2 ? Light.FogInfluence.Disabled :
 			mode == 3 || entity.GetValue( "fogshadows", -1 ) == 0 ? Light.FogInfluence.WithoutShadows : Light.FogInfluence.Enabled;
 		light.FogStrength = modern ? MathF.Pow( 2, entity.GetValue<float>( "fogstrength" ) ) : entity.GetValue( "fogcontributionstrength", 1f );
 	}
-
-	static bool UsesLightUnits( MapLoader.ObjectEntry entity ) => entity.TypeName is "light_omni2" or "light_rect" or "light_barn";
 
 	static Color LinearColor( MapLoader.ObjectEntry entity, string key ) =>
 		((Color32)entity.GetValue( key, Color.White )).ToColor( srgb: true );
@@ -85,7 +67,7 @@ abstract partial class GameMount
 	static Color LightColor( MapLoader.ObjectEntry entity )
 	{
 		var brightness = entity.GetValue( "brightness", 1f );
-		if ( UsesLightUnits( entity ) )
+		if ( entity.TypeName is "light_omni2" or "light_rect" )
 			brightness = MathF.Pow( 2, brightness ) * entity.GetValue( "brightnessscale", 1f );
 
 		return (LinearColor( entity, "color" ) * brightness).WithAlpha( 1 );
