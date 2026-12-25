@@ -30,6 +30,7 @@ sealed class SmokeGrid( Scene scene, Vector3 origin )
 	readonly SceneTrace obstacles = scene.Trace.WithoutTags( "trigger", "playerclip", "player", "playercontroller", "npc", "projectile" );
 	readonly Cell[] grid = new Cell[Count];
 	readonly List<int> sources = new( SourceCount );
+	readonly Dictionary<PhysicsBody, (Transform Transform, List<int> Cells)> obstructions = new();
 	internal readonly List<int> Cells = new();
 	internal int Frame { get; private set; }
 
@@ -90,7 +91,15 @@ sealed class SmokeGrid( Scene scene, Vector3 origin )
 		// A diagonal sweep can clip a corner while the destination is empty.
 		// Only cache hits confined to the source and destination cells.
 		if ( Math.Abs( i - from ) is 0 or 1 or Side or Layer )
+		{
 			grid[i].State = State.Solid;
+			if ( hit.Body is { BodyType: not PhysicsBodyType.Static } body )
+			{
+				if ( !obstructions.TryGetValue( body, out var entry ) )
+					obstructions[body] = entry = (body.Transform, []);
+				entry.Cells.Add( i );
+			}
+		}
 		return false;
 	}
 
@@ -313,6 +322,14 @@ sealed class SmokeGrid( Scene scene, Vector3 origin )
 
 	internal void Step()
 	{
+		// Only invalidate the cells of a prop that moved or was removed.
+		foreach ( var (body, entry) in obstructions )
+		{
+			if ( body.IsValid && body.Transform == entry.Transform ) continue;
+			foreach ( int i in entry.Cells ) grid[i].State = State.Unknown;
+			obstructions.Remove( body );
+		}
+
 		if ( Frame > 0 && Frame <= Stop )
 		{
 			float source = Frame < Stop ? Full : 0;
