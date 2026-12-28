@@ -202,12 +202,13 @@ public static class Machines
 			Build = p =>
 			{
 				var npc = p.Npc<Rollermine>();
+				p.Root.Tags.Add( "physgun_freezable" );
 				var sensesLayer = p.Root.GetComponent<SensesLayer>( true );
 				sensesLayer.HearingRange = 800;
-				sensesLayer.SightRange = 1500;
+				sensesLayer.SightRange = 2048;
 				var rigidbody = p.Root.GetComponent<Rigidbody>( true );
-				rigidbody.AngularDamping = 1.5f;
-				rigidbody.LinearDamping = 0.3f;
+				rigidbody.AngularDamping = 2;
+				rigidbody.LinearDamping = 0.01f;
 				rigidbody.Locking = rigidbody.Locking with { Pitch = false, Roll = false };
 				rigidbody.MotionEnabled = true;
 
@@ -215,7 +216,9 @@ public static class Machines
 				var sphereCollider = p.Root.AddComponent<SphereCollider>();
 				sphereCollider.Elasticity = 0.3f;
 				sphereCollider.Friction = 0.8f;
-				sphereCollider.Radius = 10;
+				// Approximate roller.phy's main hull with a smooth rolling surface.
+				// The open and closed models share the same physics.
+				sphereCollider.Radius = 11.25f;
 				p.Root.AddComponent<IdleAnimation>();
 				p.Renderer.BodyGroups = 1;
 			}
