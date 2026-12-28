@@ -295,7 +295,10 @@ public static class Machines
 				var npcRangedEffects = p.Root.AddComponent<NpcRangedEffects>();
 				npcRangedEffects.MuzzleAttachment = "MiniGun";
 				npcRangedEffects.FireSound = "NPC_Strider.FireMinigun";
-				p.Renderer.LocalPosition = new( 0, 0, 480 );
+				// combine_strider's origin is 506 units above its feet. Expose the offset to
+				// the spawn preview so it places the navigation root at ground level.
+				p.Renderer.LocalPosition = Vector3.Up * 506;
+				p.Renderer.Enabled = true;
 				p.Box( 100, 480 );
 			}
 		};
