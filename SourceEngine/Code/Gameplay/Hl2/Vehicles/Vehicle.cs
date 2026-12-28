@@ -16,6 +16,11 @@ public abstract partial class Vehicle : BaseChair
 			Description = "Sprint to boost, jump to handbrake. Hold secondary fire to charge the Gauss cannon.",
 			Build = Buggy.Build
 		};
+		yield return new( "hl2", EntityKind.Vehicle, "jalopy", "Jalopy", "models/vehicle.mdl", "idle" )
+		{
+			Description = "Half-Life 2: Episode Two. Sprint to boost, jump to handbrake.",
+			Build = Jalopy.Build
+		};
 		yield return new( "hl2", EntityKind.Vehicle, "airboat", "Airboat", "models/airboat.mdl", "idle" )
 		{
 			Description = "Skims across water and land. Release primary fire to recharge the pulse gun.",
@@ -31,7 +36,7 @@ public abstract partial class Vehicle : BaseChair
 		root.Tags.Add( "vehicle" );
 		GameObject Point( string name, Vector3 position ) => new( root, true, name ) { LocalPosition = position };
 
-		// Both imported models face +Y. Keep the seat and physics in the controller's +X forward frame.
+		// Imported models face +Y. Keep the seat and physics in the controller's +X forward frame.
 		var chassis = Point( "Chassis", Vector3.Zero );
 		chassis.LocalRotation = Rotation.FromYaw( -90 );
 		// An animated child collider would rebuild its shapes and reset body interpolation every frame.
@@ -107,50 +112,67 @@ public abstract partial class Vehicle : BaseChair
 	void Drive( PlayerController player, ushort keys, bool lights )
 	{
 		if ( !player.IsValid() || player != GetOccupant() || (player.Network.Owner ?? Connection.Host) != Rpc.Caller ) return;
-		_driver = player;
+		SetDriver( player );
 		_controls = (Controls)keys;
 		if ( lights ) Headlights = !Headlights;
 	}
+
+	void SetDriver( PlayerController driver )
+	{
+		if ( _driver == driver ) return;
+		_driver = driver;
+		_controls = 0;
+		OnDriverChanged( driver );
+	}
+
+	protected virtual void OnDriverChanged( PlayerController driver ) { }
 
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || !Body.IsValid() || !Body.PhysicsBody.IsValid() ) return;
 		var driver = GetOccupant();
 		_speedBeforeStep = Body.Velocity.Length;
-		if ( _driver != driver || !driver.IsValid() )
-		{
-			_driver = driver;
-			_controls = 0;
-		}
+		SetDriver( driver );
 
 		if ( !driver.IsValid() ) Headlights = false;
 		Running = driver.IsValid() && WorldRotation.Up.z > 0 && CanRun();
 		Throttle = Running ? (Held( Controls.Forward ) ? 1 : 0) - (Held( Controls.Reverse ) ? 1 : 0) : 0;
-		var clamped = false;
-		if ( Running )
-		{
-			var sight = SightLine( driver, Held( Controls.ThirdPerson ) );
-			var aim = TargetAngles( sight );
-			var limited = LimitAim( aim );
-			clamped = limited != aim;
-			GunAngles = MoveGun( GunAngles, limited );
-		}
-		UpdateWeapon( driver, clamped );
+		if ( Gun is not null ) AimWeapon( driver );
 		if ( Body.MotionEnabled && (Running || !Body.Sleeping) )
 			Simulate();
 	}
 
 	[Sync( SyncFlags.FromHost )] protected bool Running { get; private set; }
-	[Sync( SyncFlags.FromHost )] bool Headlights { get; set; }
+	[Sync( SyncFlags.FromHost )] protected bool Headlights { get; private set; }
 	[Sync( SyncFlags.FromHost | SyncFlags.Interpolate )] protected float Steering { get; set; }
 
 	[Sync( SyncFlags.FromHost )] protected int Throttle { get; private set; }
 	protected int Turn => Running ? (Held( Controls.Left ) ? 1 : 0) - (Held( Controls.Right ) ? 1 : 0) : 0;
 	protected virtual bool CanRun() => true;
 	protected abstract void Simulate();
-	protected abstract void UpdateWeapon( PlayerController driver, bool clamped );
+
+	protected sealed record WeaponMount( string BodyGroup, Vector3 Pivot, float Length, float Range, Vector2 Pitch, Vector2 Yaw )
+	{
+		public Vector2 Limit( Vector2 aim ) => new( aim.x.Clamp( Pitch.x, Pitch.y ), aim.y.Clamp( Yaw.x, Yaw.y ) );
+	}
+
+	protected virtual WeaponMount Gun => null;
+	protected virtual void UpdateWeapon( PlayerController driver, bool clamped ) { }
 
 	[Sync( SyncFlags.FromHost | SyncFlags.Interpolate )] protected Vector2 GunAngles { get; set; }
+
+	void AimWeapon( PlayerController driver )
+	{
+		var clamped = false;
+		if ( Running )
+		{
+			var aim = TargetAngles( SightLine( driver, Held( Controls.ThirdPerson ) ) );
+			var limited = Gun.Limit( aim );
+			clamped = limited != aim;
+			GunAngles = MoveGun( GunAngles, limited );
+		}
+		UpdateWeapon( driver, clamped );
+	}
 
 	// Target the center of the view and resolve parallax from the gun pivot.
 	Vector2 TargetAngles( Transform sight )
@@ -160,10 +182,7 @@ public abstract partial class Vehicle : BaseChair
 		return new( aim.pitch, aim.yaw );
 	}
 
-	protected abstract Vector2 LimitAim( Vector2 aim );
 	protected virtual Vector2 MoveGun( Vector2 current, Vector2 target ) => target;
-
-	protected abstract (Vector3 Pivot, float Length, float Range) Gun { get; }
 
 	// Physics and aiming must work before the animated muzzle attachment has caught up.
 	protected (Vector3 Start, Rotation Aim) GetMuzzle()
@@ -179,9 +198,6 @@ public abstract partial class Vehicle : BaseChair
 	protected SceneTraceResult TraceShot( Vector3 start, Vector3 direction, float range = 32768 ) =>
 		Scene.Trace.Ray( start, start + direction * range ).IgnoreGameObjectHierarchy( GameObject ).AsBullet().Run();
 
-	protected SoundHandle PlaySound( string name ) =>
-		Sounds.Sound( name, "hl2" ) is { } sound ? GameObject.PlaySound( sound ) : null;
-
 	static readonly (string, bool)[] Idle = [("idle", true)];
 	protected virtual (string, bool)[] Sequences => Idle;
 	protected AnimationPlayer Animation { get; } = new();
@@ -189,15 +205,14 @@ public abstract partial class Vehicle : BaseChair
 
 	Model _model;
 	float _steerPose;
-	protected abstract string GunBodyGroup { get; }
 
 	void UpdateModel()
 	{
 		if ( !Animation.Ensure( Renderer, Sequences, "idle" ) ) return;
-		if ( _model != Renderer.Model )
+		if ( Gun is not null && _model != Renderer.Model )
 		{
 			_model = Renderer.Model;
-			Renderer.SetBodyGroup( GunBodyGroup, 1 );
+			Renderer.SetBodyGroup( Gun.BodyGroup, 1 );
 		}
 
 		// Source keeps 80% of the previous steering pose per simulation step. The model turns positive right.

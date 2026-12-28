@@ -7,7 +7,6 @@ public sealed partial class Airboat : Vehicle
 {
 	protected override (float PitchZero, float PitchLinear, float RollZero, float RollLinear) ViewCurve => (25, 60, 90, 120);
 
-	protected override string GunBodyGroup => "Weapon";
 	protected override string SteeringBone => "Airboat.Steer";
 	protected override Vector3 LeftGrip => new( -11, -1.7f, 8 );
 	protected override Vector3 LeftPedal => new( 20, 8, 13 );
@@ -21,7 +20,6 @@ public sealed partial class Airboat : Vehicle
 	[Sync( SyncFlags.FromHost )] bool InWater { get; set; }
 	float _spin, _rpm;
 	bool? _blurred;
-	bool _wasWet;
 	TimeUntil _nextWake;
 
 	public override void OnDamage( in DamageInfo damage )
@@ -56,8 +54,8 @@ public sealed partial class Airboat : Vehicle
 			{
 				grounded = true;
 				var height = (center - hit.EndPosition).Dot( up ) - 10;
-				var load = (gravity - 100 * height - 14 * ContactVelocity( hit ).Dot( hit.Normal )).Clamp( 0, gravity * 5 );
-				ApplyContact( hit, hit.Normal * load );
+				var load = (gravity - 100 * height - 14 * ContactVelocity( hit.Body, hit.EndPosition ).Dot( hit.Normal )).Clamp( 0, gravity * 5 );
+				ApplyContact( hit.Body, hit.EndPosition, hit.Normal * load );
 			}
 		}
 
@@ -89,8 +87,6 @@ public sealed partial class Airboat : Vehicle
 
 	void UpdateWake()
 	{
-		if ( InWater && !_wasWet ) PlaySound( "Airboat_impact_splash" );
-		_wasWet = InWater;
 		if ( !InWater || _nextWake > 0 || Body.Velocity.Length < 60 ) return;
 		_nextWake = 0.1f;
 		for ( int i = 2; i < Pontoons.Length; i++ )

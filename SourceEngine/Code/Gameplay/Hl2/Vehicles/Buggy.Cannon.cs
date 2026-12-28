@@ -4,11 +4,8 @@ namespace Source1.Hl2;
 
 public sealed partial class Buggy
 {
-	protected override string GunBodyGroup => "tau_cannon";
 	static readonly TagSet Gauss = new( ["shock", "gauss"] );
-	protected override (Vector3 Pivot, float Length, float Range) Gun => (new( 17.25f, -16.92f, 49.67f ), 12.6f, 32768);
-
-	protected override Vector2 LimitAim( Vector2 aim ) => new( aim.x.Clamp( -20, 20 ), aim.y.Clamp( -90, 90 ) );
+	protected override WeaponMount Gun { get; } = new( "tau_cannon", new( 17.25f, -16.92f, 49.67f ), 12.6f, 32768, new( -20, 20 ), new( -90, 90 ) );
 
 	protected override Vector2 MoveGun( Vector2 current, Vector2 target )
 	{
@@ -72,7 +69,7 @@ public sealed partial class Buggy
 	void ShowShot( BaseCombatWeapon.ShotEffect shot, bool charged )
 	{
 		if ( Application.IsDedicatedServer ) return;
-		PlaySound( charged ? "PropJeep.FireChargedCannon" : "PropJeep.FireCannon" );
+		PlaySound( charged ? "PropJeep.FireChargedCannon" : "PropJeep.FireCannon", Gun.Pivot );
 		var muzzle = Renderer.GetAttachmentObject( "Muzzle" );
 		if ( muzzle.IsValid() )
 			NoisyBeam.Create( "sprites/laserbeam", muzzle, shot.HitPosition, charged ? 3 : 1, 0.5f, new Color( 1, 0.55f, 0.16f ), 0.1f, "hl2" );

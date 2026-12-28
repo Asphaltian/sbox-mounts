@@ -91,9 +91,9 @@ public abstract partial class Vehicle : ICameraModifier
 				view.Position -= sight.Forward * MathF.Max( 0, hit.Distance - (hit.Hit ? 4 : 0) );
 		}
 
-		if ( !Running || camera.RenderExcludeTags.Has( "ui" ) ) return;
+		if ( Gun is null || !Running || camera.RenderExcludeTags.Has( "ui" ) ) return;
 		var aim = TargetAngles( sight );
 		using var painter = camera.BeginHud();
-		Crosshair.Draw( painter, camera.ScreenRect.Size * 0.5f, LimitAim( aim ) == aim, 0 );
+		Crosshair.Draw( painter, camera.ScreenRect.Size * 0.5f, Gun.Limit( aim ) == aim, 0 );
 	}
 }

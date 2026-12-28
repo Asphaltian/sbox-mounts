@@ -4,8 +4,7 @@ namespace Source1.Hl2;
 
 public sealed partial class Airboat
 {
-	protected override (Vector3 Pivot, float Length, float Range) Gun => (new( 31.8f, -30, 39.16f ), 35.1f, 4096);
-	protected override Vector2 LimitAim( Vector2 aim ) => new( aim.x.Clamp( -60, 10 ), aim.y.Clamp( -165, 75 ) );
+	protected override WeaponMount Gun { get; } = new( "Weapon", new( 31.8f, -30, 39.16f ), 35.1f, 4096, new( -60, 10 ), new( -165, 75 ) );
 	static readonly TagSet Pulse = new( [DamageTags.Bullet, "airboat"] );
 
 	[Sync( SyncFlags.FromHost )] bool Firing { get; set; }
@@ -49,7 +48,7 @@ public sealed partial class Airboat
 		if ( Application.IsDedicatedServer ) return;
 		BaseCombatWeapon.ImpactEffect( shot, (shot.HitPosition - shot.Origin.Value).Normal );
 		if ( !tracer ) return;
-		if ( heavy ) PlaySound( "Airboat.FireGunHeavy" );
+		if ( heavy ) PlaySound( "Airboat.FireGunHeavy", Gun.Pivot );
 		var muzzle = Renderer.GetAttachmentObject( "muzzle" );
 		if ( muzzle.IsValid() ) WeaponEffects.MuzzleFlash( "AR2", muzzle, false, "hl2" );
 		var start = muzzle.IsValid() ? muzzle.WorldPosition : shot.Origin.Value;

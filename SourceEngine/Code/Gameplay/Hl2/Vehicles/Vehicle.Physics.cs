@@ -17,7 +17,8 @@ public abstract partial class Vehicle : Component.ICollisionListener
 		var speed = MathF.Abs( collision.Contact.NormalSpeed );
 		if ( speed < 120 ) return;
 		_nextImpact = 0.2f;
-		Impact( speed );
+		var jolt = MathF.Abs( _speedBeforeStep - Body.Velocity.Length );
+		Impact( _speedBeforeStep, jolt );
 
 		if ( GetOccupant<IDamageable>() is not { } driver ) return;
 		var other = collision.Other;
@@ -25,7 +26,6 @@ public abstract partial class Vehicle : Component.ICollisionListener
 
 		// Source's playerVehicleLinearTable uses the change in chassis speed across the step.
 		// An impact can be split across several hull contacts, each with only part of the impulse.
-		var jolt = MathF.Abs( _speedBeforeStep - Body.Velocity.Length );
 		var damage = jolt switch
 		{
 			< 450 => 0, < 600 => 5, < 700 => 10, < 1000 => 25, < 1500 => 50, < 2000 => 100, _ => 500
@@ -53,15 +53,15 @@ public abstract partial class Vehicle : Component.ICollisionListener
 	protected SceneTraceResult TraceGround( Vector3 start, Vector3 end ) =>
 		Scene.Trace.Ray( start, end ).IgnoreGameObjectHierarchy( GameObject ).WithoutTags( "trigger", "water" ).Run();
 
-	protected Vector3 ContactVelocity( in SceneTraceResult hit ) =>
-		Body.GetVelocityAtPoint( hit.EndPosition ) - (hit.Body.IsValid() ? hit.Body.GetVelocityAtPoint( hit.EndPosition ) : Vector3.Zero);
+	protected Vector3 ContactVelocity( PhysicsBody other, Vector3 point ) =>
+		Body.GetVelocityAtPoint( point ) - (other.IsValid() ? other.GetVelocityAtPoint( point ) : Vector3.Zero);
 
 	// Each contact supports one quarter of the chassis. Transfer the reaction to movable ground.
-	protected void ApplyContact( in SceneTraceResult hit, Vector3 acceleration )
+	protected void ApplyContact( PhysicsBody other, Vector3 point, Vector3 acceleration )
 	{
 		var force = acceleration * (Body.Mass * 0.25f);
-		Body.ApplyForceAt( hit.EndPosition, force );
-		if ( hit.Body.IsValid() && hit.Body.MotionEnabled )
-			hit.Body.ApplyForceAt( hit.EndPosition, -force );
+		Body.ApplyForceAt( point, force );
+		if ( other.IsValid() && other.MotionEnabled )
+			other.ApplyForceAt( point, -force );
 	}
 }
