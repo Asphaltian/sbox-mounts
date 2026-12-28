@@ -188,6 +188,10 @@ public static class Machines
 				npc.AttackDamage = 20;
 				npc.Voice = "NPC_Manhack";
 				npc.EyeHeight = 40;
+				p.Root.Tags.Add( "physgun_freezable" );
+				var body = p.Root.GetComponent<Rigidbody>( true );
+				body.Gravity = false;
+				body.MotionEnabled = true;
 				p.Root.AddComponent<Manhack>();
 				p.BoxAt( Vector3.Zero, new( 24, 24, 24 ) );
 			}
