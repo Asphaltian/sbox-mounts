@@ -1,15 +1,18 @@
-namespace GoldSrc.HalfLife;
+using GoldSrc.HalfLife;
 
-internal sealed class NpcRegistry : INpcRegistry
+namespace GoldSrc;
+
+internal sealed class NpcRegistry
 {
 	readonly (TypeDescription Component, NpcDefinitionAttribute Definition)[] _entries;
 	readonly Dictionary<string, NpcDefinitionAttribute> _models;
 
-	internal NpcRegistry()
+	internal NpcRegistry( GameMount mount )
 	{
-		_entries = Game.TypeLibrary.GetTypes<Component>()
-			.Select( type => (Component: type, Definition: type.GetAttribute<NpcDefinitionAttribute>()) )
-			.Where( entry => entry.Definition is not null )
+		_entries = Game.TypeLibrary.GetTypesWithAttribute<NpcDefinitionAttribute>( false )
+			.Where( x => mount.Supports( x.Attribute.Mount ) )
+			.OrderByDescending( x => x.Attribute.Mount == mount.Ident )
+			.DistinctBy( x => x.Attribute.ClassName )
 			.ToArray();
 		_models = new( System.StringComparer.OrdinalIgnoreCase );
 		// Corpses and deployment helpers share models with live NPCs. Use the live NPC's hitbox materials.

@@ -39,11 +39,15 @@ internal sealed class WeaponPickupAttribute( string model, string ammo, int limi
 [Hide]
 public abstract partial class StudioWeapon : BaseCombatWeapon
 {
-	internal GameMount ContentMount => Sandbox.Mounting.Directory.Get( Definition.Mount ) as GameMount;
-	string PickupPath => GameObject.PrefabInstanceSource ?? $"mount://{Definition.Mount}/{Definition.PrefabPath}";
+	[Property, Hide] public string MountIdent { get => field ?? Definition.Mount; set; }
+	internal GameMount ContentMount => Sandbox.Mounting.Directory.Get( MountIdent ) as GameMount;
+	string PickupPath => GameObject.PrefabInstanceSource ?? $"mount://{MountIdent}/{Definition.PrefabPath}";
 	WeaponPickupAttribute _definition;
 	internal WeaponPickupAttribute Definition => _definition ??= Game.TypeLibrary.GetType( GetType() ).GetAttribute<WeaponPickupAttribute>();
 	internal virtual string DeploySequence => "draw";
+	internal virtual bool MirrorViewModel => false;
+	internal virtual string BrassAttachment => null;
+	internal virtual bool FitReloadAnimation => false;
 	internal virtual bool CanIdle => true;
 	internal virtual (string Name, float? Delay) IdleAnimation => ("idle1", null);
 	internal virtual void PlayIdle( StudioWeaponView view )
@@ -233,7 +237,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 
 	internal virtual void BindAmmoTypes()
 	{
-		if ( Definition.Ammo is { } ammo ) PrimaryAmmoType ??= GameResource.Load<BaseAmmoResource>( $"mount://{Definition.Mount}/ammo/{ammo}.ammo" );
+		if ( Definition.Ammo is { } ammo ) PrimaryAmmoType ??= GameResource.Load<BaseAmmoResource>( $"mount://{MountIdent}/ammo/{ammo}.ammo" );
 	}
 
 	protected override async System.Threading.Tasks.Task OnLoad()
@@ -241,7 +245,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 		await base.OnLoad();
 		if ( Networking.IsHost ) return;
 		// Load mounted resources for the complete replicated inventory, including holstered weapons.
-		await Sandbox.Mounting.Directory.Mount( Definition.Mount );
+		await Sandbox.Mounting.Directory.Mount( MountIdent );
 		if ( !IsValid ) return;
 		BindAmmoTypes();
 		if ( ContentMount?.GetByPath( PickupPath ) is WeaponPickupLoader pickup )
@@ -252,10 +256,18 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 	{
 		if ( Application.IsDedicatedServer || !Owner.IsValid() ) return;
 		var pose = Owner.EyeTransform;
-		var origin = pose.PointToWorld( localOffset ?? (shotgun ? new Vector3( 32, -6, -12 ) : new Vector3( 20, -4, -12 )) );
+		var firstPerson = !IsProxy && !Owner.ThirdPerson && _viewRenderer.IsValid() && ViewModel.IsValid() &&
+			ViewModel.WorldPosition.DistanceSquared( Owner.EyePosition ) < Owner.BodyHeight * Owner.BodyHeight;
+		var side = firstPerson && MirrorViewModel ? -1 : 1;
+		var offset = localOffset ?? (shotgun ? new Vector3( 32, -6, -12 ) : new Vector3( 20, -4, -12 ));
+		offset.y *= side;
+		var port = firstPerson && BrassAttachment is { } attachment
+			? _viewRenderer.GetAttachment( attachment )
+			: null;
+		var origin = port?.Position ?? pose.PointToWorld( offset );
 		for ( int i = 0; i < count; i++ )
 		{
-			var velocity = Owner.Velocity + pose.Rotation.Right * Game.Random.Float( 50, 70 )
+			var velocity = Owner.Velocity + pose.Rotation.Right * (side * Game.Random.Float( 50, 70 ))
 				+ pose.Rotation.Up * Game.Random.Float( 100, 150 ) + pose.Rotation.Forward * 25;
 			ShellCasing.Eject( origin, pose.Rotation, shotgun, velocity, ContentMount, modelPath, bodyGroup );
 		}
@@ -316,7 +328,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 		var candidates = dirs.Select( dir => $"{dir}/{relativePath}" ).Append( mount.FindMountPath( relativePath ) );
 		foreach ( var candidate in candidates.OfType<string>().Distinct( System.StringComparer.OrdinalIgnoreCase ) )
 		{
-			var path = $"mount://{Definition.Mount}/{candidate}.vmdl";
+			var path = $"mount://{MountIdent}/{candidate}.vmdl";
 			if ( mount.GetByPath( path ) is not ModelLoader loader ) continue;
 			var model = Model.Load( path );
 			if ( !model.IsValid() || model.IsError ) continue;
@@ -334,7 +346,7 @@ public abstract partial class StudioWeapon : BaseCombatWeapon
 				var view = go.AddComponent<StudioWeaponView>();
 				view.Renderer = renderer;
 				view.TracerEffect = null;
-				view.Initialize( this, loader, mount.NpcAudio );
+				view.Initialize( this, loader, mount );
 			}
 			else AlignHeldModel( renderer, candidate.Split( '/' )[0].EndsWith( "_hd" ) );
 			go.Enabled = true;

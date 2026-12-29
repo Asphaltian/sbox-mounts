@@ -2,8 +2,15 @@ using System;
 
 namespace GoldSrc;
 
-public partial class TeamFortressClassicMount
+public class TeamFortressClassicMount : GameMount
 {
+	internal override GoldSrcSurfaceProfile SurfaceProfile => GoldSrcSurfaceProfile.TeamFortressClassic;
+	internal override bool IsPlayerStart( string name ) => name is "info_player_teamspawn" or "i_p_t";
+	public override string Ident => "tfc";
+	public override string Title => "Team Fortress Classic";
+	public override long AppId => 20;
+	public override IReadOnlyList<string> GameDirs { get; } = ["tfc_hd", "tfc"];
+
 	static readonly string[] SharedModels = ["models/rpgrocket.mdl", "models/shotgunshell.mdl", "models/shell.mdl",
 		"models/v_rpg.mdl", "models/w_rpg.mdl", "models/w_egon.mdl", "models/v_grenade.mdl", "models/w_grenade.mdl"];
 	static readonly string[] SharedSounds =
