@@ -161,7 +161,10 @@ partial class MapLoader
 	{
 		protected override void Configure( TrackNode node, MapEntity entity )
 		{
-			node.Disabled = (entity.Integer( "spawnflags" ) & 1) != 0;
+			var flags = entity.Integer( "spawnflags" );
+			node.Disabled = (flags & 1) != 0;
+			node.AlternateReverse = (flags & 4) != 0;
+			node.AlternateActive = (flags & 0x8000) != 0;
 		}
 	}
 
