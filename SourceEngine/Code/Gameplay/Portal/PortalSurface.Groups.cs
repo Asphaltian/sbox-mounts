@@ -124,7 +124,7 @@ public sealed partial class PortalSurface
 	// Reuse the search storage until a new traveller takes ownership of it.
 	TravelGroup _candidate = new();
 
-	void SimulateBody( Rigidbody body )
+	void SimulateBody( Rigidbody body, Vector3? previousCenter = null )
 	{
 		if ( !body.IsValid() || _seen.Contains( body.GameObject ) || !Eligible( body ) ) return;
 		if ( body.IsProxy && Application.IsHeadless ) return;
@@ -133,7 +133,7 @@ public sealed partial class PortalSurface
 		{
 			_seen.Add( body.GameObject );
 			if ( body.IsProxy ) Observe( body.GameObject, body, null, null );
-			else Simulate( body.GameObject, body, null );
+			else Simulate( body.GameObject, body, null, previousCenter: previousCenter );
 			return;
 		}
 
@@ -144,6 +144,6 @@ public sealed partial class PortalSurface
 		if ( !movable ) return;
 		_seen.Add( group.Root );
 		if ( body.IsProxy ) Observe( group.Root, group.Bodies[0], null, group );
-		else Simulate( group.Root, group.Bodies[0], null, group );
+		else Simulate( group.Root, group.Bodies[0], null, group, previousCenter );
 	}
 }

@@ -93,6 +93,7 @@ public sealed partial class PortalSurface
 	readonly HashSet<Component> _near = [];
 	readonly List<Component> _removed = [];
 	readonly List<GameObject> _stale = [];
+	readonly List<(Rigidbody Body, Vector3 PreviousCenter)> _regroup = [];
 
 	/// <summary>A point through this portal and out of the linked one.</summary>
 	public Vector3 ThroughPoint( Vector3 point ) => Through( new Transform( point ) ).Position;
@@ -143,6 +144,11 @@ public sealed partial class PortalSurface
 			var t = _owned[go];
 			if ( !go.IsValid() || !t.CanMove() )
 			{
+				// A joint can break with one end already through the wall.
+				// That end is outside the front-side physics query. Revisit
+				// every part once all the old assemblies have been released.
+				if ( t.Group is not null )
+					foreach ( var part in t.Group.Bodies ) _regroup.Add( (part, t.PreviousCenter) );
 				Release( go );
 				continue;
 			}
@@ -153,6 +159,9 @@ public sealed partial class PortalSurface
 			Simulate( go, t.Body, null, t.Group );
 		}
 
+		foreach ( var (part, previousCenter) in _regroup )
+			SimulateBody( part, previousCenter );
+		_regroup.Clear();
 		foreach ( var found in Scene.FindInPhysics( area ) )
 			SimulateBody( found.GetComponentInParent<Rigidbody>() );
 		_candidate.Clear();
@@ -187,7 +196,7 @@ public sealed partial class PortalSurface
 		return body.PhysicsBody is { IsValid: true } physics ? physics.GetBounds() : body.GameObject.GetBounds();
 	}
 
-	void Simulate( GameObject go, Rigidbody body, PlayerController player, TravelGroup group = null )
+	void Simulate( GameObject go, Rigidbody body, PlayerController player, TravelGroup group = null, Vector3? previousCenter = null )
 	{
 		var bounds = Bounds( body, player, group );
 		var local = bounds.Transform( Aperture.ToLocal( global::Transform.Zero ) );
@@ -208,13 +217,15 @@ public sealed partial class PortalSurface
 		}
 		Owners.TryGetValue( go, out var owner );
 
-		// Take over anything touching with its centre in front.
-		if ( touching && centerInFront && owner != this )
+		// A detached part inherits the assembly's sweep. Let Cross check
+		// the opening and the exit before handing it to the other room.
+		var detached = previousCenter.HasValue && !centerInFront && !owner.IsValid() && local.Overlaps( SimulationArea );
+		if ( (detached || (touching && centerInFront)) && owner != this )
 		{
 			if ( owner.IsValid() && owner.IsLinked && owner.WorldPosition.DistanceSquared( bounds.Center ) <= center.LengthSquared ) return;
 			if ( owner.IsValid() ) owner.Release( go );
 			IncludeHull( local.Size );
-			Take( go, body, player, group, point );
+			Take( go, body, player, group, previousCenter ?? point );
 			owner = this;
 		}
 		else if ( owner == this )
