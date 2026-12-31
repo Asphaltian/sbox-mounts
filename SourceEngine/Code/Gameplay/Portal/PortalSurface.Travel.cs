@@ -492,6 +492,8 @@ public sealed partial class PortalSurface
 			if ( player.IsOnGround && MathF.Abs( exit.WorldRotation.Forward.z ) > 0.01f ) player.PreventGrounding( 0.1f );
 			if ( player.Body.IsValid() ) player.Body.Velocity = ExitVelocity( velocity, exit, true );
 			player.Transform.ClearInterpolation();
+			foreach ( var carry in Scene.GetAllComponents<ChamberCarry>() )
+				if ( carry.Carrier == player ) carry.CarrierCrossed( this );
 		}
 		else if ( traveller.Group is not null )
 		{
@@ -518,6 +520,7 @@ public sealed partial class PortalSurface
 				agent.Velocity = body.Velocity;
 			}
 			go.GetComponent<EnergyPellet>()?.Crossed();
+			go.GetComponent<ChamberCarry>()?.Crossed( this );
 			go.Transform.ClearInterpolation();
 		}
 

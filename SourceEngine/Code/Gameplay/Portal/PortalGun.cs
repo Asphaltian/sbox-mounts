@@ -9,7 +9,7 @@ namespace Source1.Portals;
 /// </summary>
 [Title( "Portal Gun" )]
 [Category( "Portal" )]
-public sealed partial class PortalGun : Weapon
+public sealed partial class PortalGun : Weapon, PlayerController.IEvents
 {
 	public PortalGun()
 	{
@@ -55,6 +55,12 @@ public sealed partial class PortalGun : Weapon
 		if ( _blue.IsValid() ) _blue.GameObject.Destroy();
 		if ( _orange.IsValid() ) _orange.GameObject.Destroy();
 		base.OnDestroy();
+	}
+
+	Component PlayerController.IEvents.GetUsableComponent( GameObject hit )
+	{
+		if ( !IsHeld || !HasOwner || hit.Tags.Has( "trigger" ) ) return null;
+		return ChamberCarry.FindThroughPortal( Owner, out _ );
 	}
 
 	public override bool CanReload() => false;

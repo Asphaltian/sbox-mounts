@@ -45,6 +45,16 @@ public sealed partial class Portal
 			? static entity => entity.Integer( "balltype" ) == 3 ? "prop_energy_ball" : "prop_combine_ball"
 			: base.MapClassFilter( className );
 
+	internal override Func<MapEntity, GameObject, Component> MapPhysicsProp( string className ) =>
+		className == "prop_glados_core" ? ChamberCore.Create : null;
+
+	internal override void ConfigurePhysicsProp( GameObject instance, string model )
+	{
+		if ( model.Equals( "models/props/metal_box.mdl", StringComparison.OrdinalIgnoreCase ) ||
+			model.Equals( "models/props/sphere.mdl", StringComparison.OrdinalIgnoreCase ) )
+			instance.AddComponent<ChamberCarry>();
+	}
+
 	static GameObject CreatePoint( MapEntity entity, GameObject world ) => new GameObject( true, entity.Get( "targetname", entity.Get( "classname" ) ) )
 	{
 		Parent = world.Scene,
