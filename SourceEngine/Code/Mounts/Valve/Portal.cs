@@ -12,6 +12,8 @@ public sealed partial class Portal
 	internal override bool UseMapEventQueue => true;
 	internal override void ConfigureWorld( GameObject world )
 	{
+		world.AddComponent<ChamberPhysics>();
+		world.AddComponent<ChamberRegeneration>();
 		if ( !Application.IsHeadless ) world.AddComponent<SourceIrradiance>();
 	}
 
