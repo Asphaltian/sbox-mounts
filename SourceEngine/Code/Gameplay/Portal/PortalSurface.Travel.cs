@@ -76,6 +76,8 @@ public sealed partial class PortalSurface
 		public bool AppliedExitVelocity;
 		public bool Emerging;
 
+		public float WalkSpeed;
+		public TimeUntil WalkTimeout;
 		public CreatureFlight Flight;
 		public readonly List<(Rigidbody Body, CollisionClone Clone, bool RestoreCcd)> Shadows = [];
 		public Vector3 PreviousCenter;
@@ -113,6 +115,7 @@ public sealed partial class PortalSurface
 			return;
 		}
 
+		UpdateWalkLink();
 		_seen.Clear();
 		var area = ApproachBox.Transform( Aperture );
 		foreach ( var player in Scene.GetAllComponents<PlayerController>() )
@@ -434,7 +437,10 @@ public sealed partial class PortalSurface
 				arrival = WalkerArrival( center, Bounds( body, null ).Size.z ) + clearance;
 				target = new Transform( arrival - (center - go.WorldPosition), Rotation.LookAt( facing ), go.WorldScale );
 			}
-			if ( !closingOffset.HasValue && !HasBodyExit( traveller, target, center, agent.IsValid() ) )
+			// A door may have closed since the walker chose this route. Even
+			// a small hull needs room to clear the threshold on the other side.
+			if ( !closingOffset.HasValue && ((traveller.WalkSpeed > 0 && !exit.WalkClear())
+				|| !HasBodyExit( traveller, target, center, agent.IsValid() )) )
 			{
 				Release( go, eject: true );
 				return;
@@ -540,6 +546,11 @@ public sealed partial class PortalSurface
 				var motion = new CrossingMotion( start, end );
 				foreach ( var visual in image.Visuals ) visual.Motion = motion;
 			}
+		}
+		if ( traveller.WalkSpeed > 0 && exit._owned.TryGetValue( go, out var walker ) )
+		{
+			walker.WalkSpeed = traveller.WalkSpeed;
+			walker.WalkTimeout = Size.HalfWidth / walker.WalkSpeed + 0.5f;
 		}
 	}
 

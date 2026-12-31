@@ -126,6 +126,7 @@ public sealed partial class PortalSurface : Component, ICameraModifier, IVisibil
 	void InvalidateExit()
 	{
 		LinkVersion++;
+		RemoveWalkLink();
 		ClearLighting();
 		ClearRemoteClones();
 		_previous = default;

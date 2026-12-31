@@ -43,7 +43,12 @@ public sealed partial class PortalSurface
 
 		var end = Linked.Through( target );
 		var start = end.WithPosition( end.Position + (traveller.PreviousCenter - center) );
-		var sweep = Scene.Trace.Body( traveller.Body.PhysicsBody, start, end.Position ).WithTag( _layer.Frame );
+		// Walking hulls rest in contact with the floor. Leave the same skin
+		// as the player trace so a level moving platform doesn't count as
+		// a closed door. Still sweep the whole hull against its obstacles.
+		var skin = traveller.WalkSpeed > 0 && !changedUp ? Vector3.Up * WalkSkin : Vector3.Zero;
+		start.Position += skin;
+		var sweep = Scene.Trace.Body( traveller.Body.PhysicsBody, start, end.Position + skin ).WithTag( _layer.Frame );
 
 		// Physics already resolved contacts with the cut floor and walls unless
 		// the hull turned upright. Only the keyframed obstacles need rechecking.
@@ -58,6 +63,7 @@ public sealed partial class PortalSurface
 	void ResolveContacts()
 	{
 		if ( !IsLinked || _owned.Count == 0 ) return;
+		WalkThrough();
 		if ( Linked._owned.Count > 0 && GameObject.Id.CompareTo( Linked.GameObject.Id ) < 0 )
 			Linked.CheckApproaches( this, Through( global::Transform.Zero ) );
 
