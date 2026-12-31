@@ -83,7 +83,7 @@ public sealed partial class PortalGun : Weapon
 		var end = aim.Position + aim.Forward * Range;
 		var hit = Trace( aim.Position, end ).Run();
 		// Portal's shot carries on through pass-through surfaces (the orange light strips).
-		for ( var i = 0; i < 4 && hit.Hit && (PortalSurfaceFlags.At( Scene, hit.HitPosition, hit.Normal ) & PortalSurfaceFlags.PassThrough) != 0; i++ )
+		for ( var i = 0; i < 4 && hit.Hit && (PortalSurfaceFlags.At( hit ) & PortalSurfaceFlags.PassThrough) != 0; i++ )
 			hit = Trace( hit.HitPosition + aim.Forward * 2, end ).Run();
 
 		// A fizzler in the way eats the shot.
@@ -265,7 +265,7 @@ public sealed partial class PortalGun : Weapon
 		&& !hit.StartedSolid
 		&& !IsStudioModel( hit.GameObject )
 		&& !(hit.Surface?.ResourceName?.Contains( "glass", StringComparison.OrdinalIgnoreCase ) ?? false)
-		&& PortalSurfaceFlags.At( Scene, hit.HitPosition, hit.Normal ) == 0;
+		&& PortalSurfaceFlags.At( hit ) == 0;
 
 	/// <summary>Portal never puts portals on models, which includes the map's static props.</summary>
 	static bool IsStudioModel( GameObject go ) =>

@@ -124,7 +124,7 @@ internal sealed partial class MapLoader : SceneLoader<SourceGameMount>
 		BuildWorldPhysics( bsp, geometry, clipParent: world );
 		var worldBrushes = GetModelBrushes( bsp, 0 );
 		BuildBrushLadders( bsp, world, worldBrushes );
-		BuildPortalSurfaceFlags( bsp, geometry, worldBrushes );
+		Host.ConfigureBrush?.Invoke( bsp, geometry, worldBrushes );
 		AddShadowBlocker( BuildHiddenShadowModels( bsp, 0, worldBrushes ), geometry );
 		BuildEntities( bsp, world );
 		_visibility?.Build( world );

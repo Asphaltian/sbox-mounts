@@ -206,6 +206,7 @@ partial class MapLoader
 			}
 			if ( loader.IsSolid( entity ) )
 			{
+				if ( !skybox && loader is ToggleBrushEntityLoader ) owner.Host.ConfigureBrush?.Invoke( bsp, instance, GetModelBrushes( bsp, index ) );
 				var mass = owner.BuildWorldPhysics( bsp, instance, modelIndex: index, staticCollider: !moving );
 				if ( mass > 0 && loader is PhysicsBrushLoader )
 				{
