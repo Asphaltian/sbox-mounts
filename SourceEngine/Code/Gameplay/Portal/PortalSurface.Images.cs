@@ -12,6 +12,7 @@ public sealed partial class PortalSurface
 		public List<GameObject> Parts;
 		public System.IDisposable BoneHook;
 		public bool Observed;
+		public Dictionary<ModelPhysics, RemoteRagdoll> Ragdolls;
 		public readonly List<PortalVisual> Visuals = [];
 	}
 
@@ -157,6 +158,14 @@ public sealed partial class PortalSurface
 			_images.Add( root, image );
 		var observed = TrackImage( root, body, player, group );
 		observed.Observed = true;
+		if ( group is null ) return;
+		foreach ( var part in group.Roots )
+		{
+			if ( part.GetComponent<ModelPhysics>() is not { IsProxy: true } model ) continue;
+			observed.Ragdolls ??= [];
+			if ( !observed.Ragdolls.ContainsKey( model ) )
+				observed.Ragdolls.Add( model, new RemoteRagdoll( this, model ) );
+		}
 	}
 
 	void PruneImages()
@@ -216,13 +225,15 @@ public sealed partial class PortalSurface
 
 		// The two halves exchange rooms at the crossing. Keep the model and
 		// skeleton alive and let the exit refresh the set of attached renderers.
-		if ( destination.IsValid() )
+		if ( destination.IsValid() && image.Ragdolls is null )
 		{
 			destination.ReleaseImage( root );
 			destination._images.Add( root, image );
 			return;
 		}
 
+		if ( image.Ragdolls is not null )
+			foreach ( var ragdoll in image.Ragdolls.Values ) ragdoll.Release( closing ? this : null );
 		foreach ( var (_, ghost) in image.Visuals )
 			if ( ghost.IsValid() ) ghost.GameObject.Destroy();
 	}
