@@ -214,6 +214,17 @@ internal interface IMapOutputs
 
 internal static class MapInputs
 {
+	// A blank parameter forwards the value supplied by the firing output.
+	internal static Doo.Expression Parameter( string parameter ) => parameter.Length > 0
+		? new Doo.LiteralExpression { LiteralValue = parameter }
+		: new Doo.VariableExpression { VariableName = "value" };
+
+	// Capture the value when it fires. The source can change before a queued input runs.
+	internal static Doo.Expression Value( string output ) => output.ToLowerInvariant() is
+		"outvalue" or "onequalto" or "onnotequalto" or "ongreaterthan" or "onlessthan"
+		? new Doo.VariableExpression { VariableName = "value" }
+		: new Doo.LiteralExpression { LiteralValue = default };
+
 	internal static Doo.Expression User( bool hasUser ) => hasUser
 		? new Doo.VariableExpression { VariableName = "user" }
 		: new Doo.LiteralExpression { LiteralValue = default };
