@@ -107,6 +107,11 @@ public sealed partial class Portal
 			case "point_clientcommand":
 				return CreatePoint( entity, world ).AddComponent<ChamberPlayerInput>();
 
+			case "env_portal_credits":
+				var credits = CreatePoint( entity, world ).AddComponent<PortalCredits>();
+				credits.ReadStaff( this );
+				return credits;
+
 			case "vgui_neurotoxin_countdown":
 				var display = CreatePoint( entity, world ).AddComponent<NeurotoxinCountdown>();
 				display.Width = entity.Number( "width" );
@@ -160,6 +165,28 @@ public sealed partial class Portal
 				sentry.OutOfAmmo = (turretFlags & 256) != 0;
 				sentry.ApplyBulletForce = entity.Integer( "DamageForce", 1 ) != 0;
 				return sentry;
+
+			case "logic_choreographed_scene":
+				var scene = CreatePoint( entity, world ).AddComponent<ChamberScene>();
+				scene.SceneFile = entity.Get( "SceneFile" );
+				return scene;
+
+			case "info_particle_system":
+				var particles = CreatePoint( entity, world ).AddComponent<ChamberParticles>();
+				particles.Effect = entity.Get( "effect_name" );
+				particles.Running = entity.Integer( "start_active" ) != 0;
+				return particles;
+
+			case "ambient_generic":
+				var sound = CreatePoint( entity, world ).AddComponent<ChamberSound>();
+				sound.Cue = entity.Get( "message" );
+				sound.SourceName = entity.Get( "SourceEntityName" );
+				var flags = entity.Integer( "spawnflags" );
+				sound.StartPlaying = (flags & 48) == 0;
+				sound.Everywhere = (flags & 1) != 0;
+				sound.Volume = entity.Number( "health", 10 ) * 0.1f;
+				sound.Pitch = entity.Number( "pitch", 100 ) * 0.01f;
+				return sound;
 
 			case "prop_portal":
 				var portal = CreatePoint( entity, world ).AddComponent<MapPortal>();
