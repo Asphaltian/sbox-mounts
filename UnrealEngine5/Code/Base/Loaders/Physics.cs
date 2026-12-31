@@ -2,6 +2,12 @@ namespace UnrealEngine5;
 
 internal static class Physics
 {
+	static float BodyMass( GameMount mount, BodyData data, Surface surface )
+	{
+		var loader = surface is null ? null : mount.GetByPath( surface.ResourcePath ) as SurfaceLoader;
+		return data.CalculateMass( surface?.Density ?? 1000f, loader?.MassPower ?? PhysicalMaterialData.DefaultMassPower );
+	}
+
 	public static void AddCollision( GameMount mount, ModelBuilder builder, PackageData source, MeshData mesh )
 	{
 		if ( mesh.Body <= 0 ) return;
@@ -9,7 +15,8 @@ internal static class Physics
 		if ( data.Disabled ) return;
 		if ( !data.Complex && data.Shapes.Count > 0 )
 		{
-			AddShapes( builder.AddBody( data.Mass, mount.LoadSurface( data.MaterialOverride ?? data.PhysicalMaterial ) ), data );
+			var surface = mount.LoadSurface( data.MaterialOverride ?? data.PhysicalMaterial );
+			AddShapes( builder.AddBody( BodyMass( mount, data, surface ), surface ), data );
 			return;
 		}
 
@@ -27,6 +34,8 @@ internal static class Physics
 
 		var basis = mount.LoadSurface( groups.Length == 1 ? groups[0].Key : data.PhysicalMaterial );
 		if ( basis is not null ) builder.WithSurface( basis.ResourcePath );
+		float mass = BodyMass( mount, data, basis );
+		if ( mass > 0 ) builder.WithMass( mass );
 
 		for ( int i = 0; i < groups.Length; i++ )
 		{
@@ -79,7 +88,8 @@ internal static class Physics
 			// An animation-driven anchor cannot be a free body in a ragdoll.
 			if ( data.Kinematic || data.Disabled || data.Shapes.Count == 0 || data.Bone is null ) continue;
 			if ( !bones.TryGetValue( data.Bone, out var bone ) || !bodies.TryAdd( bone.Name, i ) ) continue;
-			var body = builder.AddBody( data.Mass, mount.LoadSurface( data.MaterialOverride ?? data.PhysicalMaterial ), bone.Name ).SetBindPose( bone.Bind );
+			var surface = mount.LoadSurface( data.MaterialOverride ?? data.PhysicalMaterial );
+			var body = builder.AddBody( BodyMass( mount, data, surface ), surface, bone.Name ).SetBindPose( bone.Bind );
 			AddShapes( body, data );
 			limbs[i] = new Limb( bodies.Count - 1, body, data.Shapes.Count == 1 ? data.Shapes[0] : null );
 		}

@@ -2,10 +2,13 @@ namespace UnrealEngine5;
 
 internal sealed class SurfaceLoader( Package package ) : ResourceLoader<GameMount>
 {
+	internal float MassPower { get; private set; } = PhysicalMaterialData.DefaultMassPower;
+
 	protected override object Load()
 	{
 		var source = new PackageData( Host.Pak, package );
 		var data = new PhysicalMaterialData( source );
+		MassPower = data.RaiseMassToPower;
 		var type = Host.SurfaceType( data.SurfaceType );
 		var name = source.ObjectName( source.Root );
 		var kind = Host.SurfaceName( type ) ?? (name.StartsWith( "PhysMat_" ) ? name[8..] : name);

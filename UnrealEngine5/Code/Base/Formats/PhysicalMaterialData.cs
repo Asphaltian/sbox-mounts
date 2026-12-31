@@ -8,6 +8,8 @@ internal sealed class PhysicalMaterialData
 	public float Friction = 0.7f;
 	public float Restitution = 0.3f;
 	public float Density = 1;
+	public const float DefaultMassPower = 0.75f;
+	public float RaiseMassToPower = DefaultMassPower;
 	public byte SurfaceType;
 
 	public PhysicalMaterialData( PackageData package )
@@ -21,6 +23,7 @@ internal sealed class PhysicalMaterialData
 				case 0: Friction = fields.IsZero ? 0 : r.Float(); break;
 				case 4: Restitution = fields.IsZero ? 0 : r.Float(); break;
 				case 7: Density = fields.IsZero ? 0 : r.Float(); break;
+				case 11: RaiseMassToPower = fields.IsZero ? 0 : r.Float(); break;
 				case 14: SurfaceType = fields.IsZero ? (byte)0 : r.Byte(); break;
 				case > 14: return;
 				default:
