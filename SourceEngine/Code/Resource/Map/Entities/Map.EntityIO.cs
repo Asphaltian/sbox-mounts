@@ -1,5 +1,4 @@
 using System;
-using Button = Sandbox.Mapping.Button;
 
 namespace Source1;
 
@@ -16,6 +15,10 @@ partial class MapLoader
 			WireFilters();
 			foreach ( var (entity, component) in ioEntities )
 			{
+				if ( entity.Get( "OnAwakened" ) is not null && MapWakeOutput.StartsAsleep( component )
+					&& BuildOutput( entity, "OnAwakened", true ) is { } awakened )
+					component.GameObject.AddComponent<MapWakeOutput>().OnAwakened = awakened;
+
 				if ( component is MovingDoor moving )
 				{
 					moving.OnOpen = BuildOutput( entity, "OnOpen", true );
@@ -68,9 +71,6 @@ partial class MapLoader
 					case PropDoor prop:
 						if ( prop.GetComponent<DoorDamage>( true ) is { } damage ) damage.OnBreak = BuildOutput( entity, "OnBreak", true );
 						prop.RotationDone = BuildOutput( entity, "OnRotationDone", true );
-						break;
-					case Button button:
-						button.OnPressed = BuildOutput( entity, "OnPressed", true );
 						break;
 				}
 			}

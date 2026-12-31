@@ -11,6 +11,8 @@ partial class MapLoader
 			var damage = entity.Get( "OnBreak" ) is not null && instance.GetComponent<Prop>( true ).IsValid()
 				? instance.GetOrAddComponent<PropDamage>() : null;
 			var target = Configure( entity, instance ) ?? damage;
+			if ( !target.IsValid() && entity.Get( "OnAwakened" ) is not null )
+				target = (Component)instance.GetComponent<Prop>( true ) ?? instance.GetComponent<Rigidbody>( true );
 			if ( target.IsValid() ) builder.RegisterEntityIO( entity, target );
 		}
 
