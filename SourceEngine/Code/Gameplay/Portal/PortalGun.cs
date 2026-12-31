@@ -101,6 +101,7 @@ public sealed partial class PortalGun : Weapon, PlayerController.IEvents
 				PairScale = scale;
 			}
 		}
+		if ( HasOwner && !Owner.ThirdPerson ) aim = PortalSurface.PlayerAim( Owner, aim );
 		if ( PortalPlacement.NearPortal( Scene, aim ) is { } near )
 		{
 			_ = Fire( orange, aim, near.WorldPosition, near.WorldPosition, near.WorldRotation, Result.Near, near.Linked );

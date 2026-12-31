@@ -6,6 +6,37 @@ public sealed partial class PortalSurface : IBulletPath
 {
 	const int MaxBulletCrossings = 8;
 
+	// The hull transfers at its centre. Until the eyes follow it, the gun
+	// still fires from the room visible through the opening.
+	internal static Ray PlayerAim( PlayerController player, Ray aim )
+	{
+		if ( Owners.TryGetValue( player.GameObject, out var portal ) && portal.IsValid() && portal.IsLinked )
+		{
+			if ( portal.Aperture.PointToLocal( aim.Position ).x < 0 )
+				return portal.ThroughAim( aim );
+		}
+		else if ( player.IsProxy )
+		{
+			// Remote movement runs on the owner. On the host, test the segment
+			// from the replicated hull centre to the eyes against the opening.
+			var center = Bounds( null, player ).Center;
+			foreach ( var candidate in player.Scene.GetAllComponents<PortalSurface>() )
+			{
+				if ( !candidate.IsLinked ) continue;
+				var aperture = candidate.Aperture;
+				var eye = aperture.PointToLocal( aim.Position );
+				if ( eye.x >= 0 ) continue;
+				var start = aperture.PointToLocal( center );
+				if ( start.x < 0 ) continue;
+				var entry = Vector3.Lerp( start, eye, start.x / (start.x - eye.x) );
+				if ( candidate.InsideOpening( entry ) ) return candidate.ThroughAim( aim );
+			}
+		}
+		return aim;
+	}
+
+	Ray ThroughAim( Ray aim ) => new( ThroughPoint( aim.Position ), ThroughDirection( aim.Forward ) );
+
 	PortalSurface FirstIntersection( Ray ray, ref float distance )
 	{
 		PortalSurface nearest = null;
