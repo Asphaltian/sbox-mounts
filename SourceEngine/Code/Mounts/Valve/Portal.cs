@@ -49,6 +49,40 @@ public sealed partial class Portal
 		LocalRotation = Rotation.From( entity.Angles )
 	};
 
+	internal static PortalVolume CreateVolume( MapEntity entity, GameObject world, BspFile bsp )
+	{
+		var type = entity.Get( "classname" );
+		PortalVolume.Kinds? kind = type switch
+		{
+			"trigger_portal_cleanser" => PortalVolume.Kinds.Cleanser,
+			"func_noportal_volume" => PortalVolume.Kinds.NoPortal,
+			"func_portal_detector" => PortalVolume.Kinds.Detector,
+			"func_portal_orientation" => PortalVolume.Kinds.Orientation,
+			"func_portal_bumper" => PortalVolume.Kinds.Bumper,
+			_ => null
+		};
+		if ( kind is null ) return null;
+		var path = entity.Get( "model" );
+		if ( path?.StartsWith( '*' ) != true || !int.TryParse( path.AsSpan( 1 ), out var index ) || index <= 0 || index >= bsp.Models.Length )
+			return null;
+
+		if ( bsp.IsSkyboxEntity( entity, e => e.Angles ) ) return null;
+		var brush = bsp.Models[index];
+		var go = CreatePoint( entity, world );
+		go.Tags.Add( "source1_entity" );
+		go.Tags.Add( ActivatorFilter.ClassTag + type );
+		var volume = go.AddComponent<PortalVolume>();
+		volume.Kind = kind.Value;
+		volume.Bounds = new BBox( brush.Mins, brush.Maxs );
+		volume.Active = kind is PortalVolume.Kinds.Cleanser or PortalVolume.Kinds.Orientation
+			? entity.Integer( "StartDisabled" ) == 0
+			: (entity.Integer( "spawnflags" ) & 1) == 0;
+		volume.LinkageGroup = entity.Integer( "LinkageGroupID" );
+		volume.MatchLinkedAngles = entity.Integer( "MatchLinkedAngles" ) != 0;
+		volume.AnglesToFace = entity.Vector( "AnglesToFace" );
+		return volume;
+	}
+
 	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
 	{
 		var type = entity.Get( "classname" );
@@ -68,7 +102,7 @@ public sealed partial class Portal
 
 			case "prop_portal":
 				var portal = CreatePoint( entity, world ).AddComponent<MapPortal>();
-				portal.MountName = Ident;
+				portal.LinkageGroup = entity.Integer( "LinkageGroupID" );
 				portal.Orange = entity.Integer( "PortalTwo" ) != 0;
 				portal.Open = entity.Integer( "Activated" ) != 0;
 				return portal;
@@ -81,8 +115,9 @@ public sealed partial class Portal
 				point.AddComponent<SkinnedModelRenderer>().Model = Model.Load( $"mount://{Ident}/models/weapons/w_portalgun.mdl.vmdl" );
 				var pickup = point.AddComponent<PortalGunPickup>();
 				pickup.Prefab = $"mount://{Ident}/entities/weapons/portalgun.prefab";
-				pickup.Blue = entity.Integer( "CanFirePortal1" ) != 0;
-				pickup.Orange = entity.Integer( "CanFirePortal2" ) != 0;
+				pickup.Gun = point.AddComponent<PortalGun>();
+				pickup.Gun.CanFireBlue = entity.Integer( "CanFirePortal1" ) != 0;
+				pickup.Gun.CanFireOrange = entity.Integer( "CanFirePortal2" ) != 0;
 				return pickup;
 
 			case "point_energy_ball_launcher":
@@ -97,6 +132,6 @@ public sealed partial class Portal
 				launcher.Disabled = (entity.Integer( "spawnflags" ) & 4096) != 0;
 				return launcher;
 		}
-		return null;
+		return CreateVolume( entity, world, bsp );
 	}
 }
