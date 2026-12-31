@@ -1000,11 +1000,21 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 public sealed class IdleAnimation : Component
 {
 	[Property] public string Clip { get; set; } = "idle";
-	AnimationPlayer _animation = new();
+
+	readonly (string Name, bool Loop)[] _choice = new (string, bool)[1];
+	AnimationPlayer _animation;
 
 	protected override void OnUpdate()
 	{
-		if ( _animation.Ensure( GetComponentInChildren<SkinnedModelRenderer>(), [(Clip, true)] ) )
+		// The playback graph contains only the chosen clip. Play can't select a clip outside it.
+		if ( _animation is null || !string.Equals( _choice[0].Name, Clip, StringComparison.OrdinalIgnoreCase ) )
+		{
+			_animation?.Dispose();
+			_animation = new();
+			_choice[0] = (Clip, true);
+		}
+
+		if ( _animation.Ensure( GetComponentInChildren<SkinnedModelRenderer>(), _choice ) )
 			_animation.Tick();
 	}
 
