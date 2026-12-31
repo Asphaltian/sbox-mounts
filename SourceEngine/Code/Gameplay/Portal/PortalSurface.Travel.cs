@@ -127,6 +127,7 @@ public sealed partial class PortalSurface
 				continue;
 			}
 			if ( !player.Body.IsValid() || !player.Body.MotionEnabled ) continue;
+			Funnel( player );
 			if ( !_owned.ContainsKey( player.GameObject ) && !area.Overlaps( Bounds( null, player ) ) ) continue;
 			_seen.Add( player.GameObject );
 			Simulate( player.GameObject, null, player );

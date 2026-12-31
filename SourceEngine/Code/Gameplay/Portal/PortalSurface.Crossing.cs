@@ -4,6 +4,33 @@ namespace Source1.Portals;
 
 public sealed partial class PortalSurface
 {
+	[ConVar( "portal_funnel", ConVarFlags.Saved, Help = "Guide a falling player looking down into a floor portal." )]
+	public static bool FunnelEnabled { get; set; } = true;
+
+	void Funnel( PlayerController player )
+	{
+		if ( !FunnelEnabled || WorldRotation.Forward.z < 0.8f || !player.IsAirborne || player.IsSwimming || player.IsClimbing ) return;
+		var velocity = player.Body.Velocity;
+		if ( velocity.z > -165 || player.EyeAngles.ToRotation().Forward.z > -0.1f ) return;
+		var wish = player.WishVelocity;
+		if ( MathF.Abs( wish.x ) > 64 || MathF.Abs( wish.y ) > 64 ) return;
+
+		var delta = WorldPosition - player.WorldPosition;
+		if ( delta.z < -512 || delta.z > 0 ) return;
+		var right = WorldRotation.Right.WithZ( 0 ).Normal;
+		var up = WorldRotation.Up.WithZ( 0 ).Normal;
+		if ( MathF.Abs( delta.Dot( right ) ) > Size.HalfWidth * 1.5f || MathF.Abs( delta.Dot( up ) ) > Size.HalfHeight * 1.5f ) return;
+		if ( Scene.Trace.Ray( player.WorldPosition, WorldPosition + WorldRotation.Forward ).WithAnyTags( "world", "playerclip" ).Run().Hit ) return;
+
+		// Portal applies this correction to air acceleration. Limit it per physics
+		// step and leave the vertical speed (and therefore the fling) untouched.
+		var change = (delta * 6 - velocity).WithZ( 0 );
+		// A fast fall can skip the final eight units in a single physics step.
+		// Brake before the feet cross the plane so a vertical fling stays centred.
+		var entering = delta.z > -8 || velocity.z * Time.Delta <= delta.z;
+		player.Body.Velocity = entering ? Vector3.Up * velocity.z : velocity + change.ClampLength( 600 * Time.Delta );
+	}
+
 	(Vector3 Center, BBox Hull) PlayerExitHull( PlayerController player, Vector3 center )
 	{
 		var hull = player.BodyBox();
