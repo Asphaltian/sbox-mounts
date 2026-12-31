@@ -236,7 +236,7 @@ public class CreatureNpc : BaseNpc, Component.IPressable
 		if ( Locomotion == Locomotions.Flying && !GetComponent<MovementLayer>( true ).IsValid() )
 		{
 			if ( Aquatic ) AddComponent<SwimLayer>();
-			else AddComponent<FlyingLayer>();
+			else AddComponent<CreatureFlight>();
 		}
 
 		base.OnAwake();
