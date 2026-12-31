@@ -44,7 +44,10 @@ internal sealed class TextureData
 
 		// Each mip has a 20-byte bulk header and three dimensions. The tail holds
 		// the virtual texture flag, terminating FName.
-		var bulk = package.Bulk is int id ? pak.Read( id ) : Array.Empty<byte>();
+		// External mips only live until we have assembled the reversed mip chain.
+		using var storage = new PooledBuffer<byte>();
+		if ( package.Bulk is int id ) pak.ReadBulk( id, storage );
+		var bulk = storage.Span;
 		int end = checked(reader.Remaining - 32 * count - 12 + bulk.Length);
 		if ( end <= 0 ) throw new InvalidDataException( "Missing mip data." );
 		Pixels = new byte[end];
@@ -59,7 +62,7 @@ internal sealed class TextureData
 			ReadOnlySpan<byte> pixels = (flags & (forceInline | separateFile)) switch
 			{
 				forceInline when offset == (long)data.HeaderSize + reader.Position => reader.Take( bytes ),
-				separateFile => bulk.AsSpan( checked((int)offset), bytes ),
+				separateFile => bulk.Slice( checked((int)offset), bytes ),
 				_ => throw new InvalidDataException( "Invalid texture data location." )
 			};
 			int width = reader.Int32();

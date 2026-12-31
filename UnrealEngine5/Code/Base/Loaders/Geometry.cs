@@ -33,18 +33,20 @@ internal static class Geometry
 		var bounds = BBox.FromPositionAndSize( Position( lod, section.FirstVertex ), 0 );
 		if ( section.Bones is null )
 		{
-			var vertices = new Vertex[section.VertexCount];
-			for ( int j = 0; j < vertices.Length; j++ )
+			using var buffer = new PooledBuffer<Vertex>();
+			var vertices = buffer.Rent( section.VertexCount );
+			for ( int j = 0; j < section.VertexCount; j++ )
 			{
 				vertices[j] = Read( lod, section.FirstVertex + j );
 				bounds = bounds.AddPoint( vertices[j].Position );
 			}
-			mesh.CreateVertexBuffer( vertices.Length, vertices.AsSpan() );
+			mesh.CreateVertexBuffer( section.VertexCount, buffer.Span );
 		}
 		else
 		{
-			var vertices = new SkinnedVertex[section.VertexCount];
-			for ( int j = 0; j < vertices.Length; j++ )
+			using var buffer = new PooledBuffer<SkinnedVertex>();
+			var vertices = buffer.Rent( section.VertexCount );
+			for ( int j = 0; j < section.VertexCount; j++ )
 			{
 				int index = section.FirstVertex + j;
 				var v = Read( lod, index );
@@ -57,25 +59,29 @@ internal static class Geometry
 				vertex.Color = v.Color;
 				Skin( lod, section, index, bones, ref vertex );
 			}
-			mesh.CreateVertexBuffer( vertices.Length, vertices.AsSpan() );
+			mesh.CreateVertexBuffer( section.VertexCount, buffer.Span );
 			if ( lod.Morphs is not null )
 			{
+				using var deltas = new PooledBuffer<MorphDelta>();
 				foreach ( var (name, morph) in lod.Morphs )
 				{
-					var local = new List<MorphDelta>();
+					var local = deltas.Rent( morph.Length );
+					int count = 0;
 					foreach ( var delta in morph )
 					{
 						int index = delta.VertexIndex - section.FirstVertex;
 						if ( (uint)index < section.VertexCount )
-							local.Add( delta with { VertexIndex = index } );
+							local[count++] = delta with { VertexIndex = index };
 					}
-					if ( local.Count > 0 ) mesh.AddMorph( name, CollectionsMarshal.AsSpan( local ) );
+					if ( count > 0 ) mesh.AddMorph( name, local.AsSpan( 0, count ) );
 				}
 			}
 		}
 		mesh.Bounds = bounds;
-		var indices = Indices( lod, section );
-		mesh.CreateIndexBuffer( indices.Length, indices.AsSpan() );
+		using var indices = new PooledBuffer<int>();
+		indices.Rent( checked(section.Triangles * 3) );
+		ReadIndices( lod, section, indices.Span );
+		mesh.CreateIndexBuffer( indices.Span.Length, indices.Span );
 		return mesh;
 	}
 
@@ -120,11 +126,10 @@ internal static class Geometry
 			BinaryPrimitives.ReadInt16LittleEndian( v[4..] ), BinaryPrimitives.ReadInt16LittleEndian( v[6..] ) ) / 32767f;
 	}
 
-	public static int[] Indices( MeshData.Lod lod, MeshData.Section section )
+	public static void ReadIndices( MeshData.Lod lod, MeshData.Section section, Span<int> indices )
 	{
 		int stride = lod.IndexSize;
 		var bytes = lod.Indices.Span[(section.FirstIndex * stride)..];
-		var indices = new int[checked(section.Triangles * 3)];
 		for ( int i = 0; i < indices.Length; i++ )
 		{
 			int index = stride == 2 ? BinaryPrimitives.ReadUInt16LittleEndian( bytes ) : BinaryPrimitives.ReadInt32LittleEndian( bytes );
@@ -134,7 +139,6 @@ internal static class Geometry
 			bytes = bytes[stride..];
 		}
 		// Reflecting Y already converts Unreal's clockwise winding.
-		return indices;
 	}
 
 	// ModelBuilder consumes four influences. Retain the strongest and normalize to exactly 255.

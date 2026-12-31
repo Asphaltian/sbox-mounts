@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 namespace UnrealEngine5;
@@ -5,13 +6,12 @@ namespace UnrealEngine5;
 /// <summary>UE Pak v11. Keep the compact index and resolve records only when a loader requests them.</summary>
 internal sealed class PakFile( Stream stream ) : IDisposable
 {
-	readonly Kraken decoder = new();
 	readonly byte[] block = new byte[65538];
 	byte[] index;
 	int entries;
 	int oodle;
 
-	public Dictionary<string, int> ReadDirectory()
+	public PakDirectory ReadDirectory( string project )
 	{
 		// FPakInfo ends with the index SHA-1 and five 32-byte compression method names.
 		using var footer = new BinaryReader( stream, Encoding.UTF8, leaveOpen: true );
@@ -45,26 +45,18 @@ internal sealed class PakFile( Stream stream ) : IDisposable
 		entries = reader.Position;
 		reader.Take( length );
 
-		var files = new Dictionary<string, int>( count, StringComparer.OrdinalIgnoreCase );
-		int folders = paths.Int32();
-		for ( int i = 0; i < folders; i++ )
-		{
-			var folder = paths.String();
-			int fileCount = paths.Int32();
-			for ( int j = 0; j < fileCount; j++ )
-			{
-				var name = paths.String();
-				int location = paths.Int32();
-				if ( (uint)location < length ) files.Add( folder + name, location );
-			}
-		}
-
-		return files;
+		return new PakDirectory( paths, count, length, project );
 	}
 
 	// A bank can have a large media chunk between its two indexes. Read only
 	// the compression blocks intersecting the requested range.
-	public byte[] Read( int location, int start = 0, int limit = int.MaxValue )
+	public byte[] Read( int location, int start = 0, int limit = int.MaxValue ) =>
+		Read( location, start, limit, null );
+
+	public void ReadBulk( int location, PooledBuffer<byte> buffer ) =>
+		Read( location, 0, int.MaxValue, buffer );
+
+	byte[] Read( int location, int start, int limit, PooledBuffer<byte> bulk )
 	{
 		var record = new UnrealReader( index, checked(entries + location) );
 		uint flags = (uint)record.Int32();
@@ -83,7 +75,7 @@ internal sealed class PakFile( Stream stream ) : IDisposable
 		offset = checked(offset + 53);
 		lock ( stream )
 		{
-			if ( method == 0 ) return ReadRange( checked(offset + start), length );
+			if ( method == 0 ) return ReadRange( checked(offset + start), length, bulk );
 			if ( method != oodle ) throw new NotSupportedException( $"Pak compression method {method}." );
 
 			long packed = (flags & (1 << 29)) != 0 ? (uint)record.Int32() : record.Int64();
@@ -96,34 +88,99 @@ internal sealed class PakFile( Stream stream ) : IDisposable
 			int end = start + length;
 			int first = start / blockSize * blockSize;
 			int last = (int)Math.Min( size, ((end - 1) / blockSize + 1L) * blockSize );
-			var data = new byte[last - first];
-			for ( int pos = 0; pos < last; )
+			int blocks = (last - first - 1) / blockSize + 1;
+			var data = bulk?.Rent( last - first ) ?? new byte[last - first];
+			for ( int i = 0; i < first / blockSize; i++ )
 			{
-				int bytes = count == 1 ? checked((int)packed) : record.Int32();
-				if ( bytes <= 0 || bytes > block.Length || bytes > packed ) throw new InvalidDataException( "Invalid Pak block size." );
-				int decoded = Math.Min( blockSize, size - pos );
-				if ( pos >= first )
-				{
-					if ( pos == first ) stream.Position = offset;
-					stream.ReadExactly( block, 0, bytes );
-					decoder.Decode( block.AsSpan( 0, bytes ), data.AsSpan( pos - first, decoded ) );
-				}
+				int bytes = record.Int32();
+				CheckBlock( bytes, packed );
 				offset += bytes;
 				packed -= bytes;
-				pos += decoded;
+			}
+
+			stream.Position = offset;
+			for ( int i = 0; i < blocks; i += BatchSize )
+			{
+				int n = Math.Min( blocks - i, BatchSize );
+				for ( int j = 0; j < n; j++ )
+				{
+					int bytes = count == 1 ? checked((int)packed) : record.Int32();
+					CheckBlock( bytes, packed );
+					blockOffsets[j + 1] = blockOffsets[j] + bytes;
+					packed -= bytes;
+				}
+
+				DecodeBatch( data, i * blockSize, last - first, blockSize, n );
 			}
 			if ( last == size && packed != 0 ) throw new InvalidDataException( "Incorrect compressed size." );
-			return length == data.Length ? data : data.AsSpan( start - first, length ).ToArray();
+			return length == last - first ? data : data.AsSpan( start - first, length ).ToArray();
 		}
 	}
 
-	byte[] ReadRange( long offset, int size )
+	// Pak compression blocks are independent. Coalesce consecutive reads and
+	// give each worker its own decoder and disjoint output range. The stream
+	// lock also protects the scratch buffers until the synchronous batch joins.
+	const int BatchSize = 64;
+	readonly int[] blockOffsets = new int[BatchSize + 1];
+	readonly Kraken[] decoders = new Kraken[8];
+
+	static void CheckBlock( int bytes, long remaining )
+	{
+		if ( bytes <= 0 || bytes > 65538 || bytes > remaining )
+			throw new InvalidDataException( "Invalid Pak block size." );
+	}
+
+	void DecodeBatch( byte[] data, int start, int end, int blockSize, int count )
+	{
+		int size = blockOffsets[count];
+		var input = size <= block.Length ? block : ArrayPool<byte>.Shared.Rent( size );
+		try
+		{
+			stream.ReadExactly( input, 0, size );
+			int workers = Math.Min( decoders.Length, count / 2 );
+			if ( workers < 2 )
+			{
+				DecodeBlocks( 0, 1, input, data, start, end, blockSize, count );
+				return;
+			}
+			DecodeParallel( workers, input, data, start, end, blockSize, count );
+		}
+		finally
+		{
+			if ( input != block ) ArrayPool<byte>.Shared.Return( input );
+		}
+	}
+
+	void DecodeParallel( int workers, byte[] input, byte[] data, int start, int end, int blockSize, int count )
+	{
+		try
+		{
+			Sandbox.Utility.Parallel.For( 0, workers, i => DecodeBlocks( i, workers, input, data, start, end, blockSize, count ) );
+		}
+		catch ( AggregateException e )
+		{
+			throw new InvalidDataException( "Failed to decompress Pak blocks.", e );
+		}
+	}
+
+	void DecodeBlocks( int worker, int stride, byte[] input, byte[] data, int start, int end, int blockSize, int count )
+	{
+		var decoder = decoders[worker] ??= new Kraken();
+		for ( int i = worker; i < count; i += stride )
+		{
+			int pos = start + i * blockSize;
+			decoder.Decode( input.AsSpan( blockOffsets[i], blockOffsets[i + 1] - blockOffsets[i] ),
+				data.AsSpan( pos, Math.Min( blockSize, end - pos ) ) );
+		}
+	}
+
+	byte[] ReadRange( long offset, int size, PooledBuffer<byte> bulk = null )
 	{
 		if ( offset < 0 || size < 0 || offset > stream.Length - size )
 			throw new InvalidDataException( "Invalid Pak range." );
 		stream.Position = offset;
-		var data = new byte[size];
-		stream.ReadExactly( data );
+		var data = bulk?.Rent( size ) ?? new byte[size];
+		stream.ReadExactly( data, 0, size );
 		return data;
 	}
 

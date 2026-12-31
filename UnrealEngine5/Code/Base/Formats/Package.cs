@@ -3,17 +3,57 @@ using System.Buffers.Binary;
 namespace UnrealEngine5;
 
 /// <summary>Only Pak index locations. Package contents are opened by the resource loaders.</summary>
-internal readonly record struct Package( int Header, int Export, int? Bulk )
-{
-	public static bool TryFind( Dictionary<string, int> files, string file, out Package package )
-	{
-		package = default;
-		if ( !files.TryGetValue( file + ".uasset", out var header ) || !files.TryGetValue( file + ".uexp", out var export ) )
-			return false;
+internal readonly record struct Package( int Header, int Export, int? Bulk );
 
-		package = new( header, export, files.TryGetValue( file + ".ubulk", out var bulk ) ? bulk : null );
-		return true;
+internal sealed class PakDirectory
+{
+	public Dictionary<string, int> Files { get; } = new( StringComparer.OrdinalIgnoreCase );
+	readonly Dictionary<string, Package> packages;
+
+	public PakDirectory( UnrealReader paths, int fileCount, int indexSize, string project )
+	{
+		// Index the parts of each package together, keyed by the registry's logical
+		// path. The alternate lookup only allocates a string for the first part.
+		packages = new( fileCount / 2, StringComparer.OrdinalIgnoreCase );
+		var lookup = packages.GetAlternateLookup<ReadOnlySpan<char>>();
+		var root = project + "/Content/";
+		var buffer = new char[256];
+		int folders = paths.Int32();
+		for ( int i = 0; i < folders; i++ )
+		{
+			var folder = paths.String();
+			int files = paths.Int32();
+			if ( files == 0 ) continue;
+			bool local = folder.StartsWith( root, StringComparison.OrdinalIgnoreCase );
+			var prefix = local ? string.Concat( "/Game/", folder.AsSpan( root.Length ) ) : folder;
+			if ( prefix.Length > buffer.Length ) buffer = new char[prefix.Length * 2];
+			prefix.CopyTo( buffer );
+			for ( int j = 0; j < files; j++ )
+			{
+				var path = paths.AppendString( ref buffer, prefix.Length );
+				int location = paths.Int32();
+				if ( (uint)location >= indexSize ) continue;
+
+				var extension = Path.GetExtension( path );
+				bool header = extension.Equals( ".uasset", StringComparison.OrdinalIgnoreCase );
+				bool export = extension.Equals( ".uexp", StringComparison.OrdinalIgnoreCase );
+				if ( !header && !export && !extension.Equals( ".ubulk", StringComparison.OrdinalIgnoreCase ) )
+				{
+					Files.Add( string.Concat( folder, path[prefix.Length..] ), location );
+					continue;
+				}
+
+				var key = path[..^extension.Length];
+				if ( !lookup.TryGetValue( key, out var package ) ) package = new( -1, -1, null );
+				lookup[key] = header ? package with { Header = location }
+					: export ? package with { Export = location }
+					: package with { Bulk = location };
+			}
+		}
 	}
+
+	public bool TryFind( string path, out Package package ) =>
+		packages.TryGetValue( path, out package ) && package.Header >= 0 && package.Export >= 0;
 }
 
 /// <summary>Cooked UE 5.1 object tables. Object indices start at 1 for exports and -1 for imports.</summary>

@@ -22,8 +22,8 @@ public abstract partial class GameMount : BaseGameMount
 	protected override Task Mount( MountContext context )
 	{
 		Pak = new PakFile( files.OpenRead( Archive ) );
-		var directory = Pak.ReadDirectory();
-		var registry = new AssetRegistry( Pak.Read( directory[Project + "/AssetRegistry.bin"] ) );
+		var directory = Pak.ReadDirectory( Project );
+		var registry = new AssetRegistry( Pak.Read( directory.Files[Project + "/AssetRegistry.bin"] ) );
 		RegisterPackages( context, directory, registry );
 
 		IsMounted = true;

@@ -42,7 +42,9 @@ internal static class Physics
 					triangles = new byte[part.Triangles];
 					Array.Fill( triangles, checked((byte)i) );
 				}
-				builder.AddCollisionMesh( positions, Geometry.Indices( level, part ), triangles );
+				var indices = new int[checked(part.Triangles * 3)];
+				Geometry.ReadIndices( level, part, indices );
+				builder.AddCollisionMesh( positions, indices, triangles );
 			}
 		}
 	}

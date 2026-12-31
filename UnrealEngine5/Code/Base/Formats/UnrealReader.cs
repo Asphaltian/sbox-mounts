@@ -131,6 +131,18 @@ internal sealed class UnrealReader
 		}
 	}
 
+	public ReadOnlySpan<char> AppendString( ref char[] buffer, int start )
+	{
+		int length = Int32();
+		if ( length == 0 ) return buffer.AsSpan( 0, start );
+		bool wide = length < 0;
+		var bytes = wide ? Take( checked(-2 * length) )[..^2] : Take( length )[..^1];
+		int capacity = checked(start + bytes.Length);
+		if ( capacity > buffer.Length ) Array.Resize( ref buffer, capacity );
+		int written = (wide ? Encoding.Unicode : Encoding.UTF8).GetChars( bytes, buffer.AsSpan( start ) );
+		return buffer.AsSpan( 0, start + written );
+	}
+
 	public string String()
 	{
 		int length = Int32();
