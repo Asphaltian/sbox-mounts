@@ -92,6 +92,7 @@ public sealed partial class PortalSurface
 			Pairs = new( original.Pairs );
 			// Receivers can sit behind a player-only clip brush.
 			Pairs[("playerclip", EnergyPellet.ClassTag)] = Result.Ignore;
+			Pairs[("playerclip", Portal.SentryMissile.ClassTag)] = Result.Ignore;
 			Defaults[FrameTag] = Result.Ignore;
 			Pairs[(FrameTag, TravellerTag)] = Result.Collide;
 			// The static world is replaced by the environment; brush entities and props still collide as usual.

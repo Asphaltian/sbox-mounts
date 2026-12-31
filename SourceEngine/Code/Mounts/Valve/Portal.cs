@@ -114,6 +114,42 @@ public sealed partial class Portal
 			case "env_entity_maker":
 				return CreatePoint( entity, world ).AddComponent<MapTemplate>();
 
+			case "npc_rocket_turret":
+				var emplacement = CreatePoint( entity, world );
+				emplacement.Tags.Add( ActivatorFilter.ClassTag + type );
+				var renderer = emplacement.AddComponent<SkinnedModelRenderer>();
+				renderer.Model = Model.Load( $"mount://{Ident}/models/props_bts/rocket_sentry.mdl.vmdl" );
+				renderer.CreateAttachments = true;
+				emplacement.AddComponent<ModelCollider>().Model = renderer.Model;
+				var rocket = emplacement.AddComponent<Source1.Portal.RocketSentry>();
+				rocket.Renderer = renderer;
+				rocket.StartInactive = (entity.Integer( "spawnflags" ) & 1) != 0;
+				return rocket;
+
+			case "npc_portal_turret_floor":
+			case "npc_security_camera":
+				var turret = type == "npc_portal_turret_floor";
+				var device = CreatePoint( entity, world );
+				device.Tags.Add( ActivatorFilter.ClassTag + type );
+				var visual = device.AddComponent<SkinnedModelRenderer>();
+				var model = turret ? "turret_01" : "security_camera";
+				visual.Model = Model.Load( $"mount://{Ident}/models/props/{model}.mdl.vmdl" );
+				visual.CreateAttachments = true;
+				device.AddComponent<ModelCollider>().Model = visual.Model;
+				var body = device.AddComponent<Rigidbody>();
+				body.MotionEnabled = turret;
+				body.StartAsleep = true;
+				if ( !turret ) return device.AddComponent<SecurityCamera>();
+				device.AddComponent<ChamberCarry>();
+				var sentry = device.AddComponent<Source1.Portal.Sentry>();
+				sentry.Renderer = visual;
+				var turretFlags = entity.Integer( "spawnflags" );
+				sentry.StartInactive = (turretFlags & 64) != 0;
+				sentry.FastRetire = (turretFlags & 128) != 0;
+				sentry.OutOfAmmo = (turretFlags & 256) != 0;
+				sentry.ApplyBulletForce = entity.Integer( "DamageForce", 1 ) != 0;
+				return sentry;
+
 			case "prop_portal":
 				var portal = CreatePoint( entity, world ).AddComponent<MapPortal>();
 				portal.LinkageGroup = entity.Integer( "LinkageGroupID" );
