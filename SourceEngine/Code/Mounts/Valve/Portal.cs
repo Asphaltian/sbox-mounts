@@ -104,6 +104,15 @@ public sealed partial class Portal
 		var type = entity.Get( "classname" );
 		switch ( type )
 		{
+			case "point_clientcommand":
+				return CreatePoint( entity, world ).AddComponent<ChamberPlayerInput>();
+
+			case "vgui_neurotoxin_countdown":
+				var display = CreatePoint( entity, world ).AddComponent<NeurotoxinCountdown>();
+				display.Width = entity.Number( "width" );
+				display.Height = entity.Number( "height" );
+				return display;
+
 			case "env_physexplosion":
 				var blast = CreatePoint( entity, world ).AddComponent<MapPhysicsExplosion>();
 				blast.Magnitude = entity.Number( "magnitude" );
