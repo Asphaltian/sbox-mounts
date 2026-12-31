@@ -581,6 +581,37 @@ public sealed partial class PortalSurface
 		return null;
 	}
 
+	// Keep a one-to-one pixel grid, including when the portal moves. Round up
+	// in tiles and leave room for filtering so small changes don't resize a target.
+	static float CaptureExtent( float visible, float screen, float current )
+	{
+		const float tile = 256;
+		var required = visible + 32;
+		if ( current <= screen && current >= required && current - required < tile * 1.25f ) return current;
+		return MathF.Min( screen, MathF.Ceiling( required / tile ) * tile );
+	}
+
+	// Crop in clip space after applying the exit plane, preserving depth.
+	// The quad uses the same projective UV mapping as the recursion history.
+	static Vector2 CropView( Capture capture, Vector2 screen, ref Matrix projection )
+	{
+		var min = capture.WindowMin;
+		var max = capture.WindowMax;
+		var current = capture.Output?.Texture.Size ?? default;
+		var visible = (max - min) * screen;
+		var size = new Vector2( CaptureExtent( visible.x, screen.x, current.x ), CaptureExtent( visible.y, screen.y, current.y ) );
+		if ( size == screen ) return size;
+
+		var origin = Vector2.Max( Vector2.Zero, Vector2.Min( screen - size, ((min + max) * screen - size) * 0.5f ) );
+		var offset = (new Vector2( MathF.Round( origin.x ), MathF.Round( origin.y ) ) * 2 + size - screen) / size;
+		projection.M11 *= screen.x / size.x;
+		projection.M22 *= screen.y / size.y;
+		projection.M13 = offset.x;
+		projection.M23 = -offset.y;
+
+		return size;
+	}
+
 	// A nested portal is sampled in its parent's viewport. Project the
 	// opening into the child's pixel grid, including that level's crop.
 	static Vector3 Project( in Matrix matrix, Vector3 p ) => new(
@@ -703,7 +734,12 @@ public sealed partial class PortalSurface
 			// oblique matrix singular. Rays already inside the room need no clip.
 			var insideRoom = capture.Clip.GetDistance( capture.Eye.Position ) >= -SurfaceOffset;
 			var matrix = insideRoom || (i == 0 && beyond) ? projection : Matrix.CreateObliqueProjection( capture.Eye, capture.Clip, projection );
-			capture.Cropped = false;
+			// The cap and the narrow rim need screen UVs. Their texture
+			// coordinates no longer map linearly to a cropped viewport.
+			var viewport = resolution;
+			if ( !(i == 0 && (near || _clearRadius > ClearRadius)) && !camera.CustomProjectionMatrix.HasValue )
+				resolution = CropView( capture, viewport, ref matrix );
+			capture.Cropped = resolution != viewport;
 			capture.Projection = matrix;
 			capture.Output = Resize( capture.Output, resolution );
 			capture.Output.LastFrame = Application.FrameCount;
