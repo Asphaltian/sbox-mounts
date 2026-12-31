@@ -70,6 +70,7 @@ partial class MapLoader
 			"env_tonemap_controller" => new TonemapControllerLoader(),
 			"func_instance_io_proxy" => new InstanceProxyLoader(),
 			"func_dustmotes" => new DustMotesEntityLoader(),
+			"ambient_generic" => new AmbientSoundLoader(),
 			"env_soundscape" => new SoundscapeEntityLoader(),
 			var pickup when mount?.MapPickup( pickup ) is { } definition => new UsablePickupLoader( definition.Model, definition.Configure ),
 			var spawn when (mount?.PlayerStarts ?? SourceGameMount.CommonPlayerStarts).Contains( spawn ) => new SpawnEntityLoader(),

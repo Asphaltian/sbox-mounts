@@ -30,6 +30,9 @@ partial class MapLoader
 				}
 				switch ( component )
 				{
+					case MapAmbientSound sound when entity.Get( "SourceEntityName" ) is { Length: > 0 } sourceName:
+						sound.Source = ResolveTargets( entity, sourceName ).FirstOrDefault()?.GameObject;
+						break;
 					case TrackNode node:
 						node.OnPass = BuildOutput( entity, "OnPass", true );
 						node.Next = TrackTarget( entity );
