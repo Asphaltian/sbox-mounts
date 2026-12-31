@@ -126,6 +126,7 @@ public sealed partial class PortalSurface : Component, ICameraModifier, IVisibil
 	void InvalidateExit()
 	{
 		LinkVersion++;
+		ClearLighting();
 		ClearRemoteClones();
 		_previous = default;
 		DestroyEnvironment();
@@ -290,6 +291,7 @@ public sealed partial class PortalSurface : Component, ICameraModifier, IVisibil
 	protected override void OnPreRender()
 	{
 		if ( !_renderer.IsValid() || Application.IsDedicatedServer ) return;
+		PrepareLighting();
 		UpdateClones();
 
 		_static = Math.Max( 0, _static - Time.Delta / StaticFadeTime );

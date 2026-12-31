@@ -10,6 +10,10 @@ public sealed partial class Portal
 	protected internal override ViewModelMotion.Settings ViewModelMovement { get; } = new( BobAcceleration: 1600 );
 
 	internal override bool UseMapEventQueue => true;
+	internal override void ConfigureWorld( GameObject world )
+	{
+		if ( !Application.IsHeadless ) world.AddComponent<SourceIrradiance>();
+	}
 
 	// Single-player Source chooses the first master start, falling back
 	// to the first start in entity order. Some chambers have multiple masters.
