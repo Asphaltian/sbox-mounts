@@ -1,9 +1,20 @@
+using System;
 using Source1.Portals;
 
 namespace Source1.Valve;
 
 public sealed partial class Portal
 {
+	// A floor-to-wall fling turns falling speed into horizontal speed in
+	// one tick. Let weapon bob reach full strength over 0.2 seconds.
+	protected internal override ViewModelMotion.Settings ViewModelMovement { get; } = new( BobAcceleration: 1600 );
+
+	// The original viewmodel includes an unused HL2 arm mesh with no
+	// matching material in Portal. Skip it at every level of detail.
+	internal override bool IncludeModelMesh( string path, MdlFile model, int material ) =>
+		!path.Equals( "models/weapons/v_portalgun.mdl", StringComparison.OrdinalIgnoreCase )
+			|| !string.Equals( model.GetMaterialName( model.GetSkinMaterial( material, 0 ) ), "v_hands.vmt", StringComparison.OrdinalIgnoreCase );
+
 	internal override Component CreateMapPoint( MapEntity entity, GameObject world, BspFile bsp, string contentRoot )
 	{
 		var type = entity.Get( "classname" );
