@@ -37,7 +37,6 @@ public sealed class MapPortal : Component, IMapInput
 			go.Flags |= GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
 			_surface = go.AddComponent<PortalSurface>();
 			_surface.IsSecondary = Orange;
-			_surface.MountName = MountName;
 		}
 		_surface.GameObject.Enabled = true;
 		LinkPartner( _surface );

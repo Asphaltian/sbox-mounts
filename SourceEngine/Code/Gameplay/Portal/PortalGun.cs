@@ -236,7 +236,6 @@ public sealed partial class PortalGun : Weapon
 			go.NetworkMode = NetworkMode.Never;
 			surface = go.AddComponent<PortalSurface>();
 			surface.IsSecondary = orange;
-			surface.MountName = MountName;
 		}
 
 		if ( surface.Active ) surface.Reopen();
