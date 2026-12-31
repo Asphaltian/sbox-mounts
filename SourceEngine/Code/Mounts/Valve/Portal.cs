@@ -107,6 +107,12 @@ public sealed partial class Portal
 			case "point_clientcommand":
 				return CreatePoint( entity, world ).AddComponent<ChamberPlayerInput>();
 
+			case "point_bonusmaps_accessor":
+				var bonus = CreatePoint( entity, world ).AddComponent<BonusMapAccessor>();
+				bonus.FileName = entity.Get( "filename" );
+				bonus.MapName = entity.Get( "mapname" );
+				return bonus;
+
 			case "env_portal_credits":
 				var credits = CreatePoint( entity, world ).AddComponent<PortalCredits>();
 				credits.ReadStaff( this );
