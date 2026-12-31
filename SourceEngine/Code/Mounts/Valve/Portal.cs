@@ -136,7 +136,6 @@ public sealed partial class Portal
 
 			case "point_energy_ball_launcher":
 				var launcher = CreatePoint( entity, world ).AddComponent<EnergyBallLauncher>();
-				launcher.MountName = Ident;
 				launcher.Speed = entity.Number( "maxspeed" );
 				launcher.Radius = entity.Number( "ballradius" );
 				launcher.Lifetime = entity.Number( "BallLifetime" );
