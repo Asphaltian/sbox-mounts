@@ -77,6 +77,7 @@ public sealed partial class NexonMount : CounterStrikeMount
 	protected override void Shutdown()
 	{
 		Actors.Clear();
+		studioTextures.Clear();
 		labelIndex = null;
 		files.Clear();
 		resources.Clear();

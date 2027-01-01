@@ -14,7 +14,7 @@ public sealed partial class NexonMount
 	List<IndexedFile> IndexArchive( Stream stream, ref byte[] scratch, out string key )
 	{
 		var directory = NexonArchive.ReadDirectoryBytes( stream, out long start );
-		key = $"csnz:index:v4:{Convert.ToHexString( SHA256.HashData( directory ) )}";
+		key = $"csnz:index:v5:{Convert.ToHexString( SHA256.HashData( directory ) )}";
 		try
 		{
 			if ( Sandbox.FileSystem.Cache.TryGet( key, out var bytes ) )
@@ -103,6 +103,7 @@ public sealed partial class NexonMount
 				case ".mp3" when relative.StartsWith( "media/", StringComparison.OrdinalIgnoreCase ):
 					kind = Kind.Resource;
 					break;
+				case ".bmp" when relative.StartsWith( "models/texture/#", StringComparison.OrdinalIgnoreCase ):
 				case ".txt":
 				case ".csv":
 				case ".json":

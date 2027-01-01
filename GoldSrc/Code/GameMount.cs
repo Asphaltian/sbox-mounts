@@ -63,6 +63,7 @@ public abstract partial class GameMount : BaseGameMount
 		base.Shutdown();
 	}
 
+	internal virtual Texture ResolveStudioTexture( in Mdl.TextureData texture ) => null;
 	internal virtual Stream OpenContent( string path ) => FileSystem.OpenRead( path );
 
 	internal virtual IEnumerable<string> EnumerateContent( string dir )

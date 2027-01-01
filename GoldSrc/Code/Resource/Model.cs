@@ -193,7 +193,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 	protected override object Load()
 	{
 		using var ms = new MemoryStream( Host.ReadContent( fullPath ) );
-		var mdlFile = GoldSrc.Mdl.File.FromStream( ms );
+		var mdlFile = GoldSrc.Mdl.File.FromStream( ms, Host );
 		var textureMdl = mdlFile;
 
 		if ( mdlFile.Header.NumTextures == 0 )
@@ -202,7 +202,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 			if ( Host.HasContent( texturePath ) )
 			{
 				using var textures = new MemoryStream( Host.ReadContent( texturePath ) );
-				textureMdl = GoldSrc.Mdl.File.FromStream( textures );
+				textureMdl = GoldSrc.Mdl.File.FromStream( textures, Host );
 			}
 		}
 
