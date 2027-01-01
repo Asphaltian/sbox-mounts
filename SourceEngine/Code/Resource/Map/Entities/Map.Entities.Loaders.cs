@@ -77,6 +77,7 @@ partial class MapLoader
 			"func_dustmotes" => new DustMotesEntityLoader(),
 			"ambient_generic" => new AmbientSoundLoader(),
 			"env_soundscape" => new SoundscapeEntityLoader(),
+			"env_soundscape_proxy" => new SoundscapeEntityLoader( proxy: true ),
 			var filter when mount?.MapClassFilter( filter ) is { } pattern => new FilterLoader( ActivatorFilter.Test.Class, pattern ),
 			var prop when mount?.KinematicPropModel( prop ) is { } model => new KinematicPropLoader( model ),
 			var prop when mount?.MapPhysicsProp( prop ) is { } configure => new PhysicsPropEntityLoader( configure ),
