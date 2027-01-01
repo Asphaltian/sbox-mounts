@@ -70,6 +70,7 @@ partial class MapLoader
 			"env_texturetoggle" => new TextureToggleLoader(),
 			"env_fade" => new FadeLoader(),
 			"env_sprite" => new SpriteEntityLoader(),
+			"info_particle_system" => new ParticleSystemLoader(),
 			"env_projectedtexture" => new ProjectedLightLoader(),
 			"env_tonemap_controller" => new TonemapControllerLoader(),
 			"func_instance_io_proxy" => new InstanceProxyLoader(),
