@@ -282,9 +282,12 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 					_gibHulls[(bodyPart.Name, modelIndex)] = collisionVertices.GetRange( collisionOffset, vertices.Length );
 				}
 
+				bool hasMesh = false;
 				for ( var meshIndex = 0; meshIndex < bodyPartModel.NumMesh; ++meshIndex )
 				{
 					var modelMesh = mdlFile.GetMesh( bodyPartIndex, modelIndex, meshIndex );
+					if ( modelMesh.NumTris == 0 ) continue;
+					hasMesh = true;
 					var textureIndex = textureMdl.GetTextureIndex( modelMesh.SkinRef, 0 );
 					textureMdl.GetTextureData( textureIndex, out _, out var textureWidth, out var textureHeight, out _ );
 
@@ -350,6 +353,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 					mesh.Bounds = BBox.FromPoints( uniqueVertices.Select( x => x.Position ) );
 					builder.AddMesh( mesh, bodyPart.Name, modelIndex );
 				}
+				if ( !hasMesh ) builder.AddMesh( null, bodyPart.Name, modelIndex );
 			}
 		}
 
