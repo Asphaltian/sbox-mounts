@@ -4,8 +4,14 @@ using Sandbox.Animation;
 
 namespace GoldSrc;
 
-class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> hitgroupMaterial = null, Rotation? previewRotation = null ) : ResourceLoader<GameMount>
+class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> hitgroupMaterial = null, Rotation? previewRotation = null, bool reverseWinding = false ) : ResourceLoader<GameMount>
 {
+	internal ModelLoader ForView( bool mirrored )
+	{
+		var original = Parent as ModelLoader ?? this;
+		return mirrored ? Host.GetByPath( $"{original.Path}/mirrored.vmdl" ) as ModelLoader : original;
+	}
+
 	protected override ResourceLoader ResolveChild( string name, out ResourceType type )
 	{
 		type = default;
@@ -15,6 +21,11 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 			return new StudioGraphLoader( name[4..^3] );
 		}
 		if ( !npcAnimations ) return null;
+		if ( !reverseWinding && name.Equals( "mirrored.vmdl", StringComparison.OrdinalIgnoreCase ) )
+		{
+			type = ResourceType.Model;
+			return new ModelLoader( fullPath, npcAnimations: true, reverseWinding: true );
+		}
 		if ( name.Equals( "npc.skel", StringComparison.OrdinalIgnoreCase ) )
 		{
 			type = ResourceType.AnimationSkeleton;
@@ -349,6 +360,12 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 					var mesh = new Mesh( bodyPartModel.Name, material );
 					if ( chromeVertices is not null ) mesh.CreateVertexBuffer( chromeVertices.Count, chromeVertices );
 					else mesh.CreateVertexBuffer( uniqueVertices.Count, uniqueVertices );
+					// A reflected transform reverses front faces. Keep the shared model and its collision unchanged.
+					if ( reverseWinding )
+					{
+						for ( int i = 0; i < indices.Length; i += 3 )
+							(indices[i + 1], indices[i + 2]) = (indices[i + 2], indices[i + 1]);
+					}
 					mesh.CreateIndexBuffer( indices.Length, indices );
 					mesh.Bounds = BBox.FromPoints( uniqueVertices.Select( x => x.Position ) );
 					builder.AddMesh( mesh, bodyPart.Name, modelIndex );
