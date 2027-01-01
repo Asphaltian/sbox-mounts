@@ -476,7 +476,7 @@ class ModelLoader( string fullPath, bool npcAnimations = false, Func<int, char> 
 	{
 		studio.GetTextureData( textureIndex, out var name, out var width, out var height, out var flags );
 		var material = Material.Create( $"{Path}/{name}.vmat", "goldsrc", false );
-		material?.Set( "Color", studio.GetTexture( textureIndex ) );
+		material?.Set( "g_tColor", studio.GetTexture( textureIndex ) );
 		if ( flags.HasFlag( Mdl.LightingFlags.Chrome ) )
 			material?.Set( "g_vChromeUvScale", new Vector2( 32f / width, 32f / height ) );
 		material?.SetFeature( "F_CHROME", flags.HasFlag( Mdl.LightingFlags.Chrome ) ? 1 : 0 );
